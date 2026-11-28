@@ -101,6 +101,58 @@ def test_commit_without_replacement_dedupes(tmp_path):
     assert day["factor_value"].iloc[0] == 4.0
 
 
+def test_partial_stock_replacement_keeps_uncovered_rows(tmp_path):
+    """#25 回归：重叠日部分股票零产出时，未入参股票的旧值不得被替换删除。"""
+    repo = _make_repo(tmp_path)
+    # 回填 A：f1 对 3 只股票全量产出
+    repo.save_values(_values_frame("2024-06-03", values=(1.0, 2.0, 3.0)))
+    # 回填 B：f1 只有前 2 只产出（缺财务数据/除零清洗等零产出形态）
+    repo.save_values(_values_frame("2024-06-03", values=(9.0, 8.0)),
+                     replace_factor_ids=["f1"])
+
+    after = repo.get_values(trade_date="2024-06-03")
+    assert len(after) == 3, "入参 2 只股票时 3 号股票的旧值必须保留"
+    third = after[after["ts_code"] == "000003.SZ"]
+    assert third["factor_value"].iloc[0] == 3.0, "未入参股票保留旧值"
+    covered = after[after["ts_code"] != "000003.SZ"]
+    assert set(covered["factor_value"]) == {9.0, 8.0}, "入参股票更新为新值"
+
+
+def test_staging_partial_stock_replacement_keeps_uncovered_rows(tmp_path):
+    """#25 回归：staging commit 路径的行数守恒校验。"""
+    repo = _make_repo(tmp_path)
+    repo.save_values(_values_frame("2024-06-03", values=(1.0, 2.0, 3.0)))
+    repo.stage_values(_values_frame("2024-06-03", values=(9.0, 8.0)))
+    repo.commit_staged_values(replace_factor_ids=["f1"])
+
+    after = repo.get_values(trade_date="2024-06-03")
+    assert len(after) == 3
+    third = after[after["ts_code"] == "000003.SZ"]
+    assert third["factor_value"].iloc[0] == 3.0, "staging 路径同样保留未入参旧值"
+
+
+def test_mixed_full_and_partial_replacement_independent(tmp_path):
+    """#25 回归：同一次落库中全量因子走替换、部分产出因子走合并，互不影响。"""
+    repo = _make_repo(tmp_path)
+    repo.save_values(_values_frame("2024-06-03", factor_id="f1", values=(1.0, 2.0, 3.0)))
+    repo.save_values(_values_frame("2024-06-03", factor_id="f2", values=(4.0, 5.0, 6.0)))
+
+    # f1 全量替换、f2 只有 1 只产出
+    frame = pd.concat([
+        _values_frame("2024-06-03", factor_id="f1", values=(11.0, 12.0, 13.0)),
+        _values_frame("2024-06-03", factor_id="f2", values=(99.0,)),
+    ], ignore_index=True)
+    repo.save_values(frame, replace_factor_ids=["f1", "f2"])
+
+    after = repo.get_values(trade_date="2024-06-03")
+    f1 = after[after["factor_id"] == "f1"]
+    f2 = after[after["factor_id"] == "f2"]
+    assert set(f1["factor_value"]) == {11.0, 12.0, 13.0}, "f1 全量替换"
+    assert len(f2) == 3, "f2 部分产出时旧值保留"
+    assert set(f2[f2["ts_code"] == "000001.SZ"]["factor_value"]) == {99.0}
+    assert set(f2[f2["ts_code"] != "000001.SZ"]["factor_value"]) == {5.0, 6.0}
+
+
 def test_discard_staged_keeps_live_untouched(tmp_path):
     repo = _make_repo(tmp_path)
     repo.save_values(_values_frame("2024-06-03", values=(1.0,)))

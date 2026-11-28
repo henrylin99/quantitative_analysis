@@ -163,7 +163,12 @@ def test_backtest_repository_allocates_ids_and_round_trips_summary(tmp_path):
 
 
 def test_factor_values_replace_semantics_updates_factor_and_keeps_others(tmp_path):
-    """整体替换合并：被替换因子旧值整组让位，其他因子与其他日期不动。"""
+    """整体替换合并：全量覆盖的因子旧值让位，其他因子与其他日期不动。
+
+    #25 修正：替换语义的前提是入参覆盖该因子当日全部标的。部分股票
+    零产出（如只带一只股票的 f1）时退回逐键合并，另一只股票的旧值
+    保留——整组让位会删掉未入参股票的旧值又没有新值补上。
+    """
     import pandas as pd
 
     store = ParquetStateStore(base_dir=str(tmp_path / "state"))
@@ -176,7 +181,7 @@ def test_factor_values_replace_semantics_updates_factor_and_keeps_others(tmp_pat
         {"ts_code": "000001.SZ", "trade_date": "2024-06-05", "factor_id": "f1", "factor_value": 3.0},
     ]))
 
-    # 只带一只股票的 f1 新值：替换语义下另一只股票的 f1 旧值必须消失
+    # 只带一只股票的 f1 新值：行数守恒校验下另一只股票的 f1 旧值保留
     repo.save_values(
         pd.DataFrame([
             {"ts_code": "000001.SZ", "trade_date": "2024-06-04", "factor_id": "f1", "factor_value": 9.9},
@@ -186,11 +191,29 @@ def test_factor_values_replace_semantics_updates_factor_and_keeps_others(tmp_pat
 
     frame = repo.get_values(trade_date="2024-06-04")
     f1 = frame[frame["factor_id"] == "f1"]
-    assert f1["ts_code"].tolist() == ["000001.SZ"]
-    assert f1["factor_value"].iloc[0] == pytest.approx(9.9)
+    assert sorted(f1["ts_code"].tolist()) == ["000001.SZ", "000002.SZ"]
+    updated = f1[f1["ts_code"] == "000001.SZ"]
+    assert updated["factor_value"].iloc[0] == pytest.approx(9.9)
+    kept = f1[f1["ts_code"] == "000002.SZ"]
+    assert kept["factor_value"].iloc[0] == pytest.approx(2.0), "未入参股票保留旧值"
     f2 = frame[frame["factor_id"] == "f2"]
     assert len(f2) == 1
     assert f2["factor_value"].iloc[0] == pytest.approx(7.0)
+
+    # 全量覆盖的替换语义不变：入参覆盖全部标的时旧值整组让位
+    repo.save_values(
+        pd.DataFrame([
+            {"ts_code": "000001.SZ", "trade_date": "2024-06-04", "factor_id": "f2", "factor_value": 8.8},
+            {"ts_code": "000002.SZ", "trade_date": "2024-06-04", "factor_id": "f2", "factor_value": 6.6},
+        ]),
+        replace_factor_ids=["f2"],
+    )
+    frame = repo.get_values(trade_date="2024-06-04")
+    f2 = frame[frame["factor_id"] == "f2"]
+    got = {row.ts_code: row.factor_value for row in f2.itertuples()}
+    assert set(got) == {"000001.SZ", "000002.SZ"}
+    assert got["000001.SZ"] == pytest.approx(8.8)
+    assert got["000002.SZ"] == pytest.approx(6.6), "全量替换语义不变"
 
     # 未涉及的日期不受影响
     other_day = repo.get_values(trade_date="2024-06-05")

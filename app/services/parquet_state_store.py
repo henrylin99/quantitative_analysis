@@ -316,12 +316,33 @@ class FactorRepository:
                 if existing.empty:
                     combined = partition_frame
                 elif replace_ids:
-                    # 整体替换路径：被替换因子的旧值直接让位，不做全分区
-                    # 排序去重（百万行分区上排序是读改写的主要开销）
-                    keep = ~existing["factor_id"].isin(replace_ids)
-                    combined = pd.concat(
-                        [existing[keep], partition_frame], ignore_index=True
+                    # 整体替换路径：被替换因子的旧值让位给入参。但替换
+                    # 语义要求入参覆盖该因子当日全部标的（见 docstring）；
+                    # 部分股票零产出（缺财务数据/次新股/除零清洗）时整组
+                    # 让位会删掉未入参股票的旧值又没有新值补上（#25：
+                    # 连续区间回填丢重叠日的内置/自定义因子行）。守恒校验：
+                    # 该因子入参行数 < 旧值行数时退回逐键合并去重，保留
+                    # 未覆盖的旧行
+                    full_replace_ids = self._full_replace_ids(
+                        existing, partition_frame, replace_ids
                     )
+                    if full_replace_ids:
+                        keep = ~existing["factor_id"].isin(full_replace_ids)
+                        combined = pd.concat(
+                            [existing[keep], partition_frame], ignore_index=True
+                        )
+                        # 让位集合收窄后，被让位因子的重叠行仍需防重复
+                        key_cols = [c for c in ("ts_code", "trade_date", "factor_id")
+                                    if c in combined.columns]
+                        if key_cols:
+                            combined = combined.drop_duplicates(
+                                subset=key_cols, keep="last"
+                            )
+                    else:
+                        combined = pd.concat(
+                            [existing, partition_frame], ignore_index=True
+                        )
+                        combined = self._dedupe_values(combined)
                 else:
                     combined = pd.concat([existing, partition_frame], ignore_index=True)
                 if not replace_ids:
@@ -402,31 +423,33 @@ class FactorRepository:
             written += len(partition_frame)
         return written
 
-    def _partition_factor_ids(self, partition_key: str) -> Optional[set]:
-        """只读分区的 factor_id 列（字典编码，百万行分区约 0.1s）。
+    @staticmethod
+    def _full_replace_ids(existing: pd.DataFrame, incoming: pd.DataFrame,
+                           replace_ids: set) -> set:
+        """行数守恒校验：筛出可以安全整组让位的因子（#25）。
 
-        返回 None 表示分区存在但读取失败，调用方应退回整读合并路径。
+        替换语义的前提是入参覆盖该因子当日全部标的。逐因子比对入参与
+        旧值的 (ts_code 去重) 数：入参 ≥ 旧值 → 整组让位安全（覆盖
+        完整或旧值为空）；入参 < 旧值 → 部分股票零产出，该因子退回
+        逐键合并去重，避免删掉未入参股票的旧值。用 nunique 防御同一
+        缓冲组内的重复行。
         """
-        path = self.store._partition_path(self.TABLE_VALUES, "trade_date", partition_key)
-        if not path.is_file():
-            return set()
-        try:
-            table = pq.ParquetFile(path).read(columns=["factor_id"])
-            return {
-                str(v) for v in table.column("factor_id").unique().to_pylist()
-                if v is not None
-            }
-        except Exception as exc:  # noqa: BLE001 - 清单读不出时退回整读
-            logger.warning(f"读取分区因子清单失败 {partition_key}: {exc}")
-            return None
+        incoming_counts = incoming.groupby("factor_id")["ts_code"].nunique()
+        existing_counts = existing.groupby("factor_id")["ts_code"].nunique()
+        full = set()
+        for fid in replace_ids & set(existing_counts.index):
+            if incoming_counts.get(fid, 0) >= existing_counts[fid]:
+                full.add(fid)
+        # 入参/旧值任一侧不存在的因子不受影响：让位它们不会删掉任何
+        # 未入参的旧行（旧值不存在）或无可让位（入参不存在）
+        return full
 
     def commit_staged_values(self, replace_factor_ids=None) -> int:
         """把 staging 片段合并进线上分区：每个分区只做一次读改写。
 
         合并语义与 save_values 一致（replace_factor_ids 为被替换因子
-        集合，未入参因子的旧值保留）。额外优化：只读旧分区的 factor_id
-        列即可判定「旧分区因子全部让位」（全量重建形态），此时无须
-        整读旧分区，纯顺序写新分区。任何一个分区失败都抛
+        集合，未入参因子的旧值保留，含行数守恒校验——部分股票零产出
+        时该因子退回逐键合并，#25）。任何一个分区失败都抛
         StateStoreError 中止——已提交分区保留，作业按失败整段重跑。
         """
         root = self._staging_root()
@@ -451,27 +474,30 @@ class FactorRepository:
                     [pd.read_parquet(p) for p in frag_paths], ignore_index=True
                 )
                 with self.store.locked(self.TABLE_VALUES):
-                    skip_existing_read = False
-                    if replace_ids is not None:
-                        existing_ids = self._partition_factor_ids(partition_key)
-                        if existing_ids is not None and existing_ids <= replace_ids:
-                            skip_existing_read = True
-                    existing = (
-                        pd.DataFrame()
-                        if skip_existing_read
-                        else self.store.read_partition(
-                            self.TABLE_VALUES, "trade_date", partition_key
-                        )
+                    # 不做「旧分区因子全部让位则跳过整读」的捷径：守恒
+                    # 校验需要逐因子比对新旧标的数，跳过整读会在部分
+                    # 股票零产出时把旧分区未入参的行静默清掉（#25）
+                    existing = self.store.read_partition(
+                        self.TABLE_VALUES, "trade_date", partition_key
                     )
                     if existing.empty:
                         combined = staged
                     elif replace_ids:
-                        # 整体替换路径：被替换因子的旧值直接让位，
-                        # 不做全分区排序去重（与 save_values 同口径）
-                        keep = ~existing["factor_id"].isin(replace_ids)
-                        combined = pd.concat(
-                            [existing[keep], staged], ignore_index=True
+                        # 整体替换路径：与 save_values 同口径，含行数守恒
+                        # 校验（部分股票零产出时退回逐键合并，#25）
+                        full_replace_ids = self._full_replace_ids(
+                            existing, staged, replace_ids
                         )
+                        if full_replace_ids:
+                            keep = ~existing["factor_id"].isin(full_replace_ids)
+                            combined = pd.concat(
+                                [existing[keep], staged], ignore_index=True
+                            )
+                        else:
+                            combined = pd.concat(
+                                [existing, staged], ignore_index=True
+                            )
+                            combined = self._dedupe_values(combined)
                     else:
                         combined = pd.concat([existing, staged], ignore_index=True)
                         combined = self._dedupe_values(combined)
