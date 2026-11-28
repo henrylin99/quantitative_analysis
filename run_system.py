@@ -49,16 +49,19 @@ class SystemManager:
             return False
         print(f"✅ Python版本: {python_version.major}.{python_version.minor}.{python_version.micro}")
         
-        # 检查必需的包
-        required_packages = [
-            'flask', 'sqlalchemy', 'pandas', 'numpy', 'scikit-learn',
-            'xgboost', 'lightgbm', 'cvxpy', 'loguru', 'requests'
-        ]
-        
+        # 检查必需的包（pip 安装名与 import 名不一致时须在此映射，
+        # 否则包已装好也会误报缺失，如 scikit-learn 的 import 名是 sklearn）
+        required_packages = {
+            'flask': 'flask', 'sqlalchemy': 'sqlalchemy', 'pandas': 'pandas',
+            'numpy': 'numpy', 'scikit-learn': 'sklearn',
+            'xgboost': 'xgboost', 'lightgbm': 'lightgbm', 'cvxpy': 'cvxpy',
+            'loguru': 'loguru', 'requests': 'requests',
+        }
+
         missing_packages = []
-        for package in required_packages:
+        for package, import_name in required_packages.items():
             try:
-                __import__(package)
+                __import__(import_name)
                 print(f"✅ {package}")
             except ImportError:
                 missing_packages.append(package)
