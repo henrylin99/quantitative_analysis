@@ -8,6 +8,7 @@
 | 合约 | 测试文件 | Marker |
 |---|---|---|
 | 语义层 seed 幂等与口径词典 + schema 派生 | tests/services/test_text2sql_metadata_seed.py | module_text2sql |
+| 语义层不触发 SQLAlchemy 2.0 弃用告警（ORM API 现代化） | tests/services/test_text2sql_metadata_seed.py | module_text2sql |
 | 词典 API reference_only 合约（可查询 vs 仅口径参考） | tests/api/test_text2sql_dictionary_api.py | module_text2sql |
 | 只读 SQL 校验与查询范围 | tests/services/test_sql_readonly_validation.py | module_text2sql |
 | Text2SQL 意图与范围 | tests/services/test_text2sql_scope.py | module_text2sql |

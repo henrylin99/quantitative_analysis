@@ -16,6 +16,7 @@ gitignore、没有 parquet），而是用 tmp_path 造 fixture parquet 驱动派
 """
 
 import re
+import warnings
 
 import pandas as pd
 import pytest
@@ -300,3 +301,32 @@ def test_query_templates_use_only_queryable_virtual_tables(isolated_app):
             unknown = (identifiers - SQL_KEYWORDS - {table.lower()}
                        - set(QueryExecutor.TABLE_COLUMNS[table]))
             assert not unknown, f"{tpl['template_id']} 引用了不存在的列: {unknown}"
+
+
+# ---------------------------------------------------------------------------
+# 本轮新增：ORM API 现代化（#11）——语义层不得触发 SQLAlchemy 2.0 弃用告警
+# ---------------------------------------------------------------------------
+
+
+def test_semantic_layer_paths_raise_no_legacy_sqlalchemy_warning(isolated_app,
+                                                                  fixture_data_root):
+    """落库/读提示词路径不得再调用 Query.get()（SQLAlchemy 2.0 已弃用）。
+
+    Query.get() 在 2.0 是 legacy 构造，每次调用都抛 LegacyAPIWarning，
+    要求改用 Session.get(Model, pk)。这里用**告警捕获**做行为守卫：
+    只要还有一处弃用调用，契约即红——不依赖源码字符串断言。
+    """
+    from sqlalchemy.exc import LegacyAPIWarning
+
+    from app.services.text2sql_semantics import load_queryable_table_hints
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        seed_metadata(data_root=str(fixture_data_root))
+        load_queryable_table_hints()
+
+    legacy = [w for w in caught if issubclass(w.category, LegacyAPIWarning)]
+    assert not legacy, (
+        "语义层仍在调用 SQLAlchemy 2.0 弃用 API（Query.get()）："
+        + "; ".join(str(w.message)[:120] for w in legacy[:3])
+    )

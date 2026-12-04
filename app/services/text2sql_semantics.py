@@ -956,7 +956,7 @@ def seed_metadata(dry_run: bool = False,
         return stats
 
     for row in bundle["tables"]:
-        item = TableMetadata.query.get(row["table_name"])
+        item = db.session.get(TableMetadata, row["table_name"])
         if item is None:
             item = TableMetadata(table_name=row["table_name"])
             db.session.add(item)
@@ -976,7 +976,7 @@ def seed_metadata(dry_run: bool = False,
             )
 
     for row in bundle["fields"]:
-        item = FieldMetadata.query.get((row["table_name"], row["field_name"]))
+        item = db.session.get(FieldMetadata, (row["table_name"], row["field_name"]))
         if item is None:
             item = FieldMetadata(table_name=row["table_name"],
                                  field_name=row["field_name"])
@@ -1010,7 +1010,7 @@ def seed_metadata(dry_run: bool = False,
         stats["dictionary"] += 1
 
     for row in bundle["templates"]:
-        item = QueryTemplate.query.get(row["template_id"])
+        item = db.session.get(QueryTemplate, row["template_id"])
         if item is None:
             item = QueryTemplate(template_id=row["template_id"])
             db.session.add(item)
@@ -1080,6 +1080,7 @@ def load_queryable_table_hints() -> List[Dict[str, Any]]:
     字段优先取已 seed 的语义层；库里没有该表字段时回退到 TABLE_COLUMNS 派生，
     绝不返回"只有表名没有字段"的残缺提示（那比不注入更糟）。
     """
+    from app.extensions import db
     from app.models.text2sql_metadata import FieldMetadata, TableMetadata
 
     hints = []
@@ -1087,7 +1088,7 @@ def load_queryable_table_hints() -> List[Dict[str, Any]]:
         meta = None
         rows = []
         try:
-            meta = TableMetadata.query.get(table)
+            meta = db.session.get(TableMetadata, table)
             rows = FieldMetadata.query.filter_by(table_name=table).all()
         except Exception:  # noqa: BLE001 - 无应用上下文/表缺失时退回代码派生
             meta, rows = None, []
