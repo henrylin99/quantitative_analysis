@@ -245,3 +245,62 @@ class TestEventFactors:
         values = engine.factor_repo.get_values(
             factor_ids=["dragon_tiger_net_rate"], trade_date=today)
         assert float(values["factor_value"].max()) <= 0.02
+
+
+class TestArchiveDateFormatGuard:
+    """龙虎榜期次选取的日期格式守卫（A3）。
+
+    旧实现按 %Y%m%d 严格解析 date 列，再拿**原始字符串**和解析出的期次比较：
+    格式不符 → 整列变 NaT → 期次恒空 → 龙虎榜因子静默恒为 0。
+    """
+
+    @staticmethod
+    def _reader():
+        class _Reader:
+            def get_stock_basic(self):
+                return pd.DataFrame({"ts_code": ["600127.SH"]})
+
+        return _Reader()
+
+    def test_compute_finds_period_when_archive_date_uses_dashed_format(self, service, tmp_path):
+        """归档分区日期写成 YYYY-MM-DD 时也必须能选到期次（不能静默恒空）。"""
+        from app.services.factor_engine import FactorEngine
+        from app.services.parquet_state_store import ParquetStateStore
+
+        today = datetime.now().strftime("%Y%m%d")
+        service._write_partition("limit_up", today, pd.DataFrame([
+            {"thscode": "600127.SH", "continue_day_cnt": 2}]))
+        service._write_partition("dragon_tiger", "2026-10-09", pd.DataFrame([
+            {"thscode": "600127.SH", "net_rate": 0.02, "net_value": 6.0e7,
+             "buy_value": 3.6e8, "sell_value": 3.0e8}]))
+
+        engine = FactorEngine(state_store=ParquetStateStore(base_dir=str(tmp_path / "state")))
+        result = service.compute_and_save(today, engine=engine, reader=self._reader())
+
+        assert "error" not in result and "skipped" not in result
+        # 期次按解析后的日期归一化输出，且数据非空（期次与数据必须同源）
+        assert result["dragon_tiger_date"] == "20261009"
+        assert result["dragon_tiger"] == 1
+        assert result["dragon_tiger_date_parse_errors"] == 0
+
+    def test_compute_reports_unparsable_archive_date_format(self, service, tmp_path):
+        """date 列完全无法解析时必须显式上报，且不得谎报期次。"""
+        from app.services.factor_engine import FactorEngine
+        from app.services.parquet_state_store import ParquetStateStore
+
+        today = datetime.now().strftime("%Y%m%d")
+        service._write_partition("limit_up", today, pd.DataFrame([
+            {"thscode": "600127.SH", "continue_day_cnt": 2}]))
+        service._write_partition("dragon_tiger", "not-a-date", pd.DataFrame([
+            {"thscode": "600127.SH", "net_rate": 0.5, "net_value": 5.0e7,
+             "buy_value": 1.0e8, "sell_value": 5.0e7}]))
+
+        engine = FactorEngine(state_store=ParquetStateStore(base_dir=str(tmp_path / "state")))
+        result = service.compute_and_save(today, engine=engine, reader=self._reader())
+
+        assert "error" not in result and "skipped" not in result
+        # 解析失败必须显式暴露，不能静默丢弃
+        assert result["dragon_tiger_date_parse_errors"] == 1
+        # 一个期次都选不出来 → 不得谎报期次，也不得凭空造出数据
+        assert result["dragon_tiger_date"] is None
+        assert result["dragon_tiger"] == 0

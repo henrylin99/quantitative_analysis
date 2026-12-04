@@ -3,7 +3,8 @@
 - GET /api/data-health           完整健康度（各数据集 as-of、状态、说明 + 宽表状态 + 任务状态）
 - GET /api/data-health/summary   状态条精简视图（一句话状态 + 需要关注的项）
 
-写入受全局 API_AUTH_TOKEN 门禁保护（/api/* before_request，见 app/__init__.py）。
+两个端点都是只读 GET，不写任何数据；读取同样受全局 API_AUTH_TOKEN 门禁保护
+（/api/* before_request，见 app/__init__.py）。
 """
 
 import logging

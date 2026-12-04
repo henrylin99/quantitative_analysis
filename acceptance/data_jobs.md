@@ -24,9 +24,9 @@
 | 数据任务 UI 入口合约 | tests/ui/test_data_jobs_ui_contract.py | module_data_jobs |
 | 数据任务 UI 进度合约 | tests/ui/test_data_jobs_ui_progress_contract.py | module_data_jobs |
 | 数据任务指引定位合约 | tests/ui/test_data_jobs_guide_positioning_contract.py | module_data_jobs |
-| 财务扶摇同步契约（空响应不崩 / 空分区不算已覆盖 / 0 行显式失败） | tests/data_jobs/test_financial_fuyao_contract.py | module_data_jobs |
+| 财务扶摇同步契约（空响应不崩 / 空分区不算已覆盖 / 0 行显式失败 / 空表列齐全） | tests/data_jobs/test_financial_fuyao_contract.py | module_data_jobs |
 | 存储治理与分区审计契约 | tests/services/test_data_governance.py | module_data_jobs |
-| 股票搜索行为契约（search 透传 / 退市股剔除 / parquet 过滤行为） | tests/services/test_stock_service_search_contract.py | module_data_jobs |
+| 股票搜索行为契约（search 透传 / 退市股剔除 / 真实临时 parquet 过滤行为） | tests/services/test_stock_service_search_contract.py | module_data_jobs |
 
 ## 数值软目标（M1 里程碑 review 时人工确认）
 - 无（数据下载模块以结构性合约为主，数值目标由下游模块负责）

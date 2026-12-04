@@ -277,3 +277,41 @@ def test_read_existing_partition_falls_back_to_default_data_root(monkeypatch, tm
 
     # 显式 data_dir 仍然生效（指向别处时读不到该分区）
     assert financial_fuyao._read_existing_partition(table, end_date, data_dir=str(tmp_path / "elsewhere")) is None
+
+
+# ---- 空表列齐全（A1）----
+
+
+def test_financial_empty_frame_keeps_all_key_columns():
+    """空响应也必须列齐全：ts_code/end_date/ann_date 缺一不可（spec §2 A1）。
+
+    空表会被 financial_fuyao._sync_table 直接跳过（不落盘），但下游按列名
+    取字段，缺列就是 KeyError；这里锁定的是 schema 一致性。
+    """
+    frame = financial_items_to_frame([], "income", "600000.SH")
+
+    assert frame.empty
+    assert {"ts_code", "end_date", "ann_date"}.issubset(set(frame.columns))
+    # 缺失的公告日必须是空值，不能是 "nan"/"None" 文本
+    assert len(frame["ann_date"]) == 0
+    assert list(frame["ann_date"]) == []
+
+
+def test_financial_non_empty_frame_ann_date_semantics_unchanged():
+    """非空表行为不变：源数据没有披露日 → 仍不新建 ann_date 列。
+
+    本轮只补空表的列。非空表补列会让缺失公告日被 astype(str) 写成
+    "nan"/"None" 文本，落到 PIT 打点路径（fundamental_pit_service /
+    factor_engine._point_in_time_stamp）上——那属于超范围的行为变更。
+    """
+    items = [{
+        "thscode": "600000.SH",
+        "period_end_ms": _ms("20260630"),
+        "operating_income": 100,
+    }]
+    frame = financial_items_to_frame(items, "income", "600000.SH")
+
+    assert not frame.empty
+    assert "ann_date" not in frame.columns
+    assert frame.iloc[0]["end_date"] == "20260630"
+    assert frame.iloc[0]["revenue"] == 100

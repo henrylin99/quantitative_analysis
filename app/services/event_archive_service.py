@@ -51,6 +51,20 @@ def _pick(item: Dict[str, Any], fields) -> Dict[str, Any]:
     return row
 
 
+def _parse_archive_dates(raw: pd.Series) -> pd.Series:
+    """归档 date 列 → datetime；两种已知格式都认，其余置 NaT。
+
+    分区目录名的规范格式是 date=YYYYMMDD，但历史/手工分区可能是 YYYY-MM-DD。
+    两种都必须能选到期次——格式一旦不匹配就整列变 NaT，龙虎榜期次恒空、
+    因子静默恒为 0（这正是 A3 要根治的症状）。真正无法解析的行保持 NaT，
+    由调用方计入解析失败数并显式上报，不静默丢弃。
+    """
+    text = raw.astype(str).str.strip()
+    parsed = pd.to_datetime(text, format="%Y%m%d", errors="coerce")
+    fallback = pd.to_datetime(text, format="%Y-%m-%d", errors="coerce")
+    return parsed.fillna(fallback)
+
+
 class EventArchiveService:
     """fuyao 事件数据逐日归档 + 读取 + 个股事件因子落库。"""
 
@@ -255,6 +269,7 @@ class EventArchiveService:
         dragon = self.read_dataset("dragon_tiger", start=date, end=date)
         dragon_date: Optional[str] = None
         dragon_stale_days: Optional[int] = None
+        dragon_date_parse_errors = 0
         if up.empty:
             return {"skipped": f"{date} 无涨停池归档（非交易日或未归档）"}
         if not dragon.empty:
@@ -268,13 +283,23 @@ class EventArchiveService:
             dragon_all = self.read_dataset("dragon_tiger")
             if not dragon_all.empty:
                 target = pd.to_datetime(date, format="%Y%m%d")
-                parsed = pd.to_datetime(dragon_all["date"], format="%Y%m%d", errors="coerce")
-                past = dragon_all[parsed <= target]
+                parsed = _parse_archive_dates(dragon_all["date"])
+                # 格式守卫：解析失败的行必须显式计数上报，不能静默丢弃
+                # （静默恒空 = 龙虎榜因子恒为 0 而无人察觉）
+                dragon_date_parse_errors = int(parsed.isna().sum())
+                if dragon_date_parse_errors:
+                    logger.warning(
+                        f"[event_archive] 龙虎榜归档有 {dragon_date_parse_errors} 行 date "
+                        f"不是 YYYYMMDD/YYYY-MM-DD 格式，已排除出期次选取"
+                    )
+                mask = parsed.notna() & (parsed <= target)
+                past = dragon_all[mask]
                 if not past.empty:
-                    latest_dt = parsed[past.index].max()
-                    latest = latest_dt.strftime("%Y%m%d")
-                    dragon = past[past["date"].astype(str) == latest]
-                    dragon_date = latest
+                    latest_dt = parsed[mask].max()
+                    # 期次与取数必须同源：一律按**解析后的**日期比，
+                    # 不再拿原始字符串比（格式一变就可能"期次可见而数据为空"）
+                    dragon = past[parsed[mask] == latest_dt]
+                    dragon_date = latest_dt.strftime("%Y%m%d")
                     dragon_stale_days = int((target - latest_dt).days)
 
         streak = dict(zip(up["thscode"].astype(str),
@@ -317,7 +342,8 @@ class EventArchiveService:
                 "limit_up": len(streak), "break": len(break_flag),
                 "dragon_tiger": len(net_rate),
                 "dragon_tiger_date": dragon_date,
-                "dragon_tiger_stale_days": dragon_stale_days}
+                "dragon_tiger_stale_days": dragon_stale_days,
+                "dragon_tiger_date_parse_errors": dragon_date_parse_errors}
 
     # ------------------------------------------------------------------
     # 事件研究
