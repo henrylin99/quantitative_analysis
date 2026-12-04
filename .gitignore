@@ -93,6 +93,8 @@ reports/*.txt
 reports/*.json
 reports/*.png
 reports/*.html
+# 说明：docs/ 默认不跟踪；但 CI 文档契约测试依赖的文档（docs/analysis、docs/guides、
+# docs/plans 下部分文件）已用 git add -f 显式纳入版本库，保证干净 clone 下契约可跑，勿从索引中移除
 docs/
 *.png
 *.jpg
