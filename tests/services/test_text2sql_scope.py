@@ -8,6 +8,8 @@ from flask import Flask
 
 from app.services.text2sql_engine import QueryExecutor
 
+pytestmark = pytest.mark.module_text2sql
+
 
 @pytest.fixture()
 def executor(tmp_path):

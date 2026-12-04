@@ -14,6 +14,8 @@ from flask import Flask
 from app.services.sql_generator import validate_readonly_sql
 from app.services.text2sql_engine import QueryExecutor
 
+pytestmark = pytest.mark.module_text2sql
+
 
 @pytest.mark.parametrize(
     "sql",

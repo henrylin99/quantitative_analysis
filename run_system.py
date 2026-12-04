@@ -121,6 +121,9 @@ class SystemManager:
                 
                 # 创建内置因子定义
                 self._create_builtin_factors()
+
+                # 播种 Text2SQL 语义层（表/字段元数据 + 业务口径词典，幂等）
+                self._seed_text2sql_semantics()
                 
                 print("✅ 数据库初始化完成")
                 return True
@@ -129,6 +132,24 @@ class SystemManager:
             print(f"❌ 数据库初始化失败: {e}")
             return False
     
+    def _seed_text2sql_semantics(self):
+        """播种 Text2SQL 语义层：表/字段元数据 + 业务口径词典（幂等，可重复执行）。
+
+        没有它，Text2SQL 与 AI 工作台只能靠物理字段名猜口径
+        （"归母净利 vs 净利润"、"TTM vs 年化"、"是否 PIT" 每次都可能不一样）。
+        """
+        print("播种 Text2SQL 语义层...")
+        try:
+            from app.services.text2sql_semantics import seed_metadata
+
+            stats = seed_metadata()
+            print(
+                f"✅ 语义层就绪：表 {stats['tables']}、字段 {stats['fields']}、"
+                f"口径 {stats['dictionary']}"
+            )
+        except Exception as e:
+            print(f"⚠️ 语义层播种失败（不影响启动）: {e}")
+
     def _create_builtin_factors(self):
         """创建内置因子定义"""
         print("创建内置因子定义...")

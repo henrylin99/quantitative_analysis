@@ -38,6 +38,26 @@ def _format_tables_section() -> str:
     return '\n'.join(lines)
 
 
+def _format_dictionary_section() -> str:
+    """业务口径词典：告诉模型"某个概念该用哪个字段"，避免每次直译字段名。"""
+    from app.services.text2sql_semantics import load_dictionary_for_prompt
+
+    try:
+        items = load_dictionary_for_prompt()
+    except Exception:  # noqa: BLE001 - 词典不可用不得影响主流程
+        return ""
+    if not items:
+        return ""
+    lines = []
+    for item in items:
+        ref = "（仅口径参考，不可出现在 FROM）" if item.get("reference_only") else ""
+        mapping = ""
+        if item.get("table") or item.get("field"):
+            mapping = f" → {item.get('table') or ''}.{item.get('field') or ''}"
+        lines.append(f"- {item.get('term')}{mapping}{ref}：{item.get('description') or ''}")
+    return "\n".join(lines)
+
+
 def _format_tools_section(allow_actions: bool) -> str:
     lines = []
     for tool in AI_TOOLS:
@@ -67,6 +87,9 @@ def build_system_prompt(allow_actions: bool = True, model_name: str = '') -> str
 ## 可查询的数据表
 {_format_tables_section()}
 注意：这些表只包含最新交易日快照，做不了长时序回溯；历史数据需先由数据任务落盘。
+
+## 业务口径约定（选列必须遵循，勿自行换列）
+{_format_dictionary_section()}
 
 ## SQL 注意事项
 {_SQLITE_DIALECT_NOTES}
