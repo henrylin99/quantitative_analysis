@@ -211,3 +211,43 @@
   33%/50%/33%，本就在常见比例带外，带状容差会把合法实现误判为违规。
 - CI 矩阵一致性契约归 `module_ci_gates`（横跨所有模块，不属任一业务模块），
   完整登记 pytest.ini + CI 矩阵 + acceptance 建档 + 测试文件 marker 四处。
+
+## M8：审查遗留项收口（第一组：#9 / #11 / A1 / A4 / A3）
+
+日期：2026-12-04
+基线：master @ `d57102d`（PR #31 `bf7f6d0`、PR #32 `d57102d` 均已合并）
+设计：`docs/plans/2026-12-04-review-closure-doc-orm-column-date-design.md`
+
+### 结构性门禁
+- [x] `pytest -m module_data_health`（#9 文案）
+- [x] `pytest -m module_text2sql`（#11 ORM API 现代化）
+- [x] `pytest -m module_data_jobs`（A1 空表列齐全 + A4 真实 parquet）
+- [x] `pytest -m module_event_archive`（A3 日期格式守卫）
+
+### 本轮修掉的问题
+| # | 问题 | 修法 | 守护用例 |
+|---|---|---|---|
+| 1 | #9 data_health API docstring 写「写入」，实际只有只读 GET 端点 | 改为「只读 GET，不写数据；读取同样受 API_AUTH_TOKEN 门禁保护」 | 人工核对（不写源码字符串断言） |
+| 2 | #11 语义层用 `Model.query.get()`（SQLAlchemy 2.0 LegacyAPIWarning） | 4 处改 `db.session.get(Model, pk)` | test_semantic_layer_paths_raise_no_legacy_sqlalchemy_warning |
+| 3 | A1 空表不建 ann_date 列（spec §2 A1 列齐全空表） | 空表补 ann_date 空列；非空表语义不动 | test_financial_empty_frame_keeps_all_key_columns |
+| 4 | A4 股票搜索契约 monkeypatch 掉 parquet 读取路径 | 改用 tmp_path 真实临时 parquet | test_reader_filters_by_code_or_name_and_drops_delisted |
+| 5 | A3 龙虎榜期次按原始 date 字符串比较，格式不符静默恒空 | 双格式解析 + 按解析后日期取数 + 解析失败计数上报 | test_compute_finds_period_when_archive_date_uses_dashed_format / test_compute_reports_unparsable_archive_date_format |
+
+### 数值软目标
+- [x] 语义层落库与读提示词路径 LegacyAPIWarning 计数 = **0**
+- [x] A1 空表输出列 = **3**（ts_code/end_date/ann_date），"nan"/"None" 文本 = **0**
+- [x] A3 合法格式期次 → `dragon_tiger_date` 归一化为 YYYYMMDD 且 `dragon_tiger` > 0
+- [x] A3 非法格式 → `dragon_tiger_date` = None 且 `dragon_tiger_date_parse_errors` > 0
+- [x] 全量 pytest：**1242 passed / 1 skipped / 0 failed**（基线 1237 → +5 条新契约）
+- [x] 13 个 module 门禁逐个绿
+
+### 口径说明
+- A1 只在**空表**补列：非空表补列会让缺失公告日被 `astype(str)` 写成 "nan"/"None"
+  文本，落到 PIT 打点路径（`fundamental_pit_service` / `factor_engine._point_in_time_stamp`），
+  属超范围行为变更，另案。
+- A3 放宽到 YYYY-MM-DD：历史/手工分区目录名可能带横线，两种格式都认才不会静默恒空；
+  前视守卫（`parsed <= target`）不变，未来期次仍不可用。
+- 本轮不新增 marker，CI 矩阵无需改动；`module_ci_gates` 矩阵一致性契约仍全绿。
+- 历史代码里仍有 14 处 `.query.get()`（assistant_service / models/* 等，PR #31 之前的
+  代码），不属本轮范围，另案。
+
