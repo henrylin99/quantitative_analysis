@@ -12,6 +12,20 @@ from app.utils.data_sources.fuyao_normalize import financial_items_to_frame
 pytestmark = pytest.mark.module_data_jobs
 
 
+def _write_fake_partition(root, table, end_date, rows=1):
+    """造一个含真实数据的分区（"本地已覆盖"必须以有数据为前提）。"""
+    from app.utils.parquet_writer import save_to_parquet
+
+    df = pd.DataFrame({
+        "ts_code": ["600000.SH"] * rows,
+        "end_date": [end_date] * rows,
+        "ann_date": [end_date] * rows,
+        "revenue": [1.0] * rows,
+    })
+    save_to_parquet(df, end_date, table, data_dir=str(root))
+    return df
+
+
 # ---- 披露期推导 ----
 
 def test_expected_latest_period_follows_deadlines():
@@ -108,10 +122,17 @@ def test_financial_main_writes_partitions(monkeypatch, tmp_path):
 
 
 def test_financial_main_skips_when_local_covers_expected(monkeypatch, tmp_path, capsys):
-    (tmp_path / "income_statement" / "year=2026" / "month=06" / "day=30").mkdir(parents=True)
-    (tmp_path / "balance_sheet" / "year=2026" / "month=06" / "day=30").mkdir(parents=True)
-    (tmp_path / "cash_flow" / "year=2026" / "month=06" / "day=30").mkdir(parents=True)
+    """本地已含 expected 报告期的真实数据 → 三张表都跳过（不重复拉取）。
+
+    报告期必须动态取 expected_latest_period(date.today())：硬编码某个报告期会随
+    真实时钟推移失效（披露截止日一过 expected 就变，原用例语义不再成立）。
+    """
+    expected = financial_fuyao.expected_latest_period(date.today())
+    assert expected, "今天应至少有一个已过披露截止日的报告期"
+    for table in ("income_statement", "balance_sheet", "cash_flow"):
+        _write_fake_partition(tmp_path, table, expected)
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATA_JOB_FULL_REFRESH", raising=False)
     client = _FakeFuyaoClient({})
     monkeypatch.setattr(financial_fuyao, "FuyaoClient", lambda: client)
     monkeypatch.setattr(financial_fuyao, "all_stock_codes", lambda client=None: ["600000.SH"])
@@ -120,6 +141,7 @@ def test_financial_main_skips_when_local_covers_expected(monkeypatch, tmp_path, 
 
     assert exit_code == 0
     out = capsys.readouterr().out
+    assert out.count("已覆盖") == 3
     assert out.count("跳过") == 3
 
 
@@ -131,6 +153,72 @@ def test_financial_main_fails_when_no_symbols(monkeypatch, tmp_path):
     monkeypatch.setattr(financial_fuyao, "all_stock_codes", lambda client=None: [])
 
     assert financial_fuyao.main() == 1
+
+
+# ---- 健壮性：空响应不崩溃 / 空分区不算已覆盖 ----
+
+def test_empty_partition_dir_not_counted_as_covered(monkeypatch, tmp_path, capsys):
+    """只有目录没有数据文件的分区不算"已覆盖"——否则会整表跳过真实缺数据。"""
+    expected = financial_fuyao.expected_latest_period(date.today())
+    assert expected, "今天应至少有一个已过披露截止日的报告期"
+    for table in ("income_statement", "balance_sheet", "cash_flow"):
+        (tmp_path / table / f"year={expected[:4]}" / f"month={expected[4:6]}"
+         / f"day={expected[6:]}").mkdir(parents=True)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATA_JOB_FULL_REFRESH", raising=False)
+    client = _FakeFuyaoClient({})
+    monkeypatch.setattr(financial_fuyao, "FuyaoClient", lambda: client)
+    monkeypatch.setattr(financial_fuyao, "all_stock_codes", lambda client=None: ["600000.SH"])
+
+    financial_fuyao.main()  # 不应抛异常
+
+    out = capsys.readouterr().out
+    assert out.count("已覆盖") == 0, "空目录不得判定为已覆盖"
+    # 必须真的进入同步流程（而不是整表跳过），并如实报告未覆盖
+    assert "未写入任何数据" in out
+
+
+def test_empty_response_does_not_crash_job(monkeypatch, tmp_path, capsys):
+    """标的返回空 items 不得中断整张表（原来抛 KeyError: 'end_date'）。"""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATA_JOB_FULL_REFRESH", raising=False)
+    client = _FakeFuyaoClient({})
+    monkeypatch.setattr(financial_fuyao, "FuyaoClient", lambda: client)
+    monkeypatch.setattr(financial_fuyao, "all_stock_codes", lambda client=None: ["600000.SH"])
+
+    exit_code = financial_fuyao.main()  # 关键：不抛 KeyError
+
+    out = capsys.readouterr().out
+    assert "KeyError" not in out
+    assert exit_code == 1, "未写入任何数据且本地未覆盖 → 作业必须明确失败"
+
+
+def test_partial_empty_response_still_writes_data(monkeypatch, tmp_path, capsys):
+    """一张表空响应不得阻断其它表落盘；缺数据的那张表必须显式报失败。"""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATA_JOB_FULL_REFRESH", raising=False)
+    items = [{"thscode": "600000.SH", "period_end_ms": _ms("20260630"),
+              "report_date_ms": _ms("20260820"), "operating_income": 100.0}]
+    client = _FakeFuyaoClient({
+        "income": {"600000.SH": items},
+        "balance_sheet": {"600000.SH": []},   # 空响应
+        "cash_flow": {"600000.SH": [dict(items[0], act_cash_flow_net=5.0)]},
+    })
+    monkeypatch.setattr(financial_fuyao, "FuyaoClient", lambda: client)
+    monkeypatch.setattr(financial_fuyao, "all_stock_codes", lambda client=None: ["600000.SH"])
+
+    exit_code = financial_fuyao.main()
+
+    # 空响应的那张表没有数据 → 作业必须明确失败（不静默当成功）
+    assert exit_code == 1
+    out = capsys.readouterr().out
+    assert "balance_sheet" in out and "作业标记失败" in out
+
+    # 但空响应不得影响其它表正常落盘
+    for table in ("income_statement", "cash_flow"):
+        path = (tmp_path / table / "year=2026" / "month=06" / "day=30" / "data.parquet")
+        assert path.exists(), table
+        assert len(pd.read_parquet(path)) == 1
 
 
 # ---- stock_basic_fuyao ----

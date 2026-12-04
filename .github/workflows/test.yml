@@ -32,6 +32,10 @@ jobs:
           - module_backtest
           - module_portfolio
           - module_scoring
+          - module_signal_optimizer
+          - module_event_archive
+          - module_text2sql
+          - module_data_health
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

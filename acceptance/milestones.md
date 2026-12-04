@@ -90,3 +90,92 @@
 - [ ] 最大回撤 < 30%：**未验收**。strategy_backtest 表没有组合最大回撤字段，上表"最差单笔收益"是单笔交易口径，不能替代组合净值最大回撤（后者通常显著更大）；需补充逐日净值的回撤统计后再验收
 - [ ] 年化收益 > 基准（沪深300），实测值：___ （strategy_backtest 表无基准对比字段，待补充；未填写前本项保持未验收）
 - [x] 组合权重之和 = 1.0（误差 < 1e-6）：合约测试已覆盖（pytest -m module_portfolio 全绿）
+
+---
+
+## M5：可靠性修复 + 语义层补齐
+
+**覆盖模块：** data_jobs（增量修复） + signal_optimizer + event_archive + text2sql + data_health
+**验收日期：** 2026-12-04
+**设计/实施：** docs/plans/2026-12-04-reliability-and-semantic-layer-fixes-{design,implementation}.md
+**上游分析：** docs/analysis/2026-12-04-功能分析与优化建议.md
+
+### 结构性门禁
+- [x] `pytest -m module_data_jobs` 全绿（260 passed）
+- [x] `pytest -m module_signal_optimizer` 全绿（7 passed，新增 marker）
+- [x] `pytest -m module_event_archive` 全绿（11 passed，新增 marker）
+- [x] `pytest -m module_text2sql` 全绿（28 passed，新增 marker）
+- [x] `pytest -m module_data_health` 全绿（6 passed，新增 marker）
+- [x] 既有 8 个模块门禁全绿（factor_engine 100 / backtest 53 / portfolio 38 / scoring 21 / ml_model 46 / feature_engineering 18 / trial 7）
+- [x] **全量 pytest：1224 passed / 1 skipped / 0 failed**（修复前基线：1200 passed / **5 failed**）
+
+### 本轮修掉的 5 个红灯 / 静默失效
+| # | 问题 | 修法 | 守护用例 |
+|---|---|---|---|
+| 1 | 财务同步遇空响应整体崩溃（KeyError: 'end_date'） | 归一化返回列齐全空表 + 单标的异常隔离 + 分组键兜底 | test_financial_fuyao_contract.py |
+| 2 | 空目录被当成"已覆盖"→ 整表跳过真实缺数据 | 覆盖判定只认含 data.parquet 的分区 | test_empty_partition_dir_not_counted_as_covered |
+| 3 | 同步后 0 行写入却"看起来成功" | 未覆盖 expected 明确 exit 1 + 打印原因 | test_empty_response_does_not_crash_job |
+| 4 | 寻优 walk-forward 窗口为空 → apply 静默不写回 | 锚点不足自动降级并标 degraded/warning；无有效窗口拒绝写回并返回 error | test_signal_optimizer_service.py |
+| 5 | 事件归档龙虎榜恒为空（4 天硬窗口） | 取 ≤ 目标日最近一期、全截面同期、暴露期次与滞后天数 | test_event_archive_service.py |
+
+另有 1 项测试治理：`test_stock_service_search_contract.py` 从"源码字符串断言"改为行为契约
+（源码断言在实现新增 include_delisted 参数时误报，且诱导改代码迎合字符串）。
+
+### 数值软目标
+- [x] 语义层 seed 后 `table_metadata` 15 张表（目标 ≥ 10）
+- [x] `field_metadata` 154 个字段（目标 ≥ 100）
+- [x] `business_dictionary` 39 条口径（目标 ≥ 30）
+- [x] seed 幂等：连续执行两次行数不变（15 / 154 / 39 → 15 / 154 / 39）
+- [x] 可查询表与执行器能力一致：4 张虚拟表字段与 `QueryExecutor.TABLE_COLUMNS` 完全一致
+      （口径参考表显式标注"不可出现在 FROM"，避免 LLM 生成必然失败的 SQL）
+- [x] `/api/data-health` 返回 13 个数据集条目（目标 ≥ 8），每条含 status/as_of/note
+
+> **更正（M6）**：上面 M5 记的 `field_metadata` 154 字段是**手写策展清单口径**，
+> 当时已与本地 parquet 漂移（含 21 个本地不存在的列、漏登记 42 个真实列）。
+> M6 起字段改为按实测 schema 派生，实际为 **175**。
+
+### 口径说明
+- 财务三表按**报告期**判定新鲜度（与"最近已过披露截止日的报告期"比），不与交易日比
+- 指数日线按 ts_code 分区、日期在文件列内，取文件内 trade_date 最大值
+- 已随同步链下线的数据集（cyq_perf 等）不列入健康度清单，避免永久 missing 误导
+
+---
+
+## M6：语义层 schema 校准 + 硬违规收口
+
+**覆盖模块：** text2sql（主）+ data_jobs（注册表 / marker）
+**验收日期：** 2026-12-04
+**触发：** PR #31 双轴审查（Standards / Spec）
+**设计/实施：** docs/plans/2026-12-04-semantic-layer-schema-remediation-{design,implementation}.md
+
+### 结构性门禁
+- [x] `pytest -m module_text2sql` 全绿
+- [x] `pytest -m module_data_jobs` 全绿（含新纳入的股票搜索行为契约）
+- [x] 全量 pytest：**1234 passed / 1 skipped / 0 failed**
+
+### 本轮修掉的问题
+| # | 问题 | 修法 | 守护用例 |
+|---|---|---|---|
+| 1 | 语义层字段是手写策展清单，与本地数据漂移 | 字段按本地 parquet 实测 schema 派生；无数据时回退策展清单并标注未实测 | test_source_fields_derived_from_parquet_schema |
+| 2 | `query_template` 恒为 0 行（四张表非空验收未达成） | 播种 10 条只读查询模板（只用可查询虚拟表与其真实列） | test_seed_populates_all_four_metadata_tables |
+| 3 | 词典映射指向本地不存在的列 | 按等价列兜底并在描述留痕，仍无对应则清空映射 | test_dictionary_mapping_falls_back_when_column_absent |
+| 4 | 旧 seed 落库的幻影列留在库里继续误导模型 | seed 清理陈旧字段行 | test_seed_removes_columns_absent_from_real_schema |
+| 5 | 可查询 / 仅口径参考的隔离只在提示词层 | reference_only 读时派生并暴露给 dictionary API | test_dictionary_api_exposes_reference_only |
+| 6 | 股票搜索契约无 marker，CI 门禁覆盖不到 | 纳入 module_data_jobs 并登记 acceptance/data_jobs.md | pytest -m module_data_jobs |
+| 7 | 新 marker 注册滞后到第 3 个提交 | 提交历史重排：marker 注册 + CI 矩阵 + acceptance 建档与实现同提交 | 逐提交自检 |
+
+### 数值软目标（以库实际行数为准）
+- [x] `table_metadata` 15 张表（目标 ≥ 10）
+- [x] `field_metadata` **175** 个字段（目标 ≥ 100；M5 的 154 是策展清单口径，已作废）
+- [x] `business_dictionary` 39 条口径（目标 ≥ 30）
+- [x] `query_template` **10** 条模板（目标 ≥ 8）
+- [x] 幂等：连续两次 seed 行数不变（15 / 175 / 39 / 10 → 15 / 175 / 39 / 10）
+- [x] 9 张源表按实测 schema 校准：**0 幻影列**，真实列 100% 收录
+- [x] 词典映射 **0 悬空**（mapping_field 全部存在于 field_metadata）
+- [x] bundle 内 (表, 字段) 无重复条目
+
+### 口径说明
+- 字段校准只对"本地有该表数据"的表生效；`factor_values`、`cyq_perf` 本地无数据，
+  回退策展清单并在表描述里标注"未经实测校验"。
+- 策展清单与本地 schema 冲突时**以 schema 为准**；口径映射改名走 FIELD_FALLBACKS 兜底表。
+- 契约测试不依赖仓库 `data/`（CI 干净 clone 无 parquet），改用 tmp_path fixture parquet 驱动。

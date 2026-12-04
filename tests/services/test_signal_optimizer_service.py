@@ -19,12 +19,16 @@ from app.services.signal_defs import (
 )
 from app.services.signal_optimizer_service import SignalOptimizerService
 
+pytestmark = pytest.mark.module_signal_optimizer
+
 
 class _StubReader:
     """构造一个可判定的面板：000001.SZ 恒满足 squeeze，其余不满足。"""
 
     def __init__(self, n_days: int = 160):
-        dates = pd.date_range("2026-01-01", periods=n_days, freq="B")
+        # 相对当前日期生成：硬编码绝对日期会随真实时钟推移滑出评估窗口，
+        # 面板随之缩水、walk-forward 窗口静默变空（时钟漂移型测试腐烂）
+        dates = pd.date_range(end=pd.Timestamp.today().normalize(), periods=n_days, freq="B")
         codes = [f"60000{i}.SH" for i in range(1, 6)]
         self.dates = dates
         # 筹码：000001 获利盘 65%、筹码区间宽 0.05；其余获利盘 10%、区间宽 0.5
@@ -152,3 +156,47 @@ def test_rotation_weight_optimize_and_write_back():
 def test_rotation_default_weights_without_file():
     svc = SignalOptimizerService(data_reader=_StubReader())
     assert svc.current_rotation_weights() == {"w_mom": 1.0, "w_flow": 1.0, "w_val": 1.0}
+
+
+def test_chip_threshold_optimize_degrades_when_anchors_insufficient():
+    """锚点不足以构成一个完整 IS+OOS 窗口时必须降级并显式标注，不得静默返回空窗口。"""
+    svc = SignalOptimizerService(data_reader=_StubReader(n_days=40))
+    result = svc.chip_threshold_optimize(
+        months=6, signal="resonance", horizon=5,
+        grid={"resonance_winner_lo": [10.0, 30.0]},
+        is_days=40, oos_days=20,
+    )
+    assert "error" not in result, result.get("error")
+    wf = result["walk_forward"]
+    assert wf["windows"], "锚点不足时应降级出至少 1 个窗口，而不是静默为空"
+    assert wf["degraded"] is True
+    assert wf["warning"], "降级必须带可见提示"
+    assert wf["is_anchor_count"] < 8, "IS 锚点数应按可用量缩小"
+    assert wf["n_anchors"] >= 3
+
+
+def test_chip_threshold_optimize_errors_when_anchors_too_few():
+    """锚点太少（无法做窗口切分）必须显式报错，不返回看似成功的结果。"""
+    svc = SignalOptimizerService(data_reader=_StubReader(n_days=8))
+    result = svc.chip_threshold_optimize(
+        months=6, signal="resonance", horizon=5,
+        grid={"resonance_winner_lo": [10.0]},
+        is_days=40, oos_days=20,
+    )
+    assert "error" in result
+    assert "锚点" in result["error"]
+
+
+def test_chip_threshold_apply_refuses_when_no_window():
+    """没有有效 walk-forward 窗口时 apply 必须拒绝写回（原来静默不写）。"""
+    svc = SignalOptimizerService(data_reader=_StubReader(n_days=8))
+    result = svc.chip_threshold_optimize(
+        months=6, signal="resonance", horizon=5,
+        grid={"resonance_winner_lo": [10.0]},
+        is_days=40, oos_days=20, apply=True,
+    )
+    assert "error" in result
+    assert "applied" not in result
+    # 阈值不得被写回
+    assert current_thresholds().resonance_winner_lo == SignalThresholds().resonance_winner_lo
+

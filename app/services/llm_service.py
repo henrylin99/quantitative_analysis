@@ -209,16 +209,32 @@ class LLMService:
 可用的数据表结构:
 {self._format_tables_info(tables_info)}
 
+业务口径约定（选列必须遵循，勿自行换列）:
+{self._format_dictionary(context.get('business_dictionary') or [])}
+
 要求:
 1. 生成 SQLite 兼容的 SQL 语句
 2. 只返回 SQL 语句，不要其他解释
 3. 确保SQL语法正确
 4. 使用适当的WHERE条件和ORDER BY子句
 5. 添加合理的LIMIT限制
+6. 只能查询上面列出的表；口径词典里标注"仅口径参考"的表不可出现在 FROM 子句
 
 请生成SQL语句:
 """
         return prompt
+
+    @staticmethod
+    def _format_dictionary(dictionary: List[Dict[str, Any]]) -> str:
+        """把业务口径词典渲染进提示词（口径条目本身标明映射字段）。
+
+        渲染统一走 text2sql_semantics.format_dictionary_lines，与 ai/prompts 共用一份。
+        """
+        from app.services.text2sql_semantics import format_dictionary_lines
+
+        if not dictionary:
+            return "（暂无口径词典，请按字段名直译）"
+        return format_dictionary_lines(dictionary)
     
     def _format_tables_info(self, tables_info: Dict[str, Any]) -> str:
         """格式化表结构信息"""

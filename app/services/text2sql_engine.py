@@ -232,12 +232,14 @@ class Text2SQLEngine:
             if status['status'] not in ['online', 'configured']:
                 return None
             
-            # 构建上下文
+            # 构建上下文（语义层：可查询表结构 + 业务口径词典）
+            from app.services.text2sql_semantics import build_prompt_context
+
             context = {
                 'intent': intent_result['intent'],
                 'entities': intent_result['entities'],
-                'tables_info': {}  # 可以从元数据中获取表结构信息
             }
+            context.update(build_prompt_context())
             
             # 使用大模型生成SQL
             enhanced_sql = self.llm_service.enhance_sql_generation(user_query, context)

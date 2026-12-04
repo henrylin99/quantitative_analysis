@@ -129,6 +129,7 @@ def create_app(config_name='default'):
     from app.api.insights_api import insights_api
     from app.api.strategy_guardian_api import strategy_guardian_bp
     from app.api.settings_api import settings_bp
+    from app.api.data_health_api import data_health_bp
     app.register_blueprint(api_bp, url_prefix='/api')
     app.register_blueprint(ml_factor_bp)
     app.register_blueprint(text2sql_bp)
@@ -160,6 +161,7 @@ def create_app(config_name='default'):
     app.register_blueprint(insights_api)
     app.register_blueprint(strategy_guardian_bp, url_prefix='/api/strategy-guardian')
     app.register_blueprint(settings_bp)
+    app.register_blueprint(data_health_bp)
 
     from app.main import main_bp
     app.register_blueprint(main_bp)
