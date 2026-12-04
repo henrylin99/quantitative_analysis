@@ -90,3 +90,47 @@
 - [ ] 最大回撤 < 30%：**未验收**。strategy_backtest 表没有组合最大回撤字段，上表"最差单笔收益"是单笔交易口径，不能替代组合净值最大回撤（后者通常显著更大）；需补充逐日净值的回撤统计后再验收
 - [ ] 年化收益 > 基准（沪深300），实测值：___ （strategy_backtest 表无基准对比字段，待补充；未填写前本项保持未验收）
 - [x] 组合权重之和 = 1.0（误差 < 1e-6）：合约测试已覆盖（pytest -m module_portfolio 全绿）
+
+---
+
+## M5：可靠性修复 + 语义层补齐
+
+**覆盖模块：** data_jobs（增量修复） + signal_optimizer + event_archive + text2sql + data_health
+**验收日期：** 2026-12-04
+**设计/实施：** docs/plans/2026-12-04-reliability-and-semantic-layer-fixes-{design,implementation}.md
+**上游分析：** docs/analysis/2026-12-04-功能分析与优化建议.md
+
+### 结构性门禁
+- [x] `pytest -m module_data_jobs` 全绿（260 passed）
+- [x] `pytest -m module_signal_optimizer` 全绿（7 passed，新增 marker）
+- [x] `pytest -m module_event_archive` 全绿（11 passed，新增 marker）
+- [x] `pytest -m module_text2sql` 全绿（28 passed，新增 marker）
+- [x] `pytest -m module_data_health` 全绿（6 passed，新增 marker）
+- [x] 既有 8 个模块门禁全绿（factor_engine 100 / backtest 53 / portfolio 38 / scoring 21 / ml_model 46 / feature_engineering 18 / trial 7）
+- [x] **全量 pytest：1224 passed / 1 skipped / 0 failed**（修复前基线：1200 passed / **5 failed**）
+
+### 本轮修掉的 5 个红灯 / 静默失效
+| # | 问题 | 修法 | 守护用例 |
+|---|---|---|---|
+| 1 | 财务同步遇空响应整体崩溃（KeyError: 'end_date'） | 归一化返回列齐全空表 + 单标的异常隔离 + 分组键兜底 | test_financial_fuyao_contract.py |
+| 2 | 空目录被当成"已覆盖"→ 整表跳过真实缺数据 | 覆盖判定只认含 data.parquet 的分区 | test_empty_partition_dir_not_counted_as_covered |
+| 3 | 同步后 0 行写入却"看起来成功" | 未覆盖 expected 明确 exit 1 + 打印原因 | test_empty_response_does_not_crash_job |
+| 4 | 寻优 walk-forward 窗口为空 → apply 静默不写回 | 锚点不足自动降级并标 degraded/warning；无有效窗口拒绝写回并返回 error | test_signal_optimizer_service.py |
+| 5 | 事件归档龙虎榜恒为空（4 天硬窗口） | 取 ≤ 目标日最近一期、全截面同期、暴露期次与滞后天数 | test_event_archive_service.py |
+
+另有 1 项测试治理：`test_stock_service_search_contract.py` 从"源码字符串断言"改为行为契约
+（源码断言在实现新增 include_delisted 参数时误报，且诱导改代码迎合字符串）。
+
+### 数值软目标
+- [x] 语义层 seed 后 `table_metadata` 15 张表（目标 ≥ 10）
+- [x] `field_metadata` 154 个字段（目标 ≥ 100）
+- [x] `business_dictionary` 39 条口径（目标 ≥ 30）
+- [x] seed 幂等：连续执行两次行数不变（15 / 154 / 39 → 15 / 154 / 39）
+- [x] 可查询表与执行器能力一致：4 张虚拟表字段与 `QueryExecutor.TABLE_COLUMNS` 完全一致
+      （口径参考表显式标注"不可出现在 FROM"，避免 LLM 生成必然失败的 SQL）
+- [x] `/api/data-health` 返回 13 个数据集条目（目标 ≥ 8），每条含 status/as_of/note
+
+### 口径说明
+- 财务三表按**报告期**判定新鲜度（与"最近已过披露截止日的报告期"比），不与交易日比
+- 指数日线按 ts_code 分区、日期在文件列内，取文件内 trade_date 最大值
+- 已随同步链下线的数据集（cyq_perf 等）不列入健康度清单，避免永久 missing 误导
