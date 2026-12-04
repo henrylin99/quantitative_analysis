@@ -179,3 +179,35 @@
   回退策展清单并在表描述里标注"未经实测校验"。
 - 策展清单与本地 schema 冲突时**以 schema 为准**；口径映射改名走 FIELD_FALLBACKS 兜底表。
 - 契约测试不依赖仓库 `data/`（CI 干净 clone 无 parquet），改用 tmp_path fixture parquet 驱动。
+
+## M7：CI 门禁补登 + A2 降级比例回归 spec
+
+日期：2026-12-04
+基线：master @ `bf7f6d0`（PR #31 已合并）
+设计：`docs/plans/2026-12-04-trial-ci-gate-and-degrade-ratio-design.md`
+
+### 结构性门禁
+- [x] `pytest -m module_ci_gates`（新增门禁：CI 矩阵 vs pytest.ini 一致性）
+- [x] `pytest -m module_trial`（存量门禁，本次补进 CI 矩阵）
+- [x] `pytest -m module_signal_optimizer`（A2 降级比例）
+
+### 本轮修掉的问题
+| # | 问题 | 修法 | 守护用例 |
+|---|---|---|---|
+| 1 | `module_trial` 已在 pytest.ini 注册、acceptance 已建档，但 CI 矩阵无对应 job——该模块实际无独立门禁 | CI 矩阵补 `module_trial` | test_ci_matrix_covers_all_registered_module_markers |
+| 2 | 缺防复发机制：新增 marker 漏配 CI job 只能靠人工发现 | 新增 `module_ci_gates` 门禁，断言 pytest.ini 的 module_* marker ⊆ CI 矩阵 | 同上 |
+| 3 | A2 降级比例写死 `avail // 4`（IS 75% / OOS 25%），偏离设计文档 60/40 | OOS 取离 avail×40% 最近的整数，IS = avail − OOS | test_chip_threshold_degrade_ratio_matches_spec_60_40 |
+
+### 数值软目标
+- [x] CI module-gates job 数 11 → **13**（新增 module_trial、module_ci_gates）
+- [x] pytest.ini 注册 module_* marker 数 12 → **13**，CI 矩阵**全覆盖**（数量相等，覆盖率 100%）
+- [x] A2 降级：`is_n + oos_n == avail`，各段 ≥1，降级后仍有 ≥1 个窗口
+- [x] A2 降级：OOS 锚点数为离 avail×40% 最近的整数（实测 avail=5 → IS=3 / OOS=2）
+- [x] 新建 `acceptance/ci_gates.md` 建档
+
+### 口径说明
+- "40%" 是整数锚点下的近似目标，契约断言"离 40% 最近的整数"
+  （|oos_n − avail×0.4| ≤ 0.5），不用比例带——avail=3/4/6 时最优解占比为
+  33%/50%/33%，本就在常见比例带外，带状容差会把合法实现误判为违规。
+- CI 矩阵一致性契约归 `module_ci_gates`（横跨所有模块，不属任一业务模块），
+  完整登记 pytest.ini + CI 矩阵 + acceptance 建档 + 测试文件 marker 四处。
