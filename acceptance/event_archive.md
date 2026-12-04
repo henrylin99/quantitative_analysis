@@ -9,6 +9,7 @@
 |---|---|---|
 | 归档/晋级率/情绪因子落库 | tests/services/test_event_archive_service.py | module_event_archive |
 | 龙虎榜最近期次与陈旧度可见 | tests/services/test_event_archive_service.py | module_event_archive |
+| 龙虎榜期次日期格式守卫（期次与数据同源 / 解析失败显式上报） | tests/services/test_event_archive_service.py | module_event_archive |
 
 ## 数值软目标（批次 A 验收时人工确认）
 - 三池归档日行数与源一致（涨停/跌停/炸板）
