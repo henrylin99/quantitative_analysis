@@ -165,11 +165,14 @@ class SignalOptimizerService:
         if len(anchors) < is_n + oos_n:
             degraded = True
             avail = len(anchors)
-            oos_n = max(1, avail // 4)
+            # 降级比例按设计文档 §A2：IS≈60% / OOS≈40%（锚点数为整数，
+            # 取离 40% 最近的整数，round 在此足够——avail×0.4 不会落在 .5 上）
+            oos_n = max(1, int(round(avail * 0.4)))
             is_n = max(1, avail - oos_n)
             warning = (
                 f"可用锚点 {avail} 个少于 IS+OOS 所需 {max(2, is_days // horizon) + max(1, oos_days // horizon)} 个，"
-                f"已降级为 IS={is_n} / OOS={oos_n} 锚点，样本外统计意义较弱"
+                f"已降级为 IS={is_n} / OOS={oos_n} 锚点"
+                f"（OOS 占 {oos_n / avail:.0%}，目标 40%），样本外统计意义较弱"
             )
             logger.warning(f"[signal_optimizer] {warning}")
         windows: List[Dict[str, Any]] = []

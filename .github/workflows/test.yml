@@ -36,6 +36,8 @@ jobs:
           - module_event_archive
           - module_text2sql
           - module_data_health
+          - module_trial
+          - module_ci_gates
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

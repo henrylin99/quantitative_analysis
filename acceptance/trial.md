@@ -17,3 +17,5 @@ Flask 页面路由与 `/api/trial/*` JSON API 共用 `app/services/trial_analyti
 
 ## 验收状态
 - [x] 结构性合约：pytest -m module_trial
+- [x] CI 门禁：`.github/workflows/test.yml` 的 module-gates 矩阵含 `module_trial`
+      （2026-12-04 补登——此前 pytest.ini 已注册但 CI 无对应 job，该模块失去独立门禁）

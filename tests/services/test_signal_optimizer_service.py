@@ -200,3 +200,60 @@ def test_chip_threshold_apply_refuses_when_no_window():
     # 阈值不得被写回
     assert current_thresholds().resonance_winner_lo == SignalThresholds().resonance_winner_lo
 
+
+def test_chip_threshold_degrade_ratio_matches_spec_60_40():
+    """降级时 IS/OOS 锚点分配必须符合设计文档的 IS≈60% / OOS≈40%。
+
+    背景：原实现写死 oos_n = avail // 4（25%），小样本下甚至退化到 87.5/12.5，
+    偏离设计文档 §A2 第 1 条的 60/40。
+
+    口径说明：锚点数是整数，"40%" 只能近似。契约表达为"取离 40% 最近的整数"
+    （|oos_n − avail×0.4| ≤ 0.5）——这是整数约束下最紧的表达，且对任意
+    avail ≥ 3 都可满足。不用比例带（如 0.35~0.45）去卡，因为 avail=3/4/6 时
+    最优解本就落在带外（33%/50%/33%），那会把合法实现也判成违规。
+    """
+    svc = SignalOptimizerService(data_reader=_StubReader(n_days=40))
+    result = svc.chip_threshold_optimize(
+        months=6, signal="resonance", horizon=5,
+        grid={"resonance_winner_lo": [10.0, 30.0]},
+        is_days=40, oos_days=20,
+    )
+    assert "error" not in result, result.get("error")
+    wf = result["walk_forward"]
+    assert wf["degraded"] is True
+    is_n, oos_n = wf["is_anchor_count"], wf["oos_anchor_count"]
+    avail = wf["n_anchors"]
+    assert is_n >= 1 and oos_n >= 1, "降级后 IS/OOS 各段至少 1 个锚点"
+    assert is_n + oos_n == avail, (
+        f"降级后 IS+OOS 应等于可用锚点数（IS={is_n} / OOS={oos_n} / avail={avail}），"
+        f"保证至少 1 个窗口"
+    )
+    assert abs(oos_n - avail * 0.4) <= 0.5, (
+        f"降级后 OOS 锚点数 {oos_n} 应是离 avail×40%（{avail * 0.4:.2f}）最近的整数，"
+        f"当前 IS={is_n} / OOS={oos_n}"
+    )
+    assert wf["windows"], "降级后仍应有至少 1 个窗口"
+
+
+def test_chip_threshold_degrade_ratio_holds_across_anchor_counts():
+    """不同可用锚点数下降级比例都要稳定在 60/40 附近，不能随 avail 漂移。"""
+    for n_days in (30, 40, 60):
+        svc = SignalOptimizerService(data_reader=_StubReader(n_days=n_days))
+        result = svc.chip_threshold_optimize(
+            months=6, signal="resonance", horizon=5,
+            grid={"resonance_winner_lo": [10.0]},
+            is_days=120, oos_days=60,
+        )
+        assert "error" not in result, (n_days, result.get("error"))
+        wf = result["walk_forward"]
+        if not wf["degraded"]:
+            continue
+        is_n, oos_n = wf["is_anchor_count"], wf["oos_anchor_count"]
+        avail = wf["n_anchors"]
+        assert is_n >= 1 and oos_n >= 1, (n_days, is_n, oos_n)
+        assert is_n + oos_n == avail, (n_days, is_n, oos_n, avail)
+        assert abs(oos_n - avail * 0.4) <= 0.5, (
+            f"n_days={n_days} 时 OOS 锚点数 {oos_n} 应是离 avail×40%"
+            f"（{avail * 0.4:.2f}）最近的整数"
+        )
+        assert wf["windows"], f"n_days={n_days} 降级后仍应有至少 1 个窗口"
