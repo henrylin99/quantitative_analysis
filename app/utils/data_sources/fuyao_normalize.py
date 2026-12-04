@@ -279,9 +279,15 @@ def financial_items_to_frame(
                 record[src] = value
         records.append(record)
     frame = pd.DataFrame(records)
+    # end_date 必须始终存在：下游按它分组，缺列会直接 KeyError 中断整张表
+    # （空响应曾让整个财务同步作业崩在第一只标的上）
+    frame["ts_code"] = ts_code
+    if "end_date" not in frame.columns:
+        frame["end_date"] = pd.Series(dtype="object")
     if not frame.empty:
-        frame["ts_code"] = ts_code
         frame["end_date"] = frame["end_date"].astype(str)
+        # ann_date 只在真实存在时转字符串：缺失保持 NaN，
+        # 避免落库成 "nan"/"None" 文本后被下游当字符串比较而错序（PIT 口径）
         if "ann_date" in frame.columns:
             frame["ann_date"] = frame["ann_date"].astype(str)
     return frame

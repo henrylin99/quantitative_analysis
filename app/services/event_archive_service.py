@@ -253,19 +253,29 @@ class EventArchiveService:
         up = self.read_dataset("limit_up", start=date, end=date)
         brk = self.read_dataset("limit_break", start=date, end=date)
         dragon = self.read_dataset("dragon_tiger", start=date, end=date)
+        dragon_date: Optional[str] = None
+        dragon_stale_days: Optional[int] = None
         if up.empty:
             return {"skipped": f"{date} 无涨停池归档（非交易日或未归档）"}
-        if dragon.empty:
-            # 龙虎榜按榜单发布日分区（周末拉到的是上一交易日榜单）：
-            # 取 target 前 4 个自然日内最新一期作"最近已知净买"
+        if not dragon.empty:
+            dragon_date = date
+            dragon_stale_days = 0
+        else:
+            # 龙虎榜按**榜单发布日**分区（三池写的是归档当天），两者日期不同源。
+            # 取 ≤ 目标日的最近一期作"最近已知净买"，全截面同一期（口径一致）。
+            # 旧实现硬编码"前 4 个自然日"窗口 → 期次落后（节假日 / API 延迟）时整段
+            # 丢弃，龙虎榜因子恒为 0；改为"最近已知"并把滞后天数显式暴露。
             dragon_all = self.read_dataset("dragon_tiger")
             if not dragon_all.empty:
-                dragon_all = dragon_all[pd.to_datetime(dragon_all["date"], format="%Y%m%d")
-                                        <= pd.to_datetime(date) + pd.Timedelta(days=0)]
-                recent = dragon_all[pd.to_datetime(dragon_all["date"], format="%Y%m%d")
-                                    >= pd.to_datetime(date) - pd.Timedelta(days=4)]
-                if not recent.empty:
-                    dragon = recent[recent["date"] == recent["date"].max()]
+                target = pd.to_datetime(date, format="%Y%m%d")
+                parsed = pd.to_datetime(dragon_all["date"], format="%Y%m%d", errors="coerce")
+                past = dragon_all[parsed <= target]
+                if not past.empty:
+                    latest_dt = parsed[past.index].max()
+                    latest = latest_dt.strftime("%Y%m%d")
+                    dragon = past[past["date"].astype(str) == latest]
+                    dragon_date = latest
+                    dragon_stale_days = int((target - latest_dt).days)
 
         streak = dict(zip(up["thscode"].astype(str),
                           pd.to_numeric(up.get("continue_day_cnt"), errors="coerce").fillna(1)))
@@ -305,7 +315,9 @@ class EventArchiveService:
         return {"date": date, "rows": len(result),
                 "factors": list(self.EVENT_FACTOR_IDS),
                 "limit_up": len(streak), "break": len(break_flag),
-                "dragon_tiger": len(net_rate)}
+                "dragon_tiger": len(net_rate),
+                "dragon_tiger_date": dragon_date,
+                "dragon_tiger_stale_days": dragon_stale_days}
 
     # ------------------------------------------------------------------
     # 事件研究

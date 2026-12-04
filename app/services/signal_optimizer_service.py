@@ -30,6 +30,9 @@ from app.services.signal_defs import (
 
 _MAX_COMBOS = 48
 
+#: walk-forward 切窗所需的最少锚点数（低于此值直接报错，不做降级）
+_MIN_WF_ANCHORS = 3
+
 # 筹码阈值默认网格（字段名即 SignalThresholds 字段）
 DEFAULT_CHIP_GRID: Dict[str, List[float]] = {
     "squeeze_winner_min": [50.0, 60.0, 70.0],
@@ -97,6 +100,12 @@ class SignalOptimizerService:
         last_usable_pos = len(dates) - (2 + horizon)
         anchors = [d for k, d in enumerate(dates[::horizon])
                    if k * horizon <= last_usable_pos]
+        # 锚点太少 → 无法切出 IS/OOS 窗口：显式报错，不返回"看似成功"的空结果
+        if len(anchors) < _MIN_WF_ANCHORS:
+            return {"error": (
+                f"可用锚点仅 {len(anchors)} 个（至少需 {_MIN_WF_ANCHORS} 个），"
+                f"无法做 walk-forward 样本外验证；请拉长回溯区间（months）或缩短 horizon"
+            )}
 
         def eval_combo(t: SignalThresholds,
                        anchor_slice: List[pd.Timestamp]) -> Optional[float]:
@@ -150,6 +159,19 @@ class SignalOptimizerService:
         # walk-forward：锚点序列上滚动 IS/OOS
         is_n = max(2, is_days // horizon)
         oos_n = max(1, oos_days // horizon)
+        # 锚点不足 → 降级窗口长度，保证至少 1 个窗口；降级状态必须显式可见
+        degraded = False
+        warning: Optional[str] = None
+        if len(anchors) < is_n + oos_n:
+            degraded = True
+            avail = len(anchors)
+            oos_n = max(1, avail // 4)
+            is_n = max(1, avail - oos_n)
+            warning = (
+                f"可用锚点 {avail} 个少于 IS+OOS 所需 {max(2, is_days // horizon) + max(1, oos_days // horizon)} 个，"
+                f"已降级为 IS={is_n} / OOS={oos_n} 锚点，样本外统计意义较弱"
+            )
+            logger.warning(f"[signal_optimizer] {warning}")
         windows: List[Dict[str, Any]] = []
         param_counts: Dict[str, Dict[float, int]] = {}
         i = 0
@@ -194,6 +216,11 @@ class SignalOptimizerService:
             "walk_forward": {
                 "is_anchor_days": is_n * horizon,
                 "oos_anchor_days": oos_n * horizon,
+                "n_anchors": len(anchors),
+                "is_anchor_count": is_n,
+                "oos_anchor_count": oos_n,
+                "degraded": degraded,
+                "warning": warning,
                 "windows": windows,
                 "param_stability": {
                     k: [{"value": v, "count": c} for v, c in
@@ -229,6 +256,10 @@ class SignalOptimizerService:
                     "path": path,
                     "message": "已写回：ChipSignalService / ChipSignalBacktestService 即时读到同一阈值",
                 }
+        elif apply:
+            # 没有有效窗口就没有稳定参数：拒绝写回并明确说明，绝不静默"寻优完成"
+            result["error"] = ("没有产生任何 walk-forward 窗口，无法选出稳定参数，"
+                                "已拒绝写回（apply 未生效，data/config 未改动）")
         return result
 
     # ==================================================================
@@ -443,6 +474,10 @@ class SignalOptimizerService:
                     "params": stable,
                     **self.save_rotation_weights(stable),
                 }
+        elif apply:
+            # 与筹码阈值寻优同一纪律：没有有效窗口就没有稳定参数，拒绝写回
+            result["error"] = ("没有产生任何 walk-forward 窗口，无法选出稳定权重，"
+                                "已拒绝写回（apply 未生效，data/config 未改动）")
         return result
 
     # ------------------------------------------------------------------

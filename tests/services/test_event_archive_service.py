@@ -9,6 +9,8 @@ import pytest
 
 from app.services.event_archive_service import EventArchiveService
 
+pytestmark = pytest.mark.module_event_archive
+
 
 class _FakeClient:
     """fuyao 桩：固定三池/龙虎榜/天梯返回。"""
@@ -195,3 +197,51 @@ class TestEventFactors:
     def test_compute_skipped_without_pool_archive(self, service):
         result = service.compute_and_save("20990101")
         assert "skipped" in result
+
+    def test_compute_reports_dragon_tiger_period_and_staleness(self, service, tmp_path):
+        """龙虎榜期次落后于目标日时，必须取最近一期并把期次/滞后天数暴露出来。"""
+        from app.services.factor_engine import FactorEngine
+        from app.services.parquet_state_store import ParquetStateStore
+
+        service.archive_day()
+
+        class _Reader:
+            def get_stock_basic(self):
+                return pd.DataFrame({"ts_code": ["600127.SH"]})
+
+        engine = FactorEngine(state_store=ParquetStateStore(base_dir=str(tmp_path / "state")))
+        today = datetime.now().strftime("%Y%m%d")
+        result = service.compute_and_save(today, engine=engine, reader=_Reader())
+
+        assert "error" not in result and "skipped" not in result
+        # 桩客户端的龙虎榜期次固定为 2026-10-09（与三池归档日不同源）
+        assert result["dragon_tiger_date"] == "20261009"
+        assert result["dragon_tiger_stale_days"] is not None
+        assert result["dragon_tiger_stale_days"] >= 0
+        assert result["dragon_tiger"] == 1
+
+    def test_compute_ignores_future_dragon_tiger_period(self, service, tmp_path):
+        """未来期次的龙虎榜不得使用（前视守卫）。"""
+        from app.services.factor_engine import FactorEngine
+        from app.services.parquet_state_store import ParquetStateStore
+
+        service.archive_day()
+        # 造一个未来日期的龙虎榜分区（净买很大，若被使用会立刻暴露）
+        service._write_partition("dragon_tiger", "20991231", pd.DataFrame([
+            {"thscode": "600127.SH", "net_rate": 0.9, "net_value": 9e8,
+             "buy_value": 1e9, "sell_value": 1e8}
+        ]))
+
+        class _Reader:
+            def get_stock_basic(self):
+                return pd.DataFrame({"ts_code": ["600127.SH"]})
+
+        engine = FactorEngine(state_store=ParquetStateStore(base_dir=str(tmp_path / "state")))
+        today = datetime.now().strftime("%Y%m%d")
+        result = service.compute_and_save(today, engine=engine, reader=_Reader())
+
+        assert "error" not in result and "skipped" not in result
+        assert result["dragon_tiger_date"] != "20991231"
+        values = engine.factor_repo.get_values(
+            factor_ids=["dragon_tiger_net_rate"], trade_date=today)
+        assert float(values["factor_value"].max()) <= 0.02

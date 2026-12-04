@@ -35,7 +35,7 @@ from loguru import logger
 
 from app.utils.data_sources.fuyao_client import FuyaoClient
 from app.utils.data_sources.fuyao_normalize import financial_items_to_frame
-from app.utils.parquet_job_helpers import env_bool, latest_partition_date
+from app.utils.parquet_job_helpers import env_bool
 from app.utils.parquet_writer import save_to_parquet
 
 #: 扶摇表名 → 本地分区表名
@@ -149,6 +149,31 @@ def all_stock_codes(client: Optional[FuyaoClient] = None) -> List[str]:
     return snapshot_rows_to_stock_basic(rows)["ts_code"].tolist()
 
 
+def _latest_data_partition_date(rel_table: str, data_dir: Optional[str] = None) -> Optional[str]:
+    """最新**含真实数据**的分区日期（YYYYMMDD）。
+
+    latest_partition_date 只看 day=* 目录是否存在：拉取中断或手工建的空目录会被
+    当成"已覆盖" → 整表跳过、真实缺数据长期不补。这里只认含 data.parquet 的分区。
+    """
+    import re
+    from pathlib import Path
+
+    from app.utils.parquet_job_helpers import _default_data_root
+
+    root = Path(data_dir) if data_dir else Path(_default_data_root())
+    table_dir = root / rel_table
+    if not table_dir.exists():
+        return None
+    dates = []
+    for part in table_dir.rglob("day=*"):
+        if not (part / "data.parquet").exists():
+            continue
+        match = re.search(r"year=(\d{4}).*month=(\d{2}).*day=(\d{2})", str(part))
+        if match:
+            dates.append("".join(match.groups()))
+    return max(dates) if dates else None
+
+
 def _sync_table(
     client: FuyaoClient,
     table: str,
@@ -174,20 +199,28 @@ def _sync_table(
         rows_by_period.clear()
 
     fetched = 0
+    skipped_empty = 0
     for symbol in symbols:
         try:
             items = client.financial_statement(table, symbol, limit=limit)
+            # 归一化与分组一并纳入保护：空响应（无 end_date 列）曾直接抛 KeyError
+            # 中断整张表，单个标的异常不得拖垮全市场作业
+            frame = financial_items_to_frame(items, table, symbol)
         except Exception as exc:  # noqa: BLE001 - 单标的失败不阻断全市场任务
             logger.warning(f"[financial_fuyao] {table} {symbol} 拉取失败，跳过: {exc}")
             continue
-        frame = financial_items_to_frame(items, table, symbol)
         fetched_ok += 1
+        if frame.empty:
+            skipped_empty += 1
+            continue
         for end_date, group in frame.groupby("end_date"):
             rows_by_period[str(end_date)].append(group)
         if fetched_ok % SYMBOL_CHUNK_SIZE == 0:
             flush()
             logger.info(f"[financial_fuyao] {table} 进度: {fetched_ok}/{len(symbols)}")
     flush()
+    if skipped_empty:
+        logger.info(f"[financial_fuyao] {table} 空响应标的 {skipped_empty} 个（已跳过）")
     return fetched_ok, written_periods, written_rows
 
 
@@ -205,7 +238,8 @@ def main() -> int:
 
     overall_exit = 0
     for table, partition_table in TABLES.items():
-        latest_local = latest_partition_date(partition_table, data_dir=data_dir)
+        # 覆盖判定必须以"有数据的分区"为准（空目录不算已覆盖）
+        latest_local = _latest_data_partition_date(partition_table, data_dir=data_dir)
         expected = expected_latest_period(today)
         if expected is None:
             print(f"[financial_fuyao] {partition_table}: 尚无过披露截止日的报告期，跳过")
@@ -231,6 +265,16 @@ def main() -> int:
         if fetched_ok == 0:
             print(f"[financial_fuyao] {partition_table}: 全部标的拉取失败，作业标记失败")
             overall_exit = 1
+        elif written_rows == 0:
+            # 没拉到任何数据且本地仍未覆盖 expected → 目标未达成，必须显式失败，
+            # 不能"看起来跑完了"却什么都没更新
+            covered = _latest_data_partition_date(partition_table, data_dir=data_dir)
+            if covered is None or covered < expected:
+                print(
+                    f"[financial_fuyao] {partition_table}: 未写入任何数据且本地仍未覆盖 "
+                    f"{expected}（当前 {covered or '无'}），作业标记失败"
+                )
+                overall_exit = 1
     return overall_exit
 
 
