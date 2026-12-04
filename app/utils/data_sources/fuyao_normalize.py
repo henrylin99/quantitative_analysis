@@ -284,6 +284,12 @@ def financial_items_to_frame(
     frame["ts_code"] = ts_code
     if "end_date" not in frame.columns:
         frame["end_date"] = pd.Series(dtype="object")
+    # 空表也要列齐全（ts_code/end_date/ann_date，spec §2 A1）：下游按列名取值，
+    # 缺列直接 KeyError。只在整表为空时补空列——非空表保持原语义（源数据没有
+    # 披露日即无 ann_date 列），避免把缺失公告日写成 "nan"/"None" 文本后
+    # 落到 PIT 打点路径上被当字符串比较而错序。
+    if frame.empty and "ann_date" not in frame.columns:
+        frame["ann_date"] = pd.Series(dtype="object")
     if not frame.empty:
         frame["end_date"] = frame["end_date"].astype(str)
         # ann_date 只在真实存在时转字符串：缺失保持 NaN，
