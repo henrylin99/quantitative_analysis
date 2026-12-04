@@ -158,9 +158,9 @@ def _latest_data_partition_date(rel_table: str, data_dir: Optional[str] = None) 
     import re
     from pathlib import Path
 
-    from app.utils.parquet_job_helpers import _default_data_root
+    from app.utils.parquet_job_helpers import default_data_root
 
-    root = Path(data_dir) if data_dir else Path(_default_data_root())
+    root = Path(data_dir) if data_dir else Path(default_data_root())
     table_dir = root / rel_table
     if not table_dir.exists():
         return None

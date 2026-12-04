@@ -21,6 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 def main() -> int:
     parser = argparse.ArgumentParser(description="播种 Text2SQL 语义层")
     parser.add_argument("--dry-run", action="store_true", help="只统计不写库")
+    parser.add_argument("--data-root", default=None,
+                        help="数据根目录（默认 DATA_DIR 或项目 data/）；"
+                             "指定后会按该目录的真实 parquet schema 校准字段")
     args = parser.parse_args()
 
     # 脚本是离线动作：不要拉起盘后调度线程
@@ -31,14 +34,27 @@ def main() -> int:
 
     app = create_app("development")
     with app.app_context():
-        stats = seed_metadata(dry_run=args.dry_run)
+        stats = seed_metadata(dry_run=args.dry_run, data_root=args.data_root)
 
     prefix = "[dry-run] " if args.dry_run else ""
     print(
         f"{prefix}语义层播种完成：表 {stats['tables']}（新增 {stats['created']['tables']}）、"
         f"字段 {stats['fields']}（新增 {stats['created']['fields']}）、"
-        f"口径 {stats['dictionary']}（新增 {stats['created']['dictionary']}）"
+        f"口径 {stats['dictionary']}（新增 {stats['created']['dictionary']}）、"
+        f"模板 {stats['templates']}（新增 {stats['created']['templates']}）"
     )
+    verified = stats.get("schema_verified_tables") or []
+    if not args.dry_run:
+        print(f"  按本地 parquet 实测校准的表：{len(verified)} 张"
+              f"{'（' + '、'.join(verified) + '）' if verified else '（本地无数据，回退策展清单）'}")
+        dropped = stats.get("dropped_fields") or []
+        if dropped:
+            print("  剔除本地不存在的列："
+                  + "；".join(f"{d['table']}: {', '.join(d['fields'])}" for d in dropped))
+        notes = stats.get("dictionary_notes") or []
+        if notes:
+            print("  口径映射修正："
+                  + "；".join(f"{n['term']}→{n.get('to') or '清空'}" for n in notes))
     return 0
 
 

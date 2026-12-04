@@ -109,7 +109,7 @@
 | event_archive | 龙虎榜最近期次 + 陈旧度可见 | tests/services/test_event_archive_service.py | module_event_archive（新增） |
 | text2sql | 语义层 seed 幂等 + 口径词典 | tests/services/test_text2sql_metadata_seed.py | module_text2sql（新增） |
 | data_health | 数据健康度聚合 API 合约 | tests/api/test_data_health_api.py | module_data_health（新增） |
-| （无模块） | 股票搜索行为契约（替代源码断言） | tests/services/test_stock_service_search_contract.py | — |
+| data_jobs | 股票搜索行为契约（替代源码断言） | tests/services/test_stock_service_search_contract.py | module_data_jobs |
 
 新增 marker 需同步：pytest.ini 注册、acceptance/<module>.md 建档、
 CI .github/workflows/test.yml 的 module-gates 矩阵。

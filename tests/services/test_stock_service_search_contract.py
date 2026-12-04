@@ -6,9 +6,14 @@
 """
 
 import pandas as pd
+import pytest
 
 from app.services.data_reader import ParquetDataReader
 from app.services.stock_service import StockService
+
+#: 该契约验的是 stock_basic 读取路径（数据入口模块的产出），按 CLAUDE.md「marker 必打」
+#: 纳入 module_data_jobs 门禁，避免只被全量 pytest 兜底。
+pytestmark = pytest.mark.module_data_jobs
 
 
 def _basic_frame():

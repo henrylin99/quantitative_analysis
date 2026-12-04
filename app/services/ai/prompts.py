@@ -39,23 +39,18 @@ def _format_tables_section() -> str:
 
 
 def _format_dictionary_section() -> str:
-    """业务口径词典：告诉模型"某个概念该用哪个字段"，避免每次直译字段名。"""
-    from app.services.text2sql_semantics import load_dictionary_for_prompt
+    """业务口径词典：告诉模型"某个概念该用哪个字段"，避免每次直译字段名。
+
+    渲染统一走 text2sql_semantics.format_dictionary_lines，与 llm_service 共用一份，
+    免得两边各写一套后口径漂移。
+    """
+    from app.services.text2sql_semantics import format_dictionary_lines, load_dictionary_for_prompt
 
     try:
         items = load_dictionary_for_prompt()
     except Exception:  # noqa: BLE001 - 词典不可用不得影响主流程
         return ""
-    if not items:
-        return ""
-    lines = []
-    for item in items:
-        ref = "（仅口径参考，不可出现在 FROM）" if item.get("reference_only") else ""
-        mapping = ""
-        if item.get("table") or item.get("field"):
-            mapping = f" → {item.get('table') or ''}.{item.get('field') or ''}"
-        lines.append(f"- {item.get('term')}{mapping}{ref}：{item.get('description') or ''}")
-    return "\n".join(lines)
+    return format_dictionary_lines(items)
 
 
 def _format_tools_section(allow_actions: bool) -> str:

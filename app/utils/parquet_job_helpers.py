@@ -86,12 +86,17 @@ def resolve_trade_dates(default_latest_only: bool = True) -> Tuple[List[str], bo
     return dates, full_refresh
 
 
-def _default_data_root() -> str:
-    """与 parquet_writer.save_to_parquet 一致的数据根目录解析。"""
+def default_data_root() -> str:
+    """与 parquet_writer.save_to_parquet 一致的数据根目录解析（DATA_DIR 或项目 data/）。"""
     return os.getenv(
         "DATA_DIR",
         os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data"),
     )
+
+
+def _default_data_root() -> str:
+    """兼容旧调用点。"""
+    return default_data_root()
 
 
 def latest_partition_date(rel_table: str, data_dir: Optional[str] = None) -> Optional[str]:

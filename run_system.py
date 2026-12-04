@@ -145,7 +145,7 @@ class SystemManager:
             stats = seed_metadata()
             print(
                 f"✅ 语义层就绪：表 {stats['tables']}、字段 {stats['fields']}、"
-                f"口径 {stats['dictionary']}"
+                f"口径 {stats['dictionary']}、查询模板 {stats['templates']}"
             )
         except Exception as e:
             print(f"⚠️ 语义层播种失败（不影响启动）: {e}")

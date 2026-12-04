@@ -130,7 +130,9 @@ def get_query_templates():
                 'name': template_dict['template_name'],
                 'pattern': template_dict['intent_pattern'],
                 'usage_count': template_dict['usage_count'],
-                'description': template_dict.get('description', '')
+                'description': template_dict.get('description', ''),
+                'sql_template': template_dict.get('sql_template', ''),
+                'parameters': template_dict.get('parameters') or [],
             })
         
         return jsonify({
@@ -247,16 +249,13 @@ def delete_query_template(template_id):
 
 @text2sql_bp.route('/dictionary', methods=['GET'])
 def get_business_dictionary():
-    """获取业务词典"""
+    """获取业务词典（含 reference_only：区分"可直接查"与"仅口径参考"）"""
     try:
+        from app.services import text2sql_semantics
+
         category = request.args.get('category')
-        
-        dictionaries = BusinessDictionary.list_active(category=category)
-        
-        dict_list = []
-        for dictionary in dictionaries:
-            dict_list.append(dictionary.to_dict())
-        
+        dict_list = text2sql_semantics.load_business_dictionary(category)
+
         return jsonify({
             'success': True,
             'dictionaries': dict_list,

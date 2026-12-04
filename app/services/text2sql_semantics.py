@@ -20,9 +20,90 @@ seed 幂等：按主键 / (category, standard_term) upsert，重复执行行数�
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
+
+# ---------------------------------------------------------------------------
+# 0. 物理布局：源表 → data/ 下的相对路径，以及真实 parquet schema 读取
+# ---------------------------------------------------------------------------
+#
+# 源表字段的真相是**本地 parquet 的实际 schema**，不是手写清单。
+# 手写清单只能覆盖"当初写它的人知道的列"，数据源换口径后必然漂移
+# （实测：扶摇口径的利润表没有 total_revenue/total_costs/diluted_eps，
+#  资产负债表里没有 total_hldr_eqy_inc_min_int，却多了 cash_equivalents 等）。
+# 因此：策展清单只负责"这个字段该叫什么口径"，**存不存在由 schema 说了算**。
+
+
+def resolve_data_root(data_root: Optional[str] = None) -> Path:
+    """数据根目录：显式传入优先，否则用 DATA_DIR / 项目 data/。"""
+    from app.utils.parquet_job_helpers import default_data_root
+
+    return Path(data_root) if data_root else Path(default_data_root())
+
+
+def source_table_paths() -> Dict[str, str]:
+    """口径参考源表 → data/ 下的相对路径。
+
+    物理布局以 data_health_service 的数据集清单为准（避免第二份手写路径清单）；
+    cyq_perf 已从自动下载链摘除、不在健康度清单里，这里单独补一条。
+    """
+    from app.services.data_health_service import DATASET_SPECS, FILE_DATASET_SPECS
+
+    paths = {spec["key"]: spec["rel"] for spec in DATASET_SPECS}
+    for spec in FILE_DATASET_SPECS:
+        paths[spec["key"]] = spec["rel"]
+    paths["cyq_perf"] = "cyq_perf"
+    return paths
+
+
+def _parquet_columns(rel_path: str, data_root: Path) -> Optional[Dict[str, str]]:
+    """读该表真实 parquet 的列（只读元数据，不读数据行）。
+
+    返回 {列名: parquet 类型}；本地没有该表数据时返回 None（调用方回退策展清单）。
+    """
+    target = data_root / rel_path
+    if rel_path.endswith(".parquet"):
+        candidates = [target] if target.exists() else []
+    else:
+        candidates = sorted(target.glob("**/data.parquet"))
+    if not candidates:
+        return None
+    try:
+        import pyarrow.parquet as pq
+
+        schema = pq.ParquetFile(candidates[-1]).schema_arrow
+    except Exception as exc:  # noqa: BLE001 - 读不到 schema 时退回策展清单
+        logger.warning(f"[text2sql_semantics] 读取 {rel_path} schema 失败: {exc}")
+        return None
+    return {f.name: str(f.type) for f in schema}
+
+
+def _field_type_from_parquet(parquet_type: str) -> str:
+    """parquet 物理类型 → 语义层字段类型。"""
+    lowered = parquet_type.lower()
+    if "timestamp" in lowered or lowered.startswith("date"):
+        return "DATE"
+    if any(token in lowered for token in ("int", "float", "double", "decimal")):
+        return "NUMERIC"
+    return "TEXT"
+
+
+def collect_real_schemas(data_root: Optional[str] = None) -> Dict[str, Dict[str, str]]:
+    """所有源表的真实列集合：{表名: {列名: parquet 类型}}（只含本地有数据的表）。"""
+    root = resolve_data_root(data_root)
+    paths = source_table_paths()
+    schemas: Dict[str, Dict[str, str]] = {}
+    for table in SOURCE_TABLE_SPECS:
+        rel = paths.get(table)
+        if not rel:
+            continue
+        columns = _parquet_columns(rel, root)
+        if columns:
+            schemas[table] = columns
+    return schemas
+
 
 # ---------------------------------------------------------------------------
 # 1. 可查询虚拟表：从执行器 TABLE_COLUMNS 派生（不手写，避免与代码漂移）
@@ -466,8 +547,189 @@ BUSINESS_DICTIONARY: List[Dict[str, Any]] = [
 ]
 
 
+#: 策展列名 → 本地数据源里的等价列名（实测存在时才使用）
+#: 例：策展清单写的是 tushare 口径的 total_revenue，本地扶摇口径只有 revenue。
+FIELD_FALLBACKS: Dict[Tuple[str, str], str] = {
+    ("income_statement", "total_revenue"): "revenue",
+    ("income_statement", "total_costs"): "oper_cost",
+    ("income_statement", "diluted_eps"): "basic_eps",
+    ("balance_sheet", "total_hldr_eqy_inc_min_int"): "total_hldr_eqy_exc_min_int",
+    ("balance_sheet", "money_cap"): "cash_equivalents",
+}
+
 # ---------------------------------------------------------------------------
-# 5. 组装 + 幂等 seed
+# 5. 查询模板（query_template）
+# ---------------------------------------------------------------------------
+#
+# 模板只能用**可查询虚拟表**及其 SQL 列名（QueryExecutor.TABLE_COLUMNS 的左值），
+# 否则模板一执行就是"表不存在"。SQL 为单条只读 SELECT，符合 validate_readonly_sql。
+
+QUERY_TEMPLATES: List[Dict[str, Any]] = [
+    {
+        "template_id": "top_gainers",
+        "template_name": "当日涨幅榜",
+        "intent_pattern": "涨幅|涨得最多|涨幅榜|涨得好的股票",
+        "sql_template": (
+            "SELECT ts_code, stock_name, daily_close, factor_pct_change "
+            "FROM stock_business WHERE trade_date = ? "
+            "ORDER BY factor_pct_change DESC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD，缺省取最新交易日"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "top_losers",
+        "template_name": "当日跌幅榜",
+        "intent_pattern": "跌幅|跌得最多|跌幅榜",
+        "sql_template": (
+            "SELECT ts_code, stock_name, daily_close, factor_pct_change "
+            "FROM stock_business WHERE trade_date = ? "
+            "ORDER BY factor_pct_change ASC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "stock_quote",
+        "template_name": "个股近期行情",
+        "intent_pattern": "行情|收盘价|近期价格|走势",
+        "sql_template": (
+            "SELECT ts_code, trade_date, daily_close, vol, amount "
+            "FROM stock_business WHERE ts_code = ? "
+            "ORDER BY trade_date DESC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "ts_code", "type": "TEXT", "required": True,
+             "description": "股票代码，如 000001.SZ"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回天数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "value_screen",
+        "template_name": "低估值筛选",
+        "intent_pattern": "低估|便宜|估值低|市盈率低",
+        "sql_template": (
+            "SELECT ts_code, stock_name, pe_ttm, pb, total_mv "
+            "FROM stock_business WHERE pe_ttm > 0 AND pe_ttm < ? "
+            "ORDER BY pe_ttm ASC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "pe_ttm_max", "type": "NUMERIC", "required": True,
+             "description": "PE(TTM) 上限"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "turnover_rank",
+        "template_name": "换手率排行",
+        "intent_pattern": "换手|活跃|交投",
+        "sql_template": (
+            "SELECT ts_code, stock_name, turnover_rate, circ_mv "
+            "FROM stock_business WHERE trade_date = ? "
+            "ORDER BY turnover_rate DESC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "moneyflow_rank",
+        "template_name": "资金净流入排行",
+        "intent_pattern": "资金流|净流入|主力流入",
+        "sql_template": (
+            "SELECT ts_code, net_mf_amount, net_mf_vol "
+            "FROM stock_moneyflow WHERE trade_date = ? "
+            "ORDER BY net_mf_amount DESC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "rsi_oversold",
+        "template_name": "RSI 超卖筛选",
+        "intent_pattern": "RSI|超卖|超买",
+        "sql_template": (
+            "SELECT ts_code, rsi_6, rsi_12, rsi_24 "
+            "FROM stock_factor WHERE trade_date = ? AND rsi_6 < ? "
+            "ORDER BY rsi_6 ASC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD"},
+            {"name": "rsi_threshold", "type": "NUMERIC", "required": True,
+             "description": "RSI 阈值，如 30"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "macd_cross",
+        "template_name": "MACD 金叉筛选",
+        "intent_pattern": "MACD|金叉|死叉",
+        "sql_template": (
+            "SELECT ts_code, trade_date, macd, macd_dif, macd_dea "
+            "FROM stock_factor WHERE trade_date = ? AND macd > macd_dif AND macd_dif > macd_dea "
+            "ORDER BY macd DESC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "market_cap_rank",
+        "template_name": "总市值排行",
+        "intent_pattern": "市值|大盘股|权重股",
+        "sql_template": (
+            "SELECT ts_code, stock_name, total_mv, circ_mv "
+            "FROM stock_business WHERE trade_date = ? "
+            "ORDER BY total_mv DESC LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True,
+             "description": "交易日 YYYYMMDD"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 20"},
+        ],
+    },
+    {
+        "template_id": "index_directory",
+        "template_name": "指数目录查询",
+        "intent_pattern": "指数|沪深300|中证|指数列表",
+        "sql_template": (
+            "SELECT ts_code, name, fullname, market, publisher, index_type "
+            "FROM index_basic WHERE market = ? LIMIT ?"
+        ),
+        "parameters": [
+            {"name": "market", "type": "TEXT", "required": False,
+             "description": "市场，如 SSE / SZSE"},
+            {"name": "limit", "type": "INTEGER", "required": False,
+             "description": "返回条数，默认 50"},
+        ],
+    },
+]
+
+# ---------------------------------------------------------------------------
+# 6. 组装 + 幂等 seed
 # ---------------------------------------------------------------------------
 
 def _field_meta(table: str, field: str) -> Dict[str, Any]:
@@ -503,14 +765,79 @@ def _field_meta(table: str, field: str) -> Dict[str, Any]:
     }
 
 
-def build_metadata() -> Dict[str, List[Dict[str, Any]]]:
-    """构建完整语义层（不落库）：tables / fields / dictionary。
+def _auto_field_meta(table: str, column: str, parquet_type: str) -> Dict[str, Any]:
+    """实测存在但未策展的列：给类型与中性描述，不臆造业务口径。"""
+    common = COMMON_FIELDS.get(column)
+    if common:
+        return {
+            "field_name": column,
+            "field_alias": common["alias"],
+            "field_type": common["type"],
+            "description": common["meaning"],
+            "business_meaning": common["meaning"],
+            "synonyms": list(common.get("synonyms") or []),
+        }
+    label = SOURCE_TABLE_SPECS.get(table, {}).get("alias", table)
+    meaning = f"{label}原始列 {column}（本地 parquet 实测存在，尚无策展口径）"
+    return {
+        "field_name": column,
+        "field_alias": column,
+        "field_type": _field_type_from_parquet(parquet_type),
+        "description": meaning,
+        "business_meaning": meaning,
+        "synonyms": [column],
+    }
 
-    可查询表的字段一律从 QueryExecutor.TABLE_COLUMNS 派生，保证与执行器一致。
+
+def _validate_dictionary(
+    schemas: Dict[str, Dict[str, str]]
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """校验口径映射列是否真实存在。
+
+    真实 schema 可得时：映射列不存在 → 先查等价改名兜底；仍没有则**清空映射**
+    （保留口径文字与公式，但不指向不存在的列）。每次改写都记进 notes，不静默。
+    """
+    entries: List[Dict[str, Any]] = []
+    notes: List[Dict[str, Any]] = []
+    for item in BUSINESS_DICTIONARY:
+        entry = dict(item)
+        table = entry.get("mapping_table")
+        field = entry.get("mapping_field")
+        real = schemas.get(table)
+        if real is not None and field and field not in real:
+            fallback = FIELD_FALLBACKS.get((table, field))
+            if fallback and fallback in real:
+                entry["mapping_field"] = fallback
+                entry["description"] = (
+                    f"{entry['description']}（本地实测无 {field} 列，已按 {fallback} 兜底）"
+                )
+                notes.append({"term": entry["standard_term"], "action": "remap",
+                              "from": field, "to": fallback, "table": table})
+            else:
+                entry["mapping_table"] = None
+                entry["mapping_field"] = None
+                entry["description"] = (
+                    f"{entry['description']}（本地实测无 {field} 列，映射已清空）"
+                )
+                notes.append({"term": entry["standard_term"], "action": "clear",
+                              "field": field, "table": table})
+        entries.append(entry)
+    return entries, notes
+
+
+def build_metadata(data_root: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
+    """构建完整语义层（不落库）：tables / fields / dictionary / templates。
+
+    - 可查询虚拟表的字段一律从 QueryExecutor.TABLE_COLUMNS 派生（执行器契约是真相）。
+    - 口径参考源表的字段从**本地 parquet 实测 schema** 派生：
+      剔除本地不存在的策展列、补全真实存在但未策展的列；
+      本地无该表数据时回退策展清单，并在表描述里标注"未经实测校验"。
+    - 口径词典的映射列同样按实测 schema 校验：指向不存在的列就改名兜底或清空。
     """
     tables: List[Dict[str, Any]] = []
     fields: List[Dict[str, Any]] = []
     sources = queryable_table_sources()
+    schemas = collect_real_schemas(data_root)
 
     for table, cols in queryable_tables().items():
         tables.append({
@@ -528,23 +855,48 @@ def build_metadata() -> Dict[str, List[Dict[str, Any]]]:
             fields.append(meta)
 
     for table, spec in SOURCE_TABLE_SPECS.items():
+        real = schemas.get(table)
+        # common 与 fields 在 4 张表里有重叠（如 daily_basic 的 close/pb/turnover_rate），
+        # 必须保序去重，否则同一字段会被派生两次、seed 计数虚高。
+        curated = list(dict.fromkeys(
+            list(spec.get("common") or []) + list(spec.get("fields") or {})
+        ))
+        if real is not None:
+            keep = [f for f in curated if f in real]
+            extra = [c for c in real if c not in curated]
+            dropped = [f for f in curated if f not in real]
+            schema_note = f"【字段已按本地 parquet 实测校准，共 {len(real)} 列】"
+        else:
+            keep = list(curated)
+            extra = []
+            dropped = []
+            schema_note = "【本地无该表数据，字段为策展清单，未经实测校验】"
+
         tables.append({
             "table_name": table,
             "table_alias": spec["alias"],
-            "description": spec["description"],
+            "description": f"{spec['description']}{schema_note}",
             "business_domain": spec["domain"],
             "queryable": False,
             "source": None,
+            "schema_verified": real is not None,
+            "dropped_fields": dropped,
         })
-        field_names = set(spec.get("common") or []) | set(spec["fields"])
-        for field in sorted(field_names):
+        for field in keep:
             meta = _field_meta(table, field)
             meta["table_name"] = table
             meta["queryable"] = False
             fields.append(meta)
+        for column in extra:
+            meta = _auto_field_meta(table, column, real[column])
+            meta["table_name"] = table
+            meta["queryable"] = False
+            fields.append(meta)
 
-    dictionary = [dict(item) for item in BUSINESS_DICTIONARY]
-    return {"tables": tables, "fields": fields, "dictionary": dictionary}
+    dictionary, dictionary_notes = _validate_dictionary(schemas)
+    templates = [dict(item) for item in QUERY_TEMPLATES]
+    return {"tables": tables, "fields": fields, "dictionary": dictionary,
+            "templates": templates, "dictionary_notes": dictionary_notes}
 
 
 VIRTUAL_TABLE_ALIASES = {
@@ -570,28 +922,37 @@ VIRTUAL_TABLE_DESC = {
 }
 
 
-def seed_metadata(dry_run: bool = False) -> Dict[str, Any]:
+def seed_metadata(dry_run: bool = False,
+                  data_root: Optional[str] = None) -> Dict[str, Any]:
     """把语义层写入 SQLite（幂等）。返回统计。
 
     幂等策略：
-    - table_metadata / field_metadata：按主键 upsert；
-    - business_dictionary：按 (category, standard_term) upsert（该表无业务唯一键）。
+    - table_metadata / field_metadata：按主键 upsert，并**删除派生结果里已经不存在的
+      字段行**（否则旧 seed 落库的幻影列会一直留在库里误导模型）；
+    - business_dictionary：按 (category, standard_term) upsert（该表无业务唯一键）；
+    - query_template：按主键 template_id upsert。
+
+    data_root 指定数据根目录（测试用 fixture parquet）；默认用 DATA_DIR。
     """
     from app.models.text2sql_metadata import (
-        BusinessDictionary, FieldMetadata, TableMetadata,
+        BusinessDictionary, FieldMetadata, QueryTemplate, TableMetadata,
     )
     from app.extensions import db
 
-    bundle = build_metadata()
-    stats = {"tables": 0, "fields": 0, "dictionary": 0,
-             "created": {"tables": 0, "fields": 0, "dictionary": 0},
-             "updated": {"tables": 0, "fields": 0, "dictionary": 0},
-             "dry_run": bool(dry_run)}
+    bundle = build_metadata(data_root=data_root)
+    stats = {"tables": 0, "fields": 0, "dictionary": 0, "templates": 0,
+             "created": {"tables": 0, "fields": 0, "dictionary": 0, "templates": 0},
+             "updated": {"tables": 0, "fields": 0, "dictionary": 0, "templates": 0},
+             "dry_run": bool(dry_run),
+             "schema_verified_tables": [],
+             "dropped_fields": [],
+             "dictionary_notes": bundle.get("dictionary_notes") or []}
 
     if dry_run:
         stats["tables"] = len(bundle["tables"])
         stats["fields"] = len(bundle["fields"])
         stats["dictionary"] = len(bundle["dictionary"])
+        stats["templates"] = len(bundle["templates"])
         return stats
 
     for row in bundle["tables"]:
@@ -607,11 +968,18 @@ def seed_metadata(dry_run: bool = False) -> Dict[str, Any]:
         item.business_domain = row["business_domain"]
         item.is_active = True
         stats["tables"] += 1
+        if row.get("schema_verified"):
+            stats["schema_verified_tables"].append(row["table_name"])
+        if row.get("dropped_fields"):
+            stats["dropped_fields"].append(
+                {"table": row["table_name"], "fields": row["dropped_fields"]}
+            )
 
     for row in bundle["fields"]:
         item = FieldMetadata.query.get((row["table_name"], row["field_name"]))
         if item is None:
-            item = FieldMetadata(table_name=row["table_name"], field_name=row["field_name"])
+            item = FieldMetadata(table_name=row["table_name"],
+                                 field_name=row["field_name"])
             db.session.add(item)
             stats["created"]["fields"] += 1
         else:
@@ -641,25 +1009,69 @@ def seed_metadata(dry_run: bool = False) -> Dict[str, Any]:
         item.is_active = True
         stats["dictionary"] += 1
 
+    for row in bundle["templates"]:
+        item = QueryTemplate.query.get(row["template_id"])
+        if item is None:
+            item = QueryTemplate(template_id=row["template_id"])
+            db.session.add(item)
+            stats["created"]["templates"] += 1
+        else:
+            stats["updated"]["templates"] += 1
+        item.template_name = row["template_name"]
+        item.intent_pattern = row["intent_pattern"]
+        item.sql_template = row["sql_template"]
+        item.parameters = row["parameters"]
+        item.is_active = True
+        stats["templates"] += 1
+
+    # 清理陈旧字段：schema 演进后不再派生的列必须从库里消失，否则模型会照着幻影列写 SQL。
+    # 只清 bundle 覆盖的表，用户自建表不动。
+    keep_tables = {row["table_name"] for row in bundle["tables"]}
+    keep_fields = {(row["table_name"], row["field_name"]) for row in bundle["fields"]}
+    stale_fields = 0
+    for item in FieldMetadata.query.all():
+        if item.table_name in keep_tables and (item.table_name, item.field_name) not in keep_fields:
+            db.session.delete(item)
+            stale_fields += 1
+    stats["stale_fields_removed"] = stale_fields
+
     db.session.commit()
     logger.info(
         "[text2sql_semantics] 语义层已写入：表 {t}（新增 {tc}/更新 {tu}）、"
-        "字段 {f}（新增 {fc}/更新 {fu}）、口径 {d}（新增 {dc}/更新 {du}）",
+        "字段 {f}（新增 {fc}/更新 {fu}）、口径 {d}（新增 {dc}/更新 {du}）、"
+        "模板 {tp}（新增 {tpc}/更新 {tpu}）、清理陈旧字段 {sf}",
         t=stats["tables"], tc=stats["created"]["tables"], tu=stats["updated"]["tables"],
         f=stats["fields"], fc=stats["created"]["fields"], fu=stats["updated"]["fields"],
         d=stats["dictionary"], dc=stats["created"]["dictionary"], du=stats["updated"]["dictionary"],
+        tp=stats["templates"], tpc=stats["created"]["templates"], tpu=stats["updated"]["templates"],
+        sf=stale_fields,
     )
     return stats
 
 
 def load_business_dictionary(category: Optional[str] = None) -> List[Dict[str, Any]]:
-    """读取口径词典（供 Text2SQL / AI 工作台拼提示词）。"""
+    """读取口径词典（供 Text2SQL / AI 工作台 / API 复用）。
+
+    每条附带 reference_only：映射表不在执行器可查询表集合内 → True（仅口径参考，
+    不可出现在 FROM）。**读时派生**而非落库：可查询表集合会随执行器演进，
+    落库的标记必然漂移。
+    """
     from app.models.text2sql_metadata import BusinessDictionary
 
     query = BusinessDictionary.query.filter_by(is_active=True)
     if category:
         query = query.filter_by(category=category)
-    return [item.to_dict() for item in query.all()]
+    queryable = set(queryable_tables())
+
+    items: List[Dict[str, Any]] = []
+    for item in query.all():
+        row = item.to_dict()
+        row["term"] = row.get("standard_term") or ""
+        row["table"] = row.get("mapping_table") or ""
+        row["field"] = row.get("mapping_field") or ""
+        row["reference_only"] = bool(row["table"]) and row["table"] not in queryable
+        items.append(row)
+    return items
 
 
 def load_queryable_table_hints() -> List[Dict[str, Any]]:
@@ -704,59 +1116,65 @@ def load_queryable_table_hints() -> List[Dict[str, Any]]:
 
 
 def load_dictionary_for_prompt() -> List[Dict[str, Any]]:
-    """口径词典（供提示词）：库里优先，库空则用代码内置；标注仅供参考的映射表。"""
-    from app.models.text2sql_metadata import BusinessDictionary
+    """提示词用口径词典：库里优先，库空（或无应用上下文）则用代码内置。
+
+    两条来源统一成同一套键（term/table/field/reference_only），渲染器才不必
+    为两种来源写两套。
+    """
+    try:
+        items = load_business_dictionary()
+    except Exception:  # noqa: BLE001 - 无应用上下文/表缺失时退回代码内置词典
+        items = []
+    if items:
+        return items
 
     queryable = set(queryable_tables())
-    try:
-        rows = BusinessDictionary.query.filter_by(is_active=True).all()
-    except Exception:  # noqa: BLE001 - 无应用上下文/表缺失时退回代码内置词典
-        rows = []
-    if rows:
-        items = [
-            {
-                "term": item.standard_term,
-                "category": item.category,
-                "description": item.description or "",
-                "table": item.mapping_table or "",
-                "field": item.mapping_field or "",
-            }
-            for item in rows
-        ]
-    else:
-        items = [
-            {
-                "term": item["standard_term"],
-                "category": item["category"],
-                "description": item.get("description") or "",
-                "table": item.get("mapping_table") or "",
-                "field": item.get("mapping_field") or "",
-            }
-            for item in BUSINESS_DICTIONARY
-        ]
+    fallback: List[Dict[str, Any]] = []
+    for item in BUSINESS_DICTIONARY:
+        table = item.get("mapping_table") or ""
+        field = item.get("mapping_field") or ""
+        fallback.append({
+            "term": item["standard_term"],
+            "standard_term": item["standard_term"],
+            "category": item["category"],
+            "description": item.get("description") or "",
+            "table": table,
+            "field": field,
+            "mapping_table": table,
+            "mapping_field": field,
+            "reference_only": bool(table) and table not in queryable,
+        })
+    return fallback
+
+
+def format_dictionary_lines(items: List[Dict[str, Any]]) -> str:
+    """口径词典 → 提示词行。
+
+    ai/prompts.py 与 llm_service.py 共用同一份渲染，避免两处各写一套后漂移。
+    """
+    if not items:
+        return ""
+    lines: List[str] = []
     for item in items:
-        # 映射到"仅供口径参考"的表（如 income_statement）时必须标注，
-        # 否则 LLM 会把它写进 FROM —— 那是执行器不支持的表，必然失败
-        item["reference_only"] = bool(item["table"]) and item["table"] not in queryable
-    return items
+        table = item.get("table") or item.get("mapping_table") or ""
+        field = item.get("field") or item.get("mapping_field") or ""
+        term = item.get("term") or item.get("standard_term") or ""
+        mapping = f" → {table}.{field}" if (table or field) else ""
+        ref = "（仅口径参考，不可出现在 FROM）" if item.get("reference_only") else ""
+        lines.append(f"- {term}{mapping}{ref}：{item.get('description') or ''}")
+    return "\n".join(lines)
 
 
 def build_prompt_context() -> Dict[str, Any]:
     """给 LLM 拼提示词用：可查询表结构 + 口径词典。"""
     hints = load_queryable_table_hints()
     tables_info: Dict[str, Dict[str, Dict[str, str]]] = {}
-    table_meta: Dict[str, Dict[str, str]] = {}
     for hint in hints:
         tables_info[hint["table_name"]] = {
             field["name"]: {"description": field["alias"], "type": field["type"]}
             for field in hint["fields"]
         }
-        table_meta[hint["table_name"]] = {
-            "alias": hint["table_alias"],
-            "description": hint["description"],
-        }
     return {
         "tables_info": tables_info,
-        "table_meta": table_meta,
         "business_dictionary": load_dictionary_for_prompt(),
     }

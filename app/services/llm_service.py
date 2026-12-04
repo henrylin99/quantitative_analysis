@@ -226,17 +226,15 @@ class LLMService:
 
     @staticmethod
     def _format_dictionary(dictionary: List[Dict[str, Any]]) -> str:
-        """把业务口径词典渲染进提示词（口径条目本身标明映射字段）。"""
+        """把业务口径词典渲染进提示词（口径条目本身标明映射字段）。
+
+        渲染统一走 text2sql_semantics.format_dictionary_lines，与 ai/prompts 共用一份。
+        """
+        from app.services.text2sql_semantics import format_dictionary_lines
+
         if not dictionary:
             return "（暂无口径词典，请按字段名直译）"
-        lines = []
-        for item in dictionary:
-            ref = " [仅口径参考，不可出现在 FROM]" if item.get("reference_only") else ""
-            mapping = ""
-            if item.get("table") or item.get("field"):
-                mapping = f" → {item.get('table') or ''}.{item.get('field') or ''}"
-            lines.append(f"- {item.get('term')}{mapping}{ref}：{item.get('description') or ''}")
-        return "\n".join(lines)
+        return format_dictionary_lines(dictionary)
     
     def _format_tables_info(self, tables_info: Dict[str, Any]) -> str:
         """格式化表结构信息"""
