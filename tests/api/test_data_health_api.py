@@ -96,6 +96,21 @@ def test_financial_tables_use_report_period_semantics(tmp_path, monkeypatch):
         assert entries[key]["stale_days"] is None
 
 
+def test_report_period_without_baseline_is_not_ok(tmp_path, monkeypatch):
+    """最新报告期基准推导失败时，财务三表不得判 ok（失败不能变成成功）。"""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app.utils.financial_fuyao as ff
+
+    monkeypatch.setattr(ff, "expected_latest_period",
+                        lambda today=None: (_ for _ in ()).throw(RuntimeError("boom")))
+    _write_partition(tmp_path, "income_statement", "20260331")
+
+    health = data_health_service.get_data_health()
+    entry = next(item for item in health["datasets"] if item["key"] == "income_statement")
+    assert entry["status"] == "stale", entry["note"]
+    assert "无法推导" in entry["note"]
+
+
 def test_index_partitioned_by_ts_code_is_not_missing(tmp_path, monkeypatch):
     """指数按 ts_code 分区、日期在文件列里 → 不能误判为未下载。"""
     monkeypatch.setenv("DATA_DIR", str(tmp_path))

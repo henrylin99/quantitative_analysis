@@ -136,6 +136,25 @@ def test_financial_null_stays_nan_not_zero():
     assert pd.isna(df.iloc[0]["oper_cost"])
 
 
+def test_financial_missing_dates_stay_nan_in_non_empty_frame():
+    """非空表里部分记录缺披露日/报告期末：保持 NaN，不得写成 "nan"/"None" 文本。
+
+    "None" 会成为非法分区键被落库拒绝，"nan" 在 PIT 加载时被当字符串比较——
+    两者都是整列 astype(str) 的副产物。
+    """
+    good = {"thscode": "600000.SH", "report_date_ms": _beijing_midnight_ms("20260824"),
+            "period_end_ms": _beijing_midnight_ms("20260630"), "operating_income": 100}
+    no_ann = {**good, "thscode": "600001.SH", "report_date_ms": None}
+    no_end = {**good, "thscode": "600002.SH", "period_end_ms": float("nan")}
+    df = financial_items_to_frame([good, no_ann, no_end], "income", "600000.SH")
+
+    assert df.iloc[0]["end_date"] == "20260630" and df.iloc[0]["ann_date"] == "20260824"
+    assert pd.isna(df.iloc[1]["ann_date"]) and df.iloc[1]["end_date"] == "20260630"
+    assert pd.isna(df.iloc[2]["end_date"]) and df.iloc[2]["ann_date"] == "20260824"
+    for col in ("end_date", "ann_date"):
+        assert not df[col].astype(str).isin(["nan", "None"]).any()
+
+
 def test_financial_unknown_table_raises():
     with pytest.raises(ValueError):
         financial_items_to_frame([], "shares", "600000.SH")

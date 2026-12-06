@@ -237,6 +237,7 @@ def test_chip_threshold_degrade_ratio_matches_spec_60_40():
 
 def test_chip_threshold_degrade_ratio_holds_across_anchor_counts():
     """不同可用锚点数下降级比例都要稳定在 60/40 附近，不能随 avail 漂移。"""
+    degraded_seen = 0
     for n_days in (30, 40, 60):
         svc = SignalOptimizerService(data_reader=_StubReader(n_days=n_days))
         result = svc.chip_threshold_optimize(
@@ -248,6 +249,7 @@ def test_chip_threshold_degrade_ratio_holds_across_anchor_counts():
         wf = result["walk_forward"]
         if not wf["degraded"]:
             continue
+        degraded_seen += 1
         is_n, oos_n = wf["is_anchor_count"], wf["oos_anchor_count"]
         avail = wf["n_anchors"]
         assert is_n >= 1 and oos_n >= 1, (n_days, is_n, oos_n)
@@ -257,3 +259,5 @@ def test_chip_threshold_degrade_ratio_holds_across_anchor_counts():
             f"（{avail * 0.4:.2f}）最近的整数"
         )
         assert wf["windows"], f"n_days={n_days} 降级后仍应有至少 1 个窗口"
+    # 至少要有一组真的走了降级分支，否则整条用例零断言空过
+    assert degraded_seen >= 1, "30/40/60 日锚点均未触发降级，60/40 比例未被检验"

@@ -115,9 +115,10 @@ def _read_existing_partition(table: str, end_date: str, data_dir: Optional[str])
         return None
     try:
         return pd.read_parquet(partition)
-    except Exception as exc:  # noqa: BLE001 - 坏分区按空处理，靠新数据重建
-        logger.warning(f"[financial_fuyao] 分区读取失败，将重建: {partition} ({exc})")
-        return None
+    except Exception as exc:  # noqa: BLE001 - 转成带路径的显式失败，由作业层上报
+        # 坏分区不能当"不存在"：那样 flush 只写入本次新拉的数据，
+        # 分区里其余标的的旧行会被静默覆盖丢失
+        raise RuntimeError(f"财务分区已存在但无法读取，为避免覆盖丢数据已中止本次写入: {partition} ({exc})") from exc
 
 
 def _merge_partition(existing: Optional[pd.DataFrame], new: pd.DataFrame) -> pd.DataFrame:
@@ -192,6 +193,18 @@ def _sync_table(
         nonlocal written_periods, written_rows
         for end_date in sorted(rows_by_period):
             new = pd.concat(rows_by_period[end_date], ignore_index=True)
+            # 报告期末缺失的行没有分区归属（规范化层保持 NaN）：不写入，
+            # 显式告警，不让它们落到 "None" 这种非法分区键上
+            bad = new["end_date"].isna() if "end_date" in new.columns else pd.Series(False, index=new.index)
+            if bad.any():
+                codes = sorted(new.loc[bad, "ts_code"].astype(str).unique().tolist()) if "ts_code" in new.columns else []
+                logger.warning(
+                    f"[financial_fuyao] {partition_table} 报告期 {end_date} 有 {int(bad.sum())} 行"
+                    f"缺报告期末，已跳过写入: {codes[:10]}{'…' if len(codes) > 10 else ''}"
+                )
+                new = new[~bad]
+                if new.empty:
+                    return
             existing = _read_existing_partition(partition_table, end_date, data_dir)
             merged = _merge_partition(existing, new)
             written_rows += save_to_parquet(merged, end_date, partition_table, data_dir=data_dir)

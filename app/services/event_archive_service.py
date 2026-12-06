@@ -110,9 +110,12 @@ class EventArchiveService:
             if not name.startswith("date="):
                 continue
             date = name.split("=", 1)[1]
-            if start and date < start:
+            # 历史/手工分区可能是 YYYY-MM-DD：按去横杠的 YYYYMMDD 比，否则同日
+            # start=end 查询永远命中不了带横杠的分区
+            key = date.replace("-", "")
+            if start and key < start.replace("-", ""):
                 continue
-            if end and date > end:
+            if end and key > end.replace("-", ""):
                 continue
             path = os.path.join(base, name, "data.parquet")
             if not os.path.isfile(path):

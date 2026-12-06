@@ -203,6 +203,11 @@ def _dataset_entry(spec: Dict[str, Any], data_root: Path,
                 entry["stale_days"] = gap
                 entry["note"] = (f"最新报告期 {_to_display(as_of)}，"
                                  f"应已到 {_to_display(expected_period)}")
+        elif expected_period is None:
+            # 基准推导失败 ≠ 健康：标 stale 让它进关注列表，而不是报 ok
+            entry["status"] = "stale"
+            entry["note"] = (f"共 {len(dates)} 个报告期分区，最新 {_to_display(as_of)}；"
+                             "无法推导应到的最新报告期，未能判定新旧")
         else:
             entry["status"] = "ok"
             entry["note"] = f"共 {len(dates)} 个报告期分区"
@@ -333,7 +338,7 @@ def get_health_status_bar(data_dir: Optional[str] = None) -> Dict[str, Any]:
         text = f"{summary['missing']} 个数据集缺失，{summary['stale']} 个滞后"
     elif summary["stale"]:
         state = "stale"
-        text = f"{summary['stale']} 个数据集滞后于最近交易日"
+        text = f"{summary['stale']} 个数据集滞后或未能判定新旧"
     else:
         state = "ok"
         text = f"全部 {summary['total']} 个数据集已就绪"

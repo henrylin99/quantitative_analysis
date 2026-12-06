@@ -269,7 +269,10 @@ def financial_items_to_frame(
             if src in item:
                 value = item[src]
                 if dst in ("ann_date", "end_date"):
-                    value = beijing_ms_to_ymd(value)
+                    # 解析不出日期（字段缺失/NaN/越界）保持 None → DataFrame 里是 NaN。
+                    # 不得 astype(str)：非空表整列转字符串会把缺失写成 "nan"/"None"
+                    # 文本——"None" 成为非法分区键、"nan" 在 PIT 里被当字符串比较。
+                    value = beijing_ms_to_ymd(value) or np.nan
                 record[dst] = value
         for src, dst in field_map.items():
             if src in item:
@@ -285,15 +288,7 @@ def financial_items_to_frame(
     if "end_date" not in frame.columns:
         frame["end_date"] = pd.Series(dtype="object")
     # 空表也要列齐全（ts_code/end_date/ann_date，spec §2 A1）：下游按列名取值，
-    # 缺列直接 KeyError。只在整表为空时补空列——非空表保持原语义（源数据没有
-    # 披露日即无 ann_date 列），避免把缺失公告日写成 "nan"/"None" 文本后
-    # 落到 PIT 打点路径上被当字符串比较而错序。
+    # 缺列直接 KeyError。
     if frame.empty and "ann_date" not in frame.columns:
         frame["ann_date"] = pd.Series(dtype="object")
-    if not frame.empty:
-        frame["end_date"] = frame["end_date"].astype(str)
-        # ann_date 只在真实存在时转字符串：缺失保持 NaN，
-        # 避免落库成 "nan"/"None" 文本后被下游当字符串比较而错序（PIT 口径）
-        if "ann_date" in frame.columns:
-            frame["ann_date"] = frame["ann_date"].astype(str)
     return frame

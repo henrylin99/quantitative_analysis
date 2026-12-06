@@ -298,11 +298,10 @@ def test_financial_empty_frame_keeps_all_key_columns():
 
 
 def test_financial_non_empty_frame_ann_date_semantics_unchanged():
-    """非空表行为不变：源数据没有披露日 → 仍不新建 ann_date 列。
+    """非空表行为不变：所有记录都没有披露日字段 → 不新建 ann_date 列。
 
-    本轮只补空表的列。非空表补列会让缺失公告日被 astype(str) 写成
-    "nan"/"None" 文本，落到 PIT 打点路径（fundamental_pit_service /
-    factor_engine._point_in_time_stamp）上——那属于超范围的行为变更。
+    列存在而部分记录缺值时，缺失保持 NaN（见
+    test_financial_missing_dates_stay_nan_in_non_empty_frame），不写 "nan"/"None" 文本。
     """
     items = [{
         "thscode": "600000.SH",
@@ -315,3 +314,15 @@ def test_financial_non_empty_frame_ann_date_semantics_unchanged():
     assert "ann_date" not in frame.columns
     assert frame.iloc[0]["end_date"] == "20260630"
     assert frame.iloc[0]["revenue"] == 100
+
+
+def test_corrupt_partition_aborts_instead_of_overwriting(tmp_path):
+    """坏分区不能当"不存在"：那会让 flush 只写新数据、静默丢掉分区内旧行。"""
+    end_date = "20260331"
+    table = "income_statement"
+    partition = tmp_path / table / "year=2026" / "month=03" / "day=31"
+    partition.mkdir(parents=True)
+    (partition / "data.parquet").write_bytes(b"not a parquet file")
+
+    with pytest.raises(RuntimeError, match="无法读取"):
+        financial_fuyao._read_existing_partition(table, end_date, data_dir=str(tmp_path))

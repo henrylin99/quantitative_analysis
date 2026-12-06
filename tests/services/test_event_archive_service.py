@@ -304,3 +304,16 @@ class TestArchiveDateFormatGuard:
         # 一个期次都选不出来 → 不得谎报期次，也不得凭空造出数据
         assert result["dragon_tiger_date"] is None
         assert result["dragon_tiger"] == 0
+
+
+def test_read_dataset_matches_dashed_partition_for_same_day(tmp_path):
+    """历史/手工分区可能是 date=YYYY-MM-DD：同日起止查询也必须命中。"""
+    svc = EventArchiveService(data_dir=str(tmp_path), client=_FakeClient())
+    part = tmp_path / "event_archive" / "dragon_tiger" / "date=2026-10-09"
+    part.mkdir(parents=True)
+    pd.DataFrame({"thscode": ["600127.SH"]}).to_parquet(part / "data.parquet", index=False)
+
+    df = svc.read_dataset("dragon_tiger", start="20261009", end="20261009")
+    assert list(df["thscode"]) == ["600127.SH"]
+    assert svc.read_dataset("dragon_tiger", start="20261010").empty
+    assert svc.read_dataset("dragon_tiger", end="20261008").empty
