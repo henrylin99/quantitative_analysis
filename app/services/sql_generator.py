@@ -3,8 +3,9 @@ SQL生成引擎
 负责根据解析的意图和实体生成相应的SQL查询语句
 """
 
+import json
 import re
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional, Tuple
 from app.models.text2sql_metadata import QueryTemplate
 
 # 只读校验中禁止出现的写操作/连接管理关键字（REPLACE 函数是合法的字符串函数，
@@ -527,11 +528,17 @@ class TemplateManager:
             # 提取参数
             parameters = self._extract_parameters(template, entities)
             
-            # 替换模板中的参数
-            sql = template['sql']
-            for param, value in parameters.items():
-                sql = sql.replace(f'{{{param}}}', str(value))
-            
+            # 渲染模板（支持 ? 与 {name} 两种占位符；缺参/残留占位符 → 失败，
+            # 由调用方回退动态构建器，不把带裸 ? 的 SQL 送去执行）
+            sql, missing = self._render_template(template, parameters)
+            if missing:
+                return {
+                    'success': False,
+                    'sql': None,
+                    'template_id': template_id,
+                    'error': f'模板参数未解析: {", ".join(missing)}',
+                }
+
             # 更新模板使用次数
             self._update_template_usage(template_id)
             
@@ -550,6 +557,72 @@ class TemplateManager:
                 'error': str(e)
             }
     
+    @staticmethod
+    def _sql_literal(param_name: str, value: Any, param_type: str = "") -> str:
+        """参数值 → SQL 字面量。数值型原样，其余按单引号字符串（转义单引号）。
+
+        模板是字符串拼接而非绑定执行，数值位收到非数值文本时不得裸拼。
+        """
+        if isinstance(value, bool) or value is None:
+            raise ValueError(f'参数 {param_name} 的值无效: {value!r}')
+        if isinstance(value, (int, float)):
+            if isinstance(value, float) and value != value:
+                raise ValueError(f'参数 {param_name} 的值无效: nan')
+            return repr(value)
+        text = str(value).strip()
+        if param_type.upper() in ("INTEGER", "NUMERIC", "REAL", "FLOAT", "INT"):
+            if re.fullmatch(r'-?\d+(\.\d+)?', text) is None:
+                raise ValueError(f'参数 {param_name} 应为数值，收到 {text!r}')
+            return text
+        return "'" + text.replace("'", "''") + "'"
+
+    def _render_template(self, template: Dict[str, Any],
+                         parameters: Dict[str, Any]) -> Tuple[str, List[str]]:
+        """把参数填进模板 SQL，返回 (sql, 未解析的参数名)。
+
+        - `{name}`：按参数名替换。
+        - `?`：按 parameters 声明的顺序（list 依次；dict 按键序）逐个填值。
+        声明里没有 parameters 时，`?` 的顺序无从得知，因此不填 `?`。
+        """
+        sql: str = template['sql']
+        declared = template.get('parameters')
+        names: List[str] = []
+        types: Dict[str, str] = {}
+        if isinstance(declared, list):
+            for item in declared:
+                if isinstance(item, dict):
+                    names.append(str(item.get('name')))
+                    types[str(item.get('name'))] = str(item.get('type') or '')
+                else:
+                    names.append(str(item))
+        elif isinstance(declared, dict):
+            names = [str(k) for k in declared.keys()]
+            types = {str(k): str(v.get('type') or '') if isinstance(v, dict) else ''
+                     for k, v in declared.items()}
+        elif isinstance(declared, str):
+            # 旧默认模板把 parameters 存成 '["a", "b"]' 形式的 JSON 文本
+            try:
+                names = [str(x) for x in json.loads(declared)]
+            except (TypeError, ValueError):
+                names = []
+
+        missing = [name for name in set(names) if name not in parameters or parameters[name] is None]
+        if missing:
+            return sql, sorted(missing)
+
+        values = {name: self._sql_literal(name, parameters[name], types.get(name, ''))
+                  for name in set(names)}
+        for name in set(names):
+            sql = sql.replace(f'{{{name}}}', values[name])
+        for name in names:  # 声明顺序 = ? 的出现顺序
+            if '?' in sql:
+                sql = sql.replace('?', values[name], 1)
+
+        leftover = re.findall(r'\{([^{}]+)\}', sql)
+        if '?' in sql or leftover:
+            return sql, sorted(leftover) or ['?']
+        return sql, []
+
     def _find_matching_template(self, intent: str, entities: Dict[str, Any]) -> Optional[tuple]:
         """查找匹配的模板"""
         for template_id, template in self.templates.items():

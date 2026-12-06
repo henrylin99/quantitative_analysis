@@ -13,8 +13,8 @@
 
 | 文件 | 用途 | 说明 |
 |------|------|------|
-| `requirements.txt` | 日常使用 | Web 框架、数据处理、机器学习、组合优化、行情数据源（tushare / baostock / pytdx / akshare） |
-| `requirements_minimal.txt` | 最小化版本 | 只保留 Web、数据处理、scikit-learn、组合优化与 gunicorn，**不含** xgboost / lightgbm 和行情数据源 |
+| `requirements.txt` | 日常使用 | Web 框架、数据处理、机器学习、组合优化、行情数据源（tushare / baostock / pytdx / akshare / yfinance）、gunicorn |
+| `requirements_minimal.txt` | 最小化版本 | 只保留 Web、数据处理、scikit-learn、组合优化与 gunicorn，**不含** xgboost / lightgbm 和行情数据源（含 yfinance） |
 | `requirements-dev.txt` | 跑测试 | 在最小集之上加 pytest 与 weasyprint，CI 与本地 pytest 用这一份 |
 
 ```bash
@@ -112,9 +112,8 @@ python run_system.py
 ### 部署环境（补齐能力后再使用）
 1. 使用独立虚拟环境，Python 3.11 或 3.12
 2. 安装完整依赖：`pip install -r requirements.txt`
-3. 另装 `requirements.txt` 缺的运行依赖：`pip install "gunicorn==22.0.0" "yfinance>=1.8.0"`（港美股行情同步用到 yfinance；gunicorn 22.x 才带 eventlet worker）
-4. `.env` 里设置 `API_AUTH_TOKEN`（不少于 16 位随机串）、具体来源的 `CORS_ORIGINS`、绝对路径的 `SQLITE_DATABASE_PATH`
-5. 由 nginx 反向代理前端静态页面与 `/api`，浏览器直连时由代理注入 Token
+3. `.env` 里设置 `API_AUTH_TOKEN`（不少于 16 位随机串）、具体来源的 `CORS_ORIGINS`、绝对路径的 `SQLITE_DATABASE_PATH`
+4. 由 nginx 反向代理前端静态页面与 `/api`，浏览器直连时由代理注入 Token
 
 详细步骤见 [部署指南](DEPLOYMENT_GUIDE.md)。
 

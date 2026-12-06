@@ -87,11 +87,10 @@ rsync -az --delete \
 cd /opt/quantitative_analysis
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r requirements.txt "gunicorn==22.0.0" "yfinance>=1.8.0"
+.venv/bin/pip install -r requirements.txt
 ```
 
-- `requirements.txt` 里没有 gunicorn 和 yfinance，而代码启动时会导入它们，必须另装
-- gunicorn 固定 22.x：23 起移除了 eventlet worker
+- gunicorn 锁定 22.x（23 起移除了 eventlet worker）；yfinance 港美股行情同步在启动时导入，两样都在 `requirements.txt` 里，不要单独升级 gunicorn
 
 ### 5.4 `.env`
 

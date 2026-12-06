@@ -102,3 +102,61 @@ def test_execute_masks_internal_errors(executor, monkeypatch):
     assert result['success'] is False
     assert 'secret' not in result['error']
     assert 'stock_cursor' not in result['error']
+
+
+# ---- 查询模板渲染：? 与 {name} 两种占位符 ----
+
+def _render(template, parameters):
+    from app.services.sql_generator import TemplateManager
+
+    return TemplateManager()._render_template(template, parameters)
+
+
+def test_template_positional_placeholders_fill_in_declared_order():
+    """语义层种子模板用 ? 占位：按 parameters 声明顺序填值，文本加引号、数值原样。"""
+    template = {
+        "sql": "SELECT ts_code FROM stock_business WHERE trade_date = ? "
+               "AND daily_close < ? ORDER BY daily_close LIMIT ?",
+        "parameters": [
+            {"name": "trade_date", "type": "TEXT", "required": True},
+            {"name": "price_threshold", "type": "NUMERIC", "required": True},
+            {"name": "limit", "type": "INTEGER", "required": False},
+        ],
+    }
+    sql, missing = _render(template, {"trade_date": "20261204", "price_threshold": "12.5", "limit": 20})
+    assert missing == []
+    assert sql.endswith("WHERE trade_date = '20261204' AND daily_close < 12.5 "
+                        "ORDER BY daily_close LIMIT 20")
+
+
+def test_template_missing_required_param_fails_instead_of_leaving_placeholder():
+    """缺必填参数 → 失败，不把带裸 ? 的 SQL 交给执行器。"""
+    template = {"sql": "SELECT ts_code FROM stock_business WHERE trade_date = ? LIMIT ?",
+                "parameters": [{"name": "trade_date"}, {"name": "limit"}]}
+    sql, missing = _render(template, {"limit": 20})
+    assert "?" in sql and missing == ["trade_date"]
+
+
+def test_template_named_placeholders_still_work():
+    template = {"sql": "SELECT ts_code FROM stock_business WHERE daily_close > {price_threshold} LIMIT {limit}",
+                "parameters": ["price_threshold", "limit"]}
+    sql, missing = _render(template, {"price_threshold": 10, "limit": 5})
+    assert missing == [] and sql.endswith("daily_close > 10 LIMIT 5")
+
+
+def test_template_text_value_is_escaped_not_interpolated_raw():
+    """字符串参数走 SQL 字面量转义：引号不能逃逸出字面量。"""
+    template = {"sql": "SELECT ts_code FROM stock_business WHERE ts_code = ?",
+                "parameters": [{"name": "ts_code", "type": "TEXT"}]}
+    sql, missing = _render(template, {"ts_code": "000001.SZ' OR '1'='1"})
+    assert missing == []
+    assert sql.endswith("ts_code = '000001.SZ'' OR ''1''=''1'")
+    assert "?" not in sql
+
+
+def test_template_undeclared_question_mark_is_reported():
+    """声明之外多出来的 ? 无值可填 → 报未解析，不静默留裸 ?。"""
+    template = {"sql": "SELECT ts_code FROM stock_business WHERE trade_date = ? AND pe_ttm < ?",
+                "parameters": [{"name": "trade_date"}]}
+    _, missing = _render(template, {"trade_date": "20261204"})
+    assert missing == ["?"]
