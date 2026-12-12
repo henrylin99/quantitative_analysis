@@ -293,6 +293,7 @@ function Shell() {
           <span className="brand-mark">Q</span>
           <span className="brand-text">
             量化分析系统
+            <small>QUANT TERMINAL</small>
           </span>
         </NavLink>
         <nav className="side-nav">

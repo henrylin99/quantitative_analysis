@@ -145,8 +145,6 @@ export default function HomePage() {
         onSaved={(s) => setSettings(s)}
       />
 
-      <OnboardingChecklist settings={settings} onOpenSettings={() => setSettingsOpen(true)} />
-
       <div className="stat-grid">
         <div className="stat">
           <div className="stat-value accent-number">{totalStocks ?? '--'}</div>
@@ -169,6 +167,8 @@ export default function HomePage() {
           <div className="sub">研究数据域</div>
         </div>
       </div>
+
+      <OnboardingChecklist settings={settings} onOpenSettings={() => setSettingsOpen(true)} />
 
       {tileGroup('核心功能', coreFeatures)}
       {HIDDEN_TILE_GROUPS.has('试用工具') ? null : tileGroup('试用工具', toolFeatures)}

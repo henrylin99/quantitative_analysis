@@ -136,7 +136,7 @@ export function OnboardingChecklist({
             想再练一遍？点下方「重置引导」从头开始。
           </div>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <ul className="checklist-grid">
             {tasks.map((t) => {
               const done = t.done === true
               return (

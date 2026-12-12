@@ -190,8 +190,8 @@ export default function MarketDashboardPage() {
             </div>
           </div>
 
-          {/* 右列 aside */}
-          <div className="space-y-1.5">
+          {/* 右列 aside：窄屏随主列排布，桌面端吸顶跟随，避免底部留大片空白 */}
+          <div className="space-y-1.5 xl:sticky xl:top-4 xl:self-start">
             <Card>
               <SectionTitle title="龙虎榜" hint="最近发布" />
               <div className="px-3 pb-3 text-xs leading-6 text-fg-secondary">
