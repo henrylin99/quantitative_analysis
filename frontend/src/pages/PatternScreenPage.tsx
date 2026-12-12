@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchPatternGroups,
   runPatternScreen,
@@ -39,6 +39,8 @@ export default function PatternScreenPage() {
   const [sortBy, setSortBy] = useState<PatternSortField>('pct_chg')
   const [order, setOrder] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(0)
+  // 勾选即自动筛选会连发请求，只让最后一次响应落地，防止慢响应回写旧结果
+  const reqSeq = useRef(0)
 
   useEffect(() => {
     fetchPatternGroups()
@@ -55,24 +57,37 @@ export default function PatternScreenPage() {
   }, [groups, search])
 
   const doScreen = (patterns: string[], sortByVal: PatternSortField, orderVal: 'asc' | 'desc', offset: number) => {
+    const seq = ++reqSeq.current
     setLoading(true)
     setError(null)
     runPatternScreen({ patterns, sort_by: sortByVal, order: orderVal, limit: PAGE_SIZE, offset })
       .then((data) => {
+        if (seq !== reqSeq.current) return
         setResult(data)
         setPage(Math.floor(offset / PAGE_SIZE))
       })
-      .catch((e) => setError(e instanceof Error ? e.message : '筛选请求失败'))
-      .finally(() => setLoading(false))
+      .catch((e) => {
+        if (seq !== reqSeq.current) return
+        setError(e instanceof Error ? e.message : '筛选请求失败')
+      })
+      .finally(() => {
+        if (seq === reqSeq.current) setLoading(false)
+      })
   }
 
   const togglePattern = (key: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
+    const next = new Set(selected)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    setSelected(next)
+    // 勾选即筛选；全部取消勾选时回到空态
+    if (next.size > 0) doScreen([...next], sortBy, order, 0)
+    else {
+      reqSeq.current += 1
+      setLoading(false)
+      setError(null)
+      setResult(null)
+    }
   }
 
   const handleSort = (key: PatternSortField) => {
@@ -118,13 +133,19 @@ export default function PatternScreenPage() {
             </h6>
           </div>
           <div className="qt-panel-body" style={{ maxHeight: 640, overflowY: 'auto' }}>
-            <input
-              type="text"
-              className="qt-input qt-input-sm mb-3"
-              placeholder="搜索形态名称…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <div className="qt-flex qt-items-center gap-2 mb-3">
+              <input
+                type="text"
+                className="qt-input qt-input-sm"
+                placeholder="搜索形态名称…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ minWidth: 0 }}
+              />
+              <button type="button" className="qt-btn qt-btn-sm" style={{ flexShrink: 0 }} onClick={reset}>
+                重置
+              </button>
+            </div>
             {groupsError && <ErrorState message={groupsError} />}
             {filteredGroups.map((group) => (
               <div key={group.id} className="mb-3">
@@ -150,19 +171,6 @@ export default function PatternScreenPage() {
               </div>
             ))}
             {!groupsError && groups.length === 0 && <EmptyState icon={Puzzle} title="形态定义加载中" />}
-          </div>
-          <div className="qt-panel-body qt-flex gap-2" style={{ borderTop: '1px solid var(--border)' }}>
-            <button
-              type="button"
-              className="qt-btn primary flex-grow-1"
-              disabled={loading || selected.size === 0}
-              onClick={() => doScreen([...selected], sortBy, order, 0)}
-            >
-              {loading ? '筛选中…' : `开始筛选 (${selected.size})`}
-            </button>
-            <button type="button" className="qt-btn" onClick={reset}>
-              重置
-            </button>
           </div>
         </div>
 
@@ -253,7 +261,7 @@ export default function PatternScreenPage() {
           )}
 
           {!result && !loading && !error && (
-            <EmptyState icon={Crosshair} title="在左侧勾选形态条件（多条件为 AND 组合），点击「开始筛选」" />
+            <EmptyState icon={Crosshair} title="在左侧勾选形态条件（多条件为 AND 组合），勾选后自动筛选" />
           )}
         </div>
       </div>
