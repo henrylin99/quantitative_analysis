@@ -1,16 +1,17 @@
-/* 美股工作台专用样式：全部 scope 在 .us-tv 下，
-   自带深色面板底色——图表配色按深色主题硬编码，浅色主题下不可读。 */
+/* 美股工作台专用样式：全部 scope 在 .us-tv 下；
+   颜色一律消费 --qt-* 主题 token，跟随深/浅主题切换。
+   涨跌口径与 A 股相反：涨=绿（--qt-us-up）、跌=红（--qt-us-down）。 */
 
 .us-tv {
-  --tv-bg: #0e1116;
-  --tv-bg-panel: #161b22;
-  --tv-bg-elev: #1c232c;
-  --tv-border: #2a313a;
-  --tv-text: #e6edf3;
-  --tv-text-dim: #9aa6b2;
-  --tv-accent: #4f93e7;
-  --tv-up: #26a69a;
-  --tv-down: #ef5350;
+  --tv-bg: hsl(var(--qt-canvas));
+  --tv-bg-panel: hsl(var(--qt-surface));
+  --tv-bg-elev: hsl(var(--qt-raised));
+  --tv-border: hsl(var(--qt-line) / 0.85);
+  --tv-text: hsl(var(--qt-fg));
+  --tv-text-dim: hsl(var(--qt-fg-2));
+  --tv-accent: hsl(var(--qt-accent));
+  --tv-up: hsl(var(--qt-us-up));
+  --tv-down: hsl(var(--qt-us-down));
 
   background: var(--tv-bg);
   color: var(--tv-text);
@@ -32,7 +33,7 @@
   font-size: 13px;
 }
 .us-tv button:hover { border-color: var(--tv-accent); }
-.us-tv button.active { background: var(--tv-accent); border-color: var(--tv-accent); color: #fff; }
+.us-tv button.active { background: var(--tv-accent); border-color: var(--tv-accent); color: hsl(0 0% 100%); }
 .us-tv button:disabled { opacity: 0.4; cursor: default; }
 
 .us-tv input,
@@ -55,16 +56,16 @@
 .us-tv .toolbar .group { display: flex; gap: 4px; }
 .us-tv .toolbar label { color: var(--tv-text-dim); display: flex; align-items: center; gap: 4px; }
 
-.us-tv .chip {
+.us-tv .tv-chip {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 3px 8px; border: 1px solid var(--tv-border); border-radius: 999px;
   font-size: 12px; color: var(--tv-text); font-variant-numeric: tabular-nums;
-  /* 覆盖全局 theme.css .chip 的 surface-3 背景：浅色主题下浅灰底会吃掉浅色文字 */
+  /* 覆盖全局 theme.css .tv-chip 的 surface-3 背景：浅色主题下浅灰底会吃掉浅色文字 */
   background: var(--tv-bg-panel);
 }
-.us-tv .chip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
-.us-tv .chip button { padding: 0 5px; border: none; background: none; color: var(--tv-text-dim); font-size: 13px; line-height: 1; }
-.us-tv .chip button:hover { color: var(--tv-down); border: none; }
+.us-tv .tv-chip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.us-tv .tv-chip button { padding: 0 5px; border: none; background: none; color: var(--tv-text-dim); font-size: 13px; line-height: 1; }
+.us-tv .tv-chip button:hover { color: var(--tv-down); border: none; }
 
 .us-tv .cand {
   padding: 3px 9px; font-size: 12px; color: var(--tv-text);
@@ -84,7 +85,7 @@
   padding: 8px 12px;
   margin-bottom: 14px;
 }
-.us-tv .replay-bar button.primary { background: var(--tv-accent); border-color: var(--tv-accent); color: #fff; min-width: 72px; }
+.us-tv .replay-bar button.primary { background: var(--tv-accent); border-color: var(--tv-accent); color: hsl(0 0% 100%); min-width: 72px; }
 .us-tv .replay-bar input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--tv-accent); }
 
 .us-tv .params-row {
@@ -101,14 +102,14 @@
 .us-tv .params-row label { color: var(--tv-text-dim); display: flex; align-items: center; gap: 4px; }
 .us-tv .params-row input[type="number"] { width: 52px; padding: 4px 6px; }
 
-.us-tv .card {
+.us-tv .tv-card {
   background: var(--tv-bg-panel);
   border: 1px solid var(--tv-border);
   border-radius: 10px;
   padding: 14px;
   margin-bottom: 16px;
 }
-.us-tv .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--tv-text-dim); font-weight: 600; }
+.us-tv .tv-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--tv-text-dim); font-weight: 600; }
 
 .us-tv .chart-box { position: relative; }
 
@@ -129,8 +130,8 @@
 .us-tv .chart-legend .cl-title { color: var(--tv-text); font-weight: 600; margin-bottom: 1px; }
 .us-tv .chart-legend .cl-date { color: var(--tv-text-dim); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
 .us-tv .chart-legend .cl-ohlcv b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.us-tv .chart-legend .cl-ohlcv .pos { color: var(--tv-up); }
-.us-tv .chart-legend .cl-ohlcv .neg { color: var(--tv-down); }
+.us-tv .chart-legend .cl-ohlcv .tv-pos { color: var(--tv-up); }
+.us-tv .chart-legend .cl-ohlcv .tv-neg { color: var(--tv-down); }
 .us-tv .chart-legend .cl-line { display: inline-block; margin-right: 12px; }
 .us-tv .chart-legend .cl-line i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .us-tv .chart-legend .cl-line b { color: var(--tv-text); font-variant-numeric: tabular-nums; }
@@ -142,14 +143,14 @@
 .us-tv table.data th:first-child,
 .us-tv table.data td:first-child { text-align: left; }
 .us-tv table.data tr:hover td { background: var(--tv-bg-elev); cursor: pointer; }
-.us-tv .pos { color: var(--tv-up); }
-.us-tv .neg { color: var(--tv-down); }
-.us-tv .warn { color: #f5a623; }
+.us-tv .tv-pos { color: var(--tv-up); }
+.us-tv .tv-neg { color: var(--tv-down); }
+.us-tv .warn { color: hsl(var(--qt-warn)); }
 
-.us-tv .muted { color: var(--tv-text-dim); }
+.us-tv .tv-muted { color: var(--tv-text-dim); }
 .us-tv .scroll { max-height: 320px; overflow: auto; }
 
-.us-tv .spinner { color: var(--tv-text-dim); padding: 30px; text-align: center; }
+.us-tv .tv-spinner { color: var(--tv-text-dim); padding: 30px; text-align: center; }
 
 .us-tv .heat-tile {
   position: absolute;
@@ -159,8 +160,8 @@
   justify-content: center;
   overflow: hidden;
   cursor: pointer;
-  border: 1px solid rgba(0, 0, 0, 0.35);
-  color: rgba(255, 255, 255, 0.92);
+  border: 1px solid hsl(var(--qt-canvas) / 0.35);
+  color: hsl(var(--qt-fg) / 0.92);
   transition: transform 0.08s, z-index 0s;
   line-height: 1.2;
 }
@@ -171,10 +172,10 @@
 
 .us-tv .heatmap-legend { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; }
 
-.us-tv .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px; }
-.us-tv .stat { background: var(--tv-bg-panel); border: 1px solid var(--tv-border); border-radius: 10px; padding: 10px 12px; }
-.us-tv .stat .muted { margin-bottom: 4px; }
-@media (max-width: 900px) { .us-tv .stats { grid-template-columns: repeat(3, 1fr); } }
+.us-tv .tv-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px; }
+.us-tv .tv-stat { background: var(--tv-bg-panel); border: 1px solid var(--tv-border); border-radius: 10px; padding: 10px 12px; }
+.us-tv .tv-stat .tv-muted { margin-bottom: 4px; }
+@media (max-width: 900px) { .us-tv .tv-stats { grid-template-columns: repeat(3, 1fr); } }
 
 /* 分析页页头 + tab 栏 */
 .tv-page-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
@@ -183,4 +184,4 @@
   padding: 5px 12px; border: 1px solid var(--tv-border); border-radius: 8px;
   background: var(--tv-bg-panel); color: var(--tv-text-dim); font-size: 12px; cursor: pointer;
 }
-.tv-tab.active { color: var(--tv-text); border-color: #3b82f6; background: rgba(59, 130, 246, 0.12); }
+.tv-tab.active { color: var(--tv-text); border-color: var(--tv-accent); background: hsl(var(--qt-accent) / 0.12); }

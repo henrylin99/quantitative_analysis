@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import {
   fetchEventDates,
   fetchEventReplay,
@@ -7,6 +7,8 @@ import {
   type EventReplayResult,
   type EventSectionKey,
 } from '../api/insights'
+import { PageShell } from '../components/qt/PageShell'
+import { CalendarDays } from 'lucide-react'
 
 const SECTION_ORDER: EventSectionKey[] = ['limit_up', 'limit_down', 'limit_break', 'ladder', 'dragon_tiger', 'mood']
 
@@ -88,23 +90,19 @@ export default function EventReplayPage() {
     SECTION_ORDER.filter((t) => dates?.[t]?.dates.includes(d)).length
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>事件复盘</h2>
-          <p className="desc">历史交易日的涨停/跌停/炸板/连板天梯/龙虎榜全景回看（事件档案 2026-10 起，随每日归档积累）</p>
-        </div>
-      </div>
-
-      <div className="panel mb-3">
-        <div className="panel-body d-flex gap-2 flex-wrap align-items-center">
-          <span className="text-faint" style={{ fontSize: 13 }}>归档日期</span>
-          {allDates.length === 0 && <span className="text-faint" style={{ fontSize: 13 }}>暂无归档</span>}
+    <PageShell
+      title="事件复盘"
+      subtitle="历史交易日的涨停/跌停/炸板/连板天梯/龙虎榜全景回看（事件档案 2026-10 起，随每日归档积累）"
+    >
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-body qt-flex gap-2 flex-wrap qt-items-center">
+          <span className="qt-text-faint" style={{ fontSize: 13 }}>归档日期</span>
+          {allDates.length === 0 && <span className="qt-text-faint" style={{ fontSize: 13 }}>暂无归档</span>}
           {allDates.slice(0, 24).map((d) => (
             <button
               key={d}
               type="button"
-              className={`btn btn-sm ${selected === d ? 'btn-primary' : 'btn-outline-secondary'}`}
+              className={`qt-btn qt-btn-sm ${selected === d ? 'primary' : ''}`}
               onClick={() => setSelected(d)}
               title={`覆盖 ${typeCoverage(d)} 类事件`}
             >
@@ -116,7 +114,7 @@ export default function EventReplayPage() {
 
       {error && <ErrorState message={error} onRetry={() => setSelected(selected)} />}
       {loading && <Loading />}
-      {!loading && !error && (!replay || replay.error) && <EmptyState icon="📅" text={replay?.error ?? '选择日期查看事件全景'} />}
+      {!loading && !error && (!replay || replay.error) && <EmptyState icon={CalendarDays} title={replay?.error ?? '选择日期查看事件全景'} />}
 
       {!loading && !error && replay && !replay.error && (
         <>
@@ -126,16 +124,16 @@ export default function EventReplayPage() {
               const sec = replay.sections[t]!
               const cols = SECTION_COLS[t]
               return (
-                <div className="panel mb-3" key={t}>
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+                <div className="qt-panel mb-3" key={t}>
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       {sec.label}
-                      <span className="chip">{sec.count} 条</span>
+                      <span className="qt-chip">{sec.count} 条</span>
                     </h6>
                   </div>
-                  <div className="panel-body tight table-container" style={{ maxHeight: 420 }}>
-                    <table className="data-table">
+                  <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 420 }}>
+                    <table className="qt-table">
                       <thead>
                         <tr>
                           {cols.map((c) => (
@@ -163,6 +161,6 @@ export default function EventReplayPage() {
             })}
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

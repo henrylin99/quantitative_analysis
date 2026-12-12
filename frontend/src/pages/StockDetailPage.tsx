@@ -15,8 +15,10 @@ import {
 } from '../api/stockExtra'
 import { fetchStockHistory, fetchStockInfo } from '../api/stocks'
 import type { DailyBar, StockBasic } from '../api/types'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
-import { formatNumber, formatPercent, pctClass } from '../utils/format'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
+import { DataTable, KpiStrip, PageShell, Panel, Toolbar, type DataTableColumn } from '../components/qt'
+import { formatNumber, formatPercent } from '../utils/format'
+import { Banknote, Building2, Inbox, Landmark, TrendingDown } from 'lucide-react'
 
 const TABS = [
   { key: 'history', label: '历史数据' },
@@ -27,7 +29,9 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key']
 
-const FINANCIAL_FIELD_META: Record<string, [string, string, 'monetary' | 'eps'][]> = {
+type StatementKey = 'balance_sheet' | 'income_statement' | 'cash_flow'
+
+const FINANCIAL_FIELD_META: Record<StatementKey, [string, string, 'monetary' | 'eps'][]> = {
   balance_sheet: [
     ['total_assets', '总资产', 'monetary'],
     ['total_cur_assets', '流动资产合计', 'monetary'],
@@ -78,6 +82,12 @@ const FINANCIAL_FIELD_META: Record<string, [string, string, 'monetary' | 'eps'][
   ],
 }
 
+const STATEMENT_META: [StatementKey, string][] = [
+  ['balance_sheet', '资产负债表'],
+  ['income_statement', '利润表'],
+  ['cash_flow', '现金流量表'],
+]
+
 const COMPANY_FIELD_LABELS: Record<string, string> = {
   ts_code: 'TS代码',
   com_name: '公司全称',
@@ -109,16 +119,23 @@ function fmtMoneyWan(value: unknown): string {
   return `${formatNumber(n / 10000, 2)} 万`
 }
 
-function MetricCard({ label, value, hint, valueClass }: { label: string; value: string; hint?: string; valueClass?: string }) {
-  return (
-    <div className="stat">
-      <div className={`stat-value ${valueClass ?? ''}`} style={{ fontSize: 20 }}>
-        {value}
-      </div>
-      <div className="stat-label">{label}</div>
-      {hint && <div className="sub">{hint}</div>}
-    </div>
-  )
+/** 涨跌方向（A股口径：涨=红 up，跌=绿 down） */
+function toneOf(value: number | null | undefined): 'up' | 'down' | 'neutral' {
+  if (value === null || value === undefined || Number.isNaN(value) || value === 0) return 'neutral'
+  return value > 0 ? 'up' : 'down'
+}
+
+function arrowOf(tone: 'up' | 'down' | 'neutral'): string {
+  if (tone === 'up') return '▲'
+  if (tone === 'down') return '▼'
+  return ''
+}
+
+interface FinancialRow {
+  field: string
+  label: string
+  kind: 'monetary' | 'eps'
+  value: unknown
 }
 
 export default function StockDetailPage() {
@@ -137,7 +154,6 @@ export default function StockDetailPage() {
   const [moneyflow, setMoneyflow] = useState<MoneyflowRow[] | null>(null)
   const [mfLoading, setMfLoading] = useState(false)
   const [mfError, setMfError] = useState<string | null>(null)
-
 
   const [financials, setFinancials] = useState<FinancialStatements | null>(null)
   const [finQuality, setFinQuality] = useState<FinancialQualityResult | null>(null)
@@ -185,7 +201,6 @@ export default function StockDetailPage() {
       })
   }, [activeTab, tsCode])
 
-
   useLatestEffect((isCancelled) => {
     if (activeTab !== 'financials') return
     setFinLoading(true)
@@ -216,6 +231,35 @@ export default function StockDetailPage() {
         if (!isCancelled()) setComLoading(false)
       })
   }, [activeTab, tsCode])
+
+  // —— 行情头：最新交易日（历史行情按日期倒序返回） ——
+  const latest = useMemo(() => {
+    if (!history || history.length === 0) return null
+    return history.reduce<DailyBar | null>((acc, row) => {
+      if (!acc) return row
+      return row.trade_date > acc.trade_date ? row : acc
+    }, null)
+  }, [history])
+
+  const quote = useMemo(() => {
+    if (!latest) return null
+    const close = latest.close
+    const preClose = latest.pre_close
+    const change = latest.change ?? (close !== null && preClose !== null ? close - preClose : null)
+    const pct = latest.pct_chg ?? (change !== null && preClose ? (change / preClose) * 100 : null)
+    return {
+      close,
+      change,
+      pct,
+      open: latest.open,
+      high: latest.high,
+      low: latest.low,
+      preClose,
+      vol: latest.vol,
+      amount: latest.amount,
+      tradeDate: latest.trade_date,
+    }
+  }, [latest])
 
   // —— 资金流：最新一日分单买卖对撞 + 净流入趋势 ——
   const mfAsc = useMemo(() => (moneyflow ? sortByDateAsc(moneyflow) : null), [moneyflow])
@@ -282,7 +326,6 @@ export default function StockDetailPage() {
     return { lgPct, elgPct, mainNet }
   }, [mfLatest])
 
-
   // —— 财务质量趋势：ROE 杜邦分解 + 质量分 ——
   const finQualityOption = useMemo(() => {
     if (!finQuality || !finQuality.years || finQuality.years.length < 2) return null
@@ -316,318 +359,440 @@ export default function StockDetailPage() {
     }
   }, [finQuality, palette])
 
-
   const tabBodyLoading = { history: historyLoading, moneyflow: mfLoading, financials: finLoading, company: comLoading }[activeTab]
   const tabBodyError = { history: historyError, moneyflow: mfError, financials: finError, company: comError }[activeTab]
 
-  return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>个股详情</h2>
-          <p className="desc">
-            <code>{tsCode}</code> · 行情 / 资金 / 财务 / 公司资料
-          </p>
-        </div>
-      </div>
+  const exchangeLabel = info ? (info.ts_code.endsWith('.SH') ? '上海' : '深圳') : '--'
 
-      {/* 基本信息 + 快速操作 */}
-      <div className="panel">
-        <div className="panel-body d-flex align-items-center justify-content-between flex-wrap gap-3">
-          {info ? (
-            <div>
-              <span style={{ fontSize: 19, fontWeight: 750 }}>{info.name}</span>
-              <code style={{ marginLeft: 10 }}>{info.ts_code}</code>
-              <span className={`badge ms-2 ${info.ts_code.endsWith('.SH') ? 'bg-danger' : 'bg-success'}`}>
-                {info.ts_code.endsWith('.SH') ? '上海' : '深圳'}
-              </span>
-              <div className="d-flex gap-2 mt-2 flex-wrap">
-                <span className="chip">行业 · {info.industry ?? '--'}</span>
-                <span className="chip">地域 · {info.area ?? '--'}</span>
-                <span className="chip">上市 · {info.list_date ?? '--'}</span>
+  // —— 历史行情表列 ——
+  const historyColumns: DataTableColumn<DailyBar>[] = [
+    { key: 'date', header: '日期', sticky: true, width: 104, render: (row) => row.trade_date },
+    { key: 'open', header: '开盘', numeric: true, render: (row) => formatNumber(row.open, 2) },
+    { key: 'high', header: '最高', numeric: true, render: (row) => formatNumber(row.high, 2) },
+    { key: 'low', header: '最低', numeric: true, render: (row) => formatNumber(row.low, 2) },
+    {
+      key: 'close',
+      header: '收盘',
+      numeric: true,
+      render: (row) => <span style={{ fontWeight: 650 }}>{formatNumber(row.close, 2)}</span>,
+    },
+    { key: 'vol', header: '成交量(万手)', numeric: true, render: (row) => formatNumber((row.vol ?? 0) / 10000, 1) },
+    { key: 'amount', header: '成交额(万)', numeric: true, render: (row) => formatNumber((row.amount ?? 0) / 10, 0) },
+    {
+      key: 'pct',
+      header: '涨跌幅',
+      numeric: true,
+      render: (row) => {
+        const tone = toneOf(row.pct_chg)
+        return (
+          <span className={`qt-delta ${tone}`}>
+            {arrowOf(tone)}
+            {formatPercent(row.pct_chg)}
+          </span>
+        )
+      },
+    },
+  ]
+
+  // —— 资金流明细表列 ——
+  const moneyflowColumns: DataTableColumn<MoneyflowRow>[] = [
+    { key: 'date', header: '日期', sticky: true, width: 104, render: (row) => row.trade_date },
+    {
+      key: 'net',
+      header: '净流入',
+      numeric: true,
+      render: (row) => {
+        const tone = toneOf(row.net_mf_amount)
+        return (
+          <span className={`qt-delta ${tone}`}>
+            {arrowOf(tone)}
+            {formatNumber(row.net_mf_amount, 2)}
+          </span>
+        )
+      },
+    },
+    { key: 'buy_elg', header: '特大买', numeric: true, render: (row) => formatNumber(row.buy_elg_amount, 2) },
+    { key: 'sell_elg', header: '特大卖', numeric: true, render: (row) => formatNumber(row.sell_elg_amount, 2) },
+    { key: 'buy_lg', header: '大单买', numeric: true, render: (row) => formatNumber(row.buy_lg_amount, 2) },
+    { key: 'sell_lg', header: '大单卖', numeric: true, render: (row) => formatNumber(row.sell_lg_amount, 2) },
+    { key: 'buy_md', header: '中单买', numeric: true, render: (row) => formatNumber(row.buy_md_amount, 2) },
+    { key: 'sell_md', header: '中单卖', numeric: true, render: (row) => formatNumber(row.sell_md_amount, 2) },
+    { key: 'buy_sm', header: '小单买', numeric: true, render: (row) => formatNumber(row.buy_sm_amount, 2) },
+    { key: 'sell_sm', header: '小单卖', numeric: true, render: (row) => formatNumber(row.sell_sm_amount, 2) },
+  ]
+
+  // —— 财务三表列（首列冻结 + 数值右对齐） ——
+  const financialColumns: DataTableColumn<FinancialRow>[] = [
+    { key: 'label', header: '项目', sticky: true, width: '52%', render: (row) => row.label },
+    {
+      key: 'value',
+      header: '金额',
+      numeric: true,
+      render: (row) =>
+        row.kind === 'eps' ? `${formatNumber(Number(row.value), 2)} 元` : fmtMoneyWan(row.value),
+    },
+  ]
+
+  // —— 关键指标条：单行（页面已有的资金形态 / 财务质量指标，无数据则不渲染） ——
+  const keyIndicators = useMemo(() => {
+    const items: { label: string; value: string; tone?: 'up' | 'down' | 'neutral' }[] = []
+    if (mfStats && mfLatest) {
+      items.push({ label: '主力净流入(万)', value: formatNumber(mfStats.mainNet, 2), tone: toneOf(mfStats.mainNet) })
+      items.push({ label: '大单买入占比', value: formatNumber(mfStats.lgPct, 1) + '%' })
+      items.push({ label: '特大单买入占比', value: formatNumber(mfStats.elgPct, 1) + '%' })
+      items.push({ label: '当日净流入(万)', value: formatNumber(mfLatest.net_mf_amount, 2), tone: toneOf(mfLatest.net_mf_amount) })
+    }
+    const latestYear = finQuality?.latest
+    if (latestYear) {
+      items.push({ label: 'ROE(%)', value: formatNumber(latestYear.roe, 2) })
+      items.push({ label: '净利率(%)', value: formatNumber(latestYear.net_margin, 2) })
+      items.push({ label: '毛利率(%)', value: formatNumber(latestYear.gross_margin, 2) })
+      items.push({ label: '质量分', value: formatNumber(latestYear.score, 2) })
+    }
+    return items
+  }, [mfStats, mfLatest, finQuality])
+
+  return (
+    <PageShell
+      title={
+        info ? (
+          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}>
+            <span>{info.name}</span>
+            <code style={{ fontSize: 12, color: 'hsl(var(--qt-fg-2))' }}>{info.ts_code}</code>
+            <span className="qt-chip">{exchangeLabel}</span>
+          </span>
+        ) : (
+          <span>{tsCode}</span>
+        )
+      }
+      subtitle={
+        <>
+          数据日期 {quote?.tradeDate ?? '--'} · 本地 Parquet 行情 / 资金 / 财务 / 公司资料
+        </>
+      }
+      actions={
+        <>
+          <button type="button" className="qt-btn" onClick={() => window.alert('已加入自选股（演示功能）')}>
+            ☆ 自选
+          </button>
+          <Link className="qt-btn" style={{ textDecoration: 'none' }} to={`/analysis?stock=${tsCode}`}>
+            技术分析
+          </Link>
+          <Link className="qt-btn" style={{ textDecoration: 'none' }} to={`/insights/peer?stock=${tsCode}`}>
+            同业对比
+          </Link>
+          <Link className="qt-btn" style={{ textDecoration: 'none' }} to={`/backtest?stock=${tsCode}`}>
+            策略回测
+          </Link>
+        </>
+      }
+      status={
+        <>
+          <span>
+            数据日期 <b className="mono">{quote?.tradeDate ?? '--'}</b>
+          </span>
+          <span>
+            历史行情 <b className="mono">{(history ?? []).length}</b> 条
+          </span>
+          <span>
+            资金流 <b className="mono">{(moneyflow ?? []).length}</b> 条
+          </span>
+        </>
+      }
+      statusRight={<span>标的 {tsCode}</span>}
+    >
+      {/* 行情头：现价（大号等宽数字）+ 涨跌额 / 涨跌幅 */}
+      <Panel
+        title="行情"
+        hint={quote?.tradeDate ? `${quote.tradeDate} 收盘` : '等待行情数据'}
+        actions={
+          info ? null : <span className="qt-chip warn">基本信息加载失败，可继续查看分 Tab 数据</span>
+        }
+      >
+        {quote ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 26px', alignItems: 'flex-end' }}>
+            <div style={{ minWidth: 168 }}>
+              <div style={{ fontSize: 10.5, color: 'hsl(var(--qt-fg-3))' }}>现价</div>
+              <div
+                style={{
+                  fontFamily: 'var(--qt-mono)',
+                  fontSize: 28,
+                  lineHeight: 1.15,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  color:
+                    toneOf(quote.pct) === 'up'
+                      ? 'hsl(var(--qt-up))'
+                      : toneOf(quote.pct) === 'down'
+                        ? 'hsl(var(--qt-down))'
+                        : 'hsl(var(--qt-fg))',
+                }}
+              >
+                {formatNumber(quote.close, 2)}
+              </div>
+              <div style={{ display: 'flex', gap: 12, fontSize: 12.5, fontWeight: 600 }}>
+                <span className={`qt-delta ${toneOf(quote.change)}`}>
+                  {arrowOf(toneOf(quote.change))}
+                  {formatNumber(quote.change, 2)}
+                </span>
+                <span className={`qt-delta ${toneOf(quote.pct)}`}>
+                  {arrowOf(toneOf(quote.pct))}
+                  {formatPercent(quote.pct)}
+                </span>
               </div>
             </div>
-          ) : (
-            <div>
-              <span style={{ fontSize: 19, fontWeight: 750 }}>{tsCode}</span>
-              <span className="chip ms-2">基本信息加载失败，可继续查看分 Tab 数据</span>
-            </div>
-          )}
-          <div className="d-flex gap-2">
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => window.alert('已加入自选股（演示功能）')}>
-              ☆ 自选
-            </button>
-            <Link className="btn btn-outline-primary btn-sm" to={`/analysis?stock=${tsCode}`}>
-              📈 技术分析
-            </Link>
-            <Link className="btn btn-outline-primary btn-sm" to={`/backtest?stock=${tsCode}`}>
-              🧪 策略回测
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* 六 Tab */}
-      <div className="seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
-        {TABS.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            className={`seg-item ${activeTab === tab.key ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {tabBodyLoading && <Loading text="加载中..." />}
-      {tabBodyError && <ErrorState message={tabBodyError} onRetry={() => setActiveTab((t) => t)} />}
-
-      {/* 历史数据 */}
-      {activeTab === 'history' && !tabBodyLoading && !tabBodyError && (
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
-              <span className="kicker" />
-              历史数据
-              <span className="chip">展示最新 {historyLimit} 条</span>
-            </h6>
-            <div className="seg" role="group">
-              {[30, 60, 120].map((n) => (
-                <button key={n} type="button" className={`seg-item ${historyLimit === n ? 'active' : ''}`} onClick={() => setHistoryLimit(n)}>
-                  {n}天
-                </button>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
+                gap: '4px 16px',
+                flex: 1,
+                minWidth: 320,
+              }}
+            >
+              {[
+                { label: '今开', value: formatNumber(quote.open, 2) },
+                { label: '最高', value: formatNumber(quote.high, 2) },
+                { label: '最低', value: formatNumber(quote.low, 2) },
+                { label: '昨收', value: formatNumber(quote.preClose, 2) },
+                { label: '成交量(万手)', value: formatNumber((quote.vol ?? 0) / 10000, 1) },
+                { label: '成交额(万)', value: formatNumber((quote.amount ?? 0) / 10, 0) },
+              ].map((field) => (
+                <div key={field.label}>
+                  <div style={{ fontSize: 10.5, color: 'hsl(var(--qt-fg-3))' }}>{field.label}</div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--qt-mono)',
+                      fontSize: 13.5,
+                      fontVariantNumeric: 'tabular-nums',
+                      color: 'hsl(var(--qt-fg))',
+                    }}
+                  >
+                    {field.value}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
-          <div className="panel-body tight table-container" style={{ maxHeight: 520 }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>日期</th>
-                  <th className="num">开盘</th>
-                  <th className="num">最高</th>
-                  <th className="num">最低</th>
-                  <th className="num">收盘</th>
-                  <th className="num">成交量(万手)</th>
-                  <th className="num">成交额(万)</th>
-                  <th className="num">涨跌幅</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(history ?? []).slice(0, historyLimit).map((row) => (
-                  <tr key={row.trade_date}>
-                    <td>{row.trade_date}</td>
-                    <td className="num">{formatNumber(row.open, 2)}</td>
-                    <td className="num" style={{ color: palette.up }}>
-                      {formatNumber(row.high, 2)}
-                    </td>
-                    <td className="num" style={{ color: palette.down }}>
-                      {formatNumber(row.low, 2)}
-                    </td>
-                    <td className="num" style={{ fontWeight: 650 }}>
-                      {formatNumber(row.close, 2)}
-                    </td>
-                    <td className="num">{formatNumber((row.vol ?? 0) / 10000, 1)}</td>
-                    <td className="num">{formatNumber((row.amount ?? 0) / 10, 0)}</td>
-                    <td className={`num ${pctClass(row.pct_chg)}`}>{formatPercent(row.pct_chg)}</td>
-                  </tr>
-                ))}
-                {history && history.length === 0 && (
-                  <tr>
-                    <td colSpan={8}>
-                      <EmptyState icon="📭" text="暂无历史数据" />
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        ) : (
+          <EmptyState icon={Inbox} title="暂无行情数据" />
+        )}
+      </Panel>
 
-      {/* 资金流向 */}
-      {activeTab === 'moneyflow' && !tabBodyLoading && !tabBodyError && (
-        <>
-          {mfStats && mfLatest && (
-            <div className="stat-grid">
-              <MetricCard label="主力净流入（万）" value={formatNumber(mfStats.mainNet, 2)} valueClass={pctClass(mfStats.mainNet)} />
-              <MetricCard label="大单买入占比" value={formatNumber(mfStats.lgPct, 1) + '%'} />
-              <MetricCard label="特大单买入占比" value={formatNumber(mfStats.elgPct, 1) + '%'} />
-              <MetricCard label="当日净流入（万）" value={formatNumber(mfLatest.net_mf_amount, 2)} valueClass={pctClass(mfLatest.net_mf_amount)} />
-            </div>
-          )}
-          <div className="row g-3">
-            <div className="col-lg-8">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
-                    <span className="kicker" />
-                    分单资金买卖对比（{mfLatest ? mfLatest.trade_date : '--'}，万元）
-                  </h6>
-                </div>
-                <div className="panel-body">
-                  {mfBarOption ? <EChart option={mfBarOption} height={320} /> : <EmptyState icon="💸" text="暂无资金流数据" />}
-                </div>
-              </div>
-            </div>
-            <div className="col-lg-4">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
-                    <span className="kicker" />
-                    净流入趋势
-                  </h6>
-                </div>
-                <div className="panel-body">
-                  {netflowOption ? <EChart option={netflowOption} height={320} /> : <EmptyState icon="📉" text="暂无数据" />}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
-                <span className="kicker" />
-                资金流明细
-                <span className="chip">最新 {(moneyflow ?? []).slice(0, 20).length} 条 · 万元</span>
-              </h6>
-            </div>
-            <div className="panel-body tight table-container" style={{ maxHeight: 440 }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>日期</th>
-                    <th className="num">净流入</th>
-                    <th className="num">特大买</th>
-                    <th className="num">特大卖</th>
-                    <th className="num">大单买</th>
-                    <th className="num">大单卖</th>
-                    <th className="num">中单买</th>
-                    <th className="num">中单卖</th>
-                    <th className="num">小单买</th>
-                    <th className="num">小单卖</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...(moneyflow ?? [])].slice(0, 20).map((row) => (
-                    <tr key={row.trade_date}>
-                      <td>{row.trade_date}</td>
-                      <td className={`num ${pctClass(row.net_mf_amount)}`}>{formatNumber(row.net_mf_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.buy_elg_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.sell_elg_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.buy_lg_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.sell_lg_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.buy_md_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.sell_md_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.buy_sm_amount, 2)}</td>
-                      <td className="num">{formatNumber(row.sell_sm_amount, 2)}</td>
-                    </tr>
+      {/* 关键指标条：单行 */}
+      {keyIndicators.length > 0 ? <KpiStrip items={keyIndicators} /> : null}
+
+      <div className="qt-grid">
+        {/* 主区：Tab 内容 */}
+        <div
+          className="col-span-12 xl:col-span-9"
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--qt-gap)', minWidth: 0 }}
+        >
+          <Toolbar>
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                className={`qt-btn ${activeTab === tab.key ? 'primary' : ''}`}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </Toolbar>
+
+          {tabBodyLoading && <Loading text="加载中..." />}
+          {tabBodyError && <ErrorState message={tabBodyError} onRetry={() => setActiveTab((t) => t)} />}
+
+          {/* 历史数据 */}
+          {activeTab === 'history' && !tabBodyLoading && !tabBodyError && (
+            <Panel
+              title="历史数据"
+              hint={`展示最新 ${historyLimit} 条`}
+              tight
+              actions={
+                <div style={{ display: 'inline-flex', gap: 4 }}>
+                  {[30, 60, 120].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`qt-btn ${historyLimit === n ? 'primary' : ''}`}
+                      style={{ height: 20, padding: '0 7px', fontSize: 11 }}
+                      onClick={() => setHistoryLimit(n)}
+                    >
+                      {n}天
+                    </button>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      )}
+                </div>
+              }
+            >
+              <DataTable
+                columns={historyColumns}
+                rows={(history ?? []).slice(0, historyLimit)}
+                rowKey={(row) => row.trade_date}
+                empty="暂无历史数据"
+                maxHeight="520px"
+              />
+            </Panel>
+          )}
 
+          {/* 资金流向 */}
+          {activeTab === 'moneyflow' && !tabBodyLoading && !tabBodyError && (
+            <>
+              <div className="qt-grid">
+                <Panel
+                  title={`分单资金买卖对比（${mfLatest ? mfLatest.trade_date : '--'}，万元）`}
+                  className="col-span-12 lg:col-span-8"
+                >
+                  {mfBarOption ? <EChart option={mfBarOption} height={320} /> : <EmptyState icon={Banknote} title="暂无资金流数据" />}
+                </Panel>
+                <Panel title="净流入趋势" className="col-span-12 lg:col-span-4">
+                  {netflowOption ? <EChart option={netflowOption} height={320} /> : <EmptyState icon={TrendingDown} title="暂无数据" />}
+                </Panel>
+              </div>
+              <Panel title="资金流明细" hint={`最新 ${(moneyflow ?? []).slice(0, 20).length} 条 · 万元`} tight>
+                <DataTable
+                  columns={moneyflowColumns}
+                  rows={[...(moneyflow ?? [])].slice(0, 20)}
+                  rowKey={(row) => row.trade_date}
+                  empty="暂无资金流明细"
+                  maxHeight="440px"
+                />
+              </Panel>
+            </>
+          )}
 
-      {/* 财务数据 */}
-      {activeTab === 'financials' && !tabBodyLoading && !tabBodyError && (
-        <>
-          {financials && (financials.balance_sheet || financials.income_statement || financials.cash_flow) ? (
-            <div className="row g-3">
-              {(
-                [
-                  ['balance_sheet', '资产负债表'],
-                  ['income_statement', '利润表'],
-                  ['cash_flow', '现金流量表'],
-                ] as const
-              ).map(([key, title]) => {
-                const row = financials[key]
-                const meta = FINANCIAL_FIELD_META[key]
-                return (
-                  <div className="col-lg-4" key={key}>
-                    <div className="panel h-100">
-                      <div className="panel-head">
-                        <h6 className="panel-title">
-                          <span className="kicker" />
-                          {title}
-                        </h6>
-                        <span className="chip">报告期 {String(row?.end_date ?? '--')}</span>
+          {/* 财务数据 */}
+          {activeTab === 'financials' && !tabBodyLoading && !tabBodyError && (
+            <>
+              {financials && (financials.balance_sheet || financials.income_statement || financials.cash_flow) ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 'var(--qt-gap)',
+                    overflowX: 'auto',
+                    paddingBottom: 2,
+                  }}
+                >
+                  {STATEMENT_META.map(([key, title]) => {
+                    const source = financials[key]
+                    const meta = FINANCIAL_FIELD_META[key]
+                    const rows: FinancialRow[] = meta.map(([field, label, kind]) => ({
+                      field,
+                      label,
+                      kind,
+                      value: source?.[field],
+                    }))
+                    return (
+                      <div key={key} style={{ minWidth: 280, flex: '1 0 280px' }}>
+                        <Panel
+                          title={title}
+                          hint={`报告期 ${String(source?.end_date ?? '--')} · ${meta.length} 项`}
+                          tight
+                        >
+                          <DataTable
+                            columns={financialColumns}
+                            rows={rows}
+                            rowKey={(row) => row.field}
+                            empty="暂无数据"
+                            maxHeight="520px"
+                          />
+                        </Panel>
                       </div>
-                      <div className="panel-body tight table-container" style={{ maxHeight: 520 }}>
-                        <table className="data-table kv-table">
-                          <tbody>
-                            {meta.map(([field, label, kind]) => (
-                              <tr key={field}>
-                                <td style={{ width: '55%' }}>{label}</td>
-                                <td className="num">
-                                  {kind === 'eps' ? `${formatNumber(Number(row?.[field]), 2)} 元` : fmtMoneyWan(row?.[field])}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <EmptyState icon={Landmark} title="暂无财务数据" />
+              )}
+
+              {finQuality && finQuality.years && finQuality.years.length >= 2 && (
+                <Panel
+                  title="财务质量趋势（年报 · 杜邦分解）"
+                  hint={`ROE 趋势 ${finQuality.roe_trend} · 质量分趋势 ${finQuality.score_trend}`}
+                >
+                  <EChart option={finQualityOption} height={300} />
+                </Panel>
+              )}
+            </>
+          )}
+
+          {/* 公司信息 */}
+          {activeTab === 'company' && !tabBodyLoading && !tabBodyError && (
+            <Panel title="公司信息" tight>
+              {company && Object.keys(company).length > 0 ? (
+                <table className="qt-table kv-table">
+                  <tbody>
+                    {Object.entries(company).map(([key, value]) => (
+                      <tr key={key}>
+                        <td style={{ width: 220 }}>{COMPANY_FIELD_LABELS[key] ?? key}</td>
+                        <td style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {value === null || value === undefined || value === '' ? '--' : String(value)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <EmptyState icon={Building2} title="暂无公司信息" />
+              )}
+            </Panel>
+          )}
+        </div>
+
+        {/* 右栏：公司信息摘要 + 快捷入口 */}
+        <div
+          className="col-span-12 xl:col-span-3"
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--qt-gap)', minWidth: 0 }}
+        >
+          <Panel title="公司摘要" hint={info?.symbol}>
+            {info ? (
+              <dl style={{ margin: 0, display: 'grid', gap: '3px 10px', fontSize: 12 }}>
+                {[
+                  ['名称', info.name],
+                  ['代码', info.ts_code],
+                  ['交易所', exchangeLabel],
+                  ['行业', info.industry ?? '--'],
+                  ['地域', info.area ?? '--'],
+                  ['上市日期', info.list_date ?? '--'],
+                ].map(([label, value]) => (
+                  <div key={label} style={{ display: 'flex', gap: 8 }}>
+                    <dt style={{ color: 'hsl(var(--qt-fg-3))', margin: 0, minWidth: 56 }}>{label}</dt>
+                    <dd style={{ margin: 0, color: 'hsl(var(--qt-fg))', wordBreak: 'break-word' }}>{value}</dd>
                   </div>
-                )
-              })}
-            </div>
-          ) : (
-            <EmptyState icon="🏦" text="暂无财务数据" />
-          )}
-
-          {finQuality && finQuality.years && finQuality.years.length >= 2 && (
-            <div className="panel mt-3">
-              <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h6 className="panel-title">
-                  <span className="kicker" />
-                  财务质量趋势（年报 · 杜邦分解）
-                </h6>
-                <span className="text-faint" style={{ fontSize: 12 }}>
-                  ROE 趋势 {finQuality.roe_trend} · 质量分趋势 {finQuality.score_trend}
-                </span>
-              </div>
-              <div className="panel-body">
-                <EChart option={finQualityOption} height={300} />
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      {/* 公司信息 */}
-      {activeTab === 'company' && !tabBodyLoading && !tabBodyError && (
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
-              <span className="kicker" />
-              公司信息
-            </h6>
-          </div>
-          <div className="panel-body tight table-container">
-            {company && Object.keys(company).length > 0 ? (
-              <table className="data-table kv-table">
-                <tbody>
-                  {Object.entries(company).map(([key, value]) => (
-                    <tr key={key}>
-                      <td style={{ width: 220 }}>{COMPANY_FIELD_LABELS[key] ?? key}</td>
-                      <td style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                        {value === null || value === undefined || value === '' ? '--' : String(value)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))}
+              </dl>
             ) : (
-              <EmptyState icon="🏢" text="暂无公司信息" />
+              <EmptyState icon={Building2} title="基本信息加载失败" />
             )}
-          </div>
+          </Panel>
+
+          <Panel title="快捷入口">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+              <Link style={{ color: 'hsl(var(--qt-accent))', textDecoration: 'none' }} to={`/analysis?stock=${tsCode}`}>
+                → 打开技术分析
+              </Link>
+              <Link style={{ color: 'hsl(var(--qt-accent))', textDecoration: 'none' }} to={`/insights/peer?stock=${tsCode}`}>
+                → 同业对比
+              </Link>
+              <Link style={{ color: 'hsl(var(--qt-accent))', textDecoration: 'none' }} to={`/backtest?stock=${tsCode}`}>
+                → 策略回测
+              </Link>
+              <Link style={{ color: 'hsl(var(--qt-accent))', textDecoration: 'none' }} to={`/insights/valuation?stock=${tsCode}`}>
+                → 估值分位
+              </Link>
+              <button
+                type="button"
+                className="qt-btn"
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() => window.alert('已加入自选股（演示功能）')}
+              >
+                ☆ 加入自选
+              </button>
+            </div>
+          </Panel>
         </div>
-      )}
-    </div>
+      </div>
+    </PageShell>
   )
 }

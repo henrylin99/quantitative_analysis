@@ -53,8 +53,8 @@ export default function InternalsTab({ mk = "us" }) {
   }, []);
 
   const reg = useMemo(() => regime(data?.latest), [data]);
-  if (err) return <div className="spinner">宽度数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载市场宽度数据中…</div>;
+  if (err) return <div className="tv-spinner">宽度数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载市场宽度数据中…</div>;
 
   const latest = data.latest || {};
   const series = data.series || [];
@@ -75,14 +75,14 @@ export default function InternalsTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         市场宽度时序（{data.n_days} 个交易日）。自上而下的择时视角——<b>A/D 线</b>、<b>McClellan 震荡</b>、
         <b>%站上均线</b>、<b>新高/新低</b>、<b>Zweig 广度推力</b>。判断「广度是否确认价格」。
       </div>
 
       <RegimeBanner label={reg.label} tone={reg.tone} desc={reg.desc} />
 
-      <div className="stats">
+      <div className="tv-stats">
         <Stat label="上涨 / 下跌" value={`${int0(latest.adv)} / ${int0(latest.dec)}`} sub={`平 ${int0(latest.unc)}`} />
         <Stat label="涨家占比" value={pct1(latest.adv_ratio)}
           tone={latest.adv_ratio >= 0.55 ? "pos" : latest.adv_ratio <= 0.45 ? "neg" : ""} />
@@ -144,14 +144,14 @@ export default function InternalsTab({ mk = "us" }) {
         </ChartCard>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>Zweig 广度推力事件 · 10日内推力比从 &lt;{THRUST_LOW} 升至 &gt;{THRUST_HIGH}</h3>
         <div className="scroll" style={{ maxHeight: 260 }}>
           <table className="data">
             <thead><tr><th>#</th><th>日期</th><th>触发时推力比</th><th>窗口低点</th><th>解读</th></tr></thead>
             <tbody>
               {thrusts.length === 0 && (
-                <tr><td colSpan={5} className="muted" style={{ textAlign: "center", padding: 16 }}>
+                <tr><td colSpan={5} className="tv-muted" style={{ textAlign: "center", padding: 16 }}>
                   区间内无推力事件（该信号本就稀有，历史上数年一遇；出现时多为重要中期底部）。
                 </td></tr>
               )}
@@ -159,9 +159,9 @@ export default function InternalsTab({ mk = "us" }) {
                 <tr key={t.time}>
                   <td>{i + 1}</td>
                   <td>{ymd(t.time)}</td>
-                  <td className="pos">{pct1(t.ratio)}</td>
+                  <td className="tv-pos">{pct1(t.ratio)}</td>
                   <td>{pct1(t.window_low)}</td>
-                  <td className="muted">宽度从极弱急剧转为强势参与，常标志中长期底部</td>
+                  <td className="tv-muted">宽度从极弱急剧转为强势参与，常标志中长期底部</td>
                 </tr>
               ))}
             </tbody>

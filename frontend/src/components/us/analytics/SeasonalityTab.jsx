@@ -68,8 +68,8 @@ export default function SeasonalityTab({ mk = "us" }) {
   const symInfo = data?.symbol_info || null;
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="spinner">季节性数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载季节性数据中…</div>;
+  if (err) return <div className="tv-spinner">季节性数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载季节性数据中…</div>;
 
   const mktMonthly = toLine(data.mkt_monthly_series);
   const mktWin = toLine(data.mkt_win_series);
@@ -102,7 +102,7 @@ export default function SeasonalityTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         季节性分析（{data.n_stocks} 只标的，{data.n_days} 个交易日）。回答「<b>哪些月份 / 星期历史上涨多</b>」——
         把日收益按<b>日历周期</b>拆解。每个日历月约 40 个样本，读作「近期季节性」。
         当前月份 = {monthLabel(curMonth)}（数据末日）。
@@ -110,7 +110,7 @@ export default function SeasonalityTab({ mk = "us" }) {
 
       <RegimeBanner label={reg.label} tone={reg.tone} desc={reg.desc} />
 
-      <div className="stats">
+      <div className="tv-stats">
         <Stat label={`${monthLabel(curMonth)} 日均`} value={pctSigned(curMean)}
           tone={curMean != null && curMean >= 0 ? "pos" : "neg"} sub="当前月份历史" />
         <Stat label="最佳月份" value={monthLabel(bestM)} tone="pos" sub={bestMean != null ? pctSigned(bestMean) + "/日" : "—"} />
@@ -137,14 +137,14 @@ export default function SeasonalityTab({ mk = "us" }) {
           desc="红 = 该标的各月历史日均收益；蓝 = 市场。红高于蓝=该标的在该月相对更强（季节 alpha）。">
           <div style={{ marginBottom: 6, display: "flex", gap: 8, alignItems: "center" }}>
             <SymbolSelect symbols={symbols} value={symbol} onChange={setSymbol} />
-            {symInfo && <span className="muted" style={{ fontSize: 12 }}>{symInfo.name}</span>}
+            {symInfo && <span className="tv-muted" style={{ fontSize: 12 }}>{symInfo.name}</span>}
           </div>
           {symInfo ? (
             <LineChart series={[
               { data: toLine(symInfo.monthly_series), color: "#ef5350", lineWidth: 2 },
               { data: toLine(symInfo.mkt_monthly_series), color: "#4f93e7", lineWidth: 1.5 },
             ]} height={200} />
-          ) : <div className="muted" style={{ fontSize: 12 }}>选择一只标的查看其季节指纹。</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择一只标的查看其季节指纹。</div>}
         </ChartCard>
 
         <ChartCard title="市场星期效应（周一→周五）"
@@ -154,9 +154,9 @@ export default function SeasonalityTab({ mk = "us" }) {
       </div>
 
       {symInfo && (
-        <div className="card" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center", margin: "12px 0" }}>
+        <div className="tv-card" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center", margin: "12px 0" }}>
           <b style={{ fontSize: 16 }}>{symInfo.symbol}</b>
-          <span className="muted">{symInfo.name}</span>
+          <span className="tv-muted">{symInfo.name}</span>
           <Stat label="最佳月" value={monthLabel(symInfo.best_month)} tone="pos" />
           <Stat label="最差月" value={monthLabel(symInfo.worst_month)} tone="neg" />
           <Stat label="当前月日均" value={pctSigned(symInfo.cur_month_mean)}
@@ -167,31 +167,31 @@ export default function SeasonalityTab({ mk = "us" }) {
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginBottom: 12 }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最季节化 Top 5</h3>
           {mostSeasonal.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                 {monthLabel(r.best_month)}/{monthLabel(r.worst_month)}</span></span>
-              <span className="muted">{strengthFmt(r.seasonality_strength)}</span>
+              <span className="tv-muted">{strengthFmt(r.seasonality_strength)}</span>
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最平稳 Top 5</h3>
           {leastSeasonal.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                 {monthLabel(r.best_month)}/{monthLabel(r.worst_month)}</span></span>
-              <span className="muted">{strengthFmt(r.seasonality_strength)}</span>
+              <span className="tv-muted">{strengthFmt(r.seasonality_strength)}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全市场季节性排名 · 按季节强度降序</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -208,12 +208,12 @@ export default function SeasonalityTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td>{strengthFmt(r.seasonality_strength)}</td>
-                  <td className="pos">{monthLabel(r.best_month)}</td>
-                  <td className="neg">{monthLabel(r.worst_month)}</td>
+                  <td className="tv-pos">{monthLabel(r.best_month)}</td>
+                  <td className="tv-neg">{monthLabel(r.worst_month)}</td>
                   <td className={r.cur_month_mean != null && r.cur_month_mean >= 0 ? "pos" : "neg"}>{pctSigned(r.cur_month_mean)}</td>
                   <td className={r.overall_mean != null && r.overall_mean >= 0 ? "pos" : "neg"}>{pctSigned(r.overall_mean)}</td>
                 </tr>

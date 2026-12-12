@@ -5,20 +5,20 @@ import { analyticsApiFor } from "../../../api/usAnalytics";
 
 export function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
 
 export function ChartCard({ title, desc, children }) {
   return (
-    <div className="card">
+    <div className="tv-card">
       <h3 style={{ marginBottom: 4 }}>{title}</h3>
       {children}
-      {desc && <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>{desc}</div>}
+      {desc && <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>{desc}</div>}
     </div>
   );
 }
@@ -29,7 +29,7 @@ export function RegimeBanner({ label, tone = "", desc, children }) {
     <div className={`card ${tone}`} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 12 }}>
       {children}
       <div style={{ fontSize: 24, fontWeight: 700 }} className={tone}>{label}</div>
-      <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{desc}</div>
+      <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{desc}</div>
     </div>
   );
 }

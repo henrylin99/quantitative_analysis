@@ -1,178 +1,343 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AlertTriangle, Database, RefreshCw, Settings as SettingsIcon } from 'lucide-react'
 import {
-  Activity, BookOpen, Brain, Crosshair, Database, Dna, FlaskConical, HeartPulse, Layers,
-  LayoutGrid, List, Newspaper, Radar, Radio, Search, Settings,
-  type LucideIcon,
-} from 'lucide-react'
-import { fetchAreas, fetchIndustries, fetchStocks } from '../api/stocks'
+  fetchAnomalyAnalysis,
+  fetchDashboard,
+  fetchIndices,
+  fetchQuotes,
+  fetchWatchlist,
+  type AnomalyItem,
+  type BoardRow,
+  type IndexQuote,
+  type MarketDashboard,
+  type QuoteRow,
+  type WatchlistItem,
+} from '../api/market'
+import { fetchInitStatus, type InitStatus } from '../api/dataJobs'
 import { fetchSystemSettings, type SystemSettings } from '../api/settings'
 import { OnboardingChecklist } from '../components/OnboardingChecklist'
 import { SettingsDialog } from '../components/SettingsDialog'
+import { DataTable, PageShell, Panel, type DataTableColumn } from '../components/qt'
 
-interface FeatureTile {
-  to: string
-  icon: LucideIcon
-  title: string
-  desc: string
+const INDEX_NAMES: Record<string, string> = {
+  '000001.SH': '上证指数',
+  '399001.SZ': '深证成指',
+  '399006.SZ': '创业板指',
+  '000300.SH': '沪深300',
 }
 
-const coreFeatures: FeatureTile[] = [
-  { to: '/stocks', icon: List, title: '股票列表', desc: '全市场股票浏览，行业地域筛选与关键字搜索' },
-  { to: '/analysis', icon: Activity, title: '技术分析', desc: 'lightweight-charts v5 专业 K 线，MACD / KDJ / RSI / 布林带' },
-  { to: '/screen', icon: Search, title: '选股筛选', desc: '估值、市值、技术指标多条件组合，支持模板与导出' },
-  { to: '/backtest', icon: FlaskConical, title: '回测验证', desc: '均线 / MACD / KDJ / RSI / 布林带五类策略历史回测' },
+function yi(amountYuan: number | null | undefined): string {
+  if (amountYuan === null || amountYuan === undefined) return '--'
+  const value = amountYuan / 1e8
+  return value >= 100 ? `${value.toFixed(0)}亿` : `${value.toFixed(2)}亿`
+}
+
+function pctTone(value: number | null | undefined): 'up' | 'down' | 'neutral' {
+  if (value == null || value === 0) return 'neutral'
+  return value > 0 ? 'up' : 'down'
+}
+
+const BOARD_TABS: { key: string; label: string; rows: (data: MarketDashboard | null) => BoardRow[] }[] = [
+  { key: 'gainers', label: '涨幅榜', rows: (data) => data?.top_gainers ?? [] },
+  { key: 'losers', label: '跌幅榜', rows: (data) => data?.top_losers ?? [] },
+  { key: 'amount', label: '成交额榜', rows: (data) => data?.top_amount ?? [] },
 ]
 
-const toolFeatures: FeatureTile[] = [
-  { to: '/heatmap', icon: LayoutGrid, title: '板块热力图', desc: '行业市值与涨跌幅分布，点击下钻个股' },
-  { to: '/pattern-screen', icon: Crosshair, title: '形态选股', desc: 'K 线形态 / 量价 / 动量标签组合选股' },
-  { to: '/market-brief', icon: Newspaper, title: '每日市场简报', desc: '自动生成晨会简报，一键复制全文' },
-  { to: '/financial-health', icon: HeartPulse, title: '财务健康度', desc: '五条规则 0-5 分财务体检评分卡' },
-  { to: '/stock-radar', icon: Radar, title: '个股雷达', desc: '2-4 只股票估值/成长/技术/资金四维对比' },
-  { to: '/stock-panorama', icon: Layers, title: '个股全景', desc: '单只股票最新交易日全维度快照' },
-]
-
-const aiFeatures: FeatureTile[] = [
-  { to: '/ml-factor', icon: Dna, title: '多因子模型', desc: '因子 / 模型 / 评分 / 组合 / 分析 / 回测全流程' },
-  { to: '/realtime-analysis/monitor', icon: Radio, title: '实时分析', desc: '分钟级行情监控、信号生成与风险管理' },
-  { to: '/ai-workbench', icon: Brain, title: 'AI 工作台', desc: '大模型对话查数、工具调用、会话持久化' },
-  { to: '/data-management', icon: Database, title: '数据管理', desc: '日频任务调度、大宽表构建、分钟数据同步' },
-]
-
-/** 暂时隐藏的首页宫格分组：对应路由仍可直达，恢复入口时把标题从这里移除即可 */
-const HIDDEN_TILE_GROUPS = new Set(['试用工具'])
-
+/**
+ * 指挥台（首页）：一屏市场速览——指数条 / 市场宽度 / 自选股 / 异动 / 数据健康 / 三榜。
+ * 不再承担「导航页」职责，页面跳转统一走侧栏与 ⌘K 命令面板。
+ */
 export default function HomePage() {
-  const [totalStocks, setTotalStocks] = useState<number | null>(null)
-  const [industries, setIndustries] = useState<number | null>(null)
-  const [areas, setAreas] = useState<number | null>(null)
+  const [indices, setIndices] = useState<IndexQuote[]>([])
+  const [dashboard, setDashboard] = useState<MarketDashboard | null>(null)
+  const [anomalies, setAnomalies] = useState<AnomalyItem[]>([])
+  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([])
+  const [quotes, setQuotes] = useState<Record<string, QuoteRow>>({})
+  const [init, setInit] = useState<InitStatus | null>(null)
   const [settings, setSettings] = useState<SystemSettings | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchStocks({ page_size: 1 })
-      .then((d) => setTotalStocks(d.total))
-      .catch(() => setTotalStocks(null))
-    fetchIndustries()
-      .then((d) => setIndustries(d.length))
-      .catch(() => setIndustries(null))
-    fetchAreas()
-      .then((d) => setAreas(d.length))
-      .catch(() => setAreas(null))
-    // 配置状态失败静默（后端未起/无权限时不显示引导横幅）
-    fetchSystemSettings().then(setSettings).catch(() => setSettings(null))
+  const load = useCallback(() => {
+    fetchIndices()
+      .then((data) => setIndices(data.indices ?? []))
+      .catch(() => {})
+    fetchDashboard()
+      .then(setDashboard)
+      .catch(() => setError('市场看板数据暂不可用'))
+    fetchAnomalyAnalysis()
+      .then((data) => setAnomalies(data.items ?? []))
+      .catch(() => setAnomalies([]))
+    fetchWatchlist()
+      .then((data) => {
+        const items = data.items ?? []
+        setWatchlist(items)
+        if (items.length) {
+          fetchQuotes(items.map((item) => item.ts_code))
+            .then((res) => setQuotes(res.quotes ?? {}))
+            .catch(() => {})
+        } else {
+          setQuotes({})
+        }
+      })
+      .catch(() => setWatchlist([]))
+    fetchInitStatus()
+      .then((res) => {
+        const payload = res as unknown as { status?: InitStatus | null }
+        setInit(payload.status ?? null)
+      })
+      .catch(() => setInit(null))
+    fetchSystemSettings()
+      .then(setSettings)
+      .catch(() => setSettings(null))
   }, [])
 
-  const tileGroup = (title: string, items: FeatureTile[]) => (
-    <>
-      <h6 className="panel-title" style={{ margin: '26px 0 12px' }}>
-        <span className="kicker" />
-        {title}
-      </h6>
-      <div className="tile-grid">
-        {items.map((f) => (
-          <Link className="tile" to={f.to} key={f.to}>
-            <span className="icon">
-              <f.icon size={20} strokeWidth={1.8} aria-hidden />
-            </span>
-            <h3>{f.title}</h3>
-            <p>{f.desc}</p>
-          </Link>
-        ))}
-      </div>
-    </>
-  )
+  useEffect(() => {
+    load()
+    const timer = window.setInterval(load, 30_000)
+    return () => window.clearInterval(timer)
+  }, [load])
+
+  const breadth = dashboard?.breadth
+  const watchColumns: DataTableColumn<WatchlistItem>[] = [
+    {
+      key: 'code',
+      header: '代码',
+      sticky: true,
+      render: (row) => (
+        <Link to={`/stock/${row.ts_code}`} style={{ color: 'hsl(var(--qt-accent))' }}>
+          {row.ts_code}
+        </Link>
+      ),
+    },
+    { key: 'name', header: '名称', render: (row) => quotes[row.ts_code]?.name ?? row.ts_code },
+    {
+      key: 'price',
+      header: '现价',
+      numeric: true,
+      render: (row) => {
+        const quote = quotes[row.ts_code]
+        return quote?.last_price == null ? '--' : quote.last_price.toFixed(2)
+      },
+    },
+    {
+      key: 'pct',
+      header: '涨跌幅',
+      numeric: true,
+      render: (row) => {
+        const value = quotes[row.ts_code]?.pct_chg
+        if (value == null) return '--'
+        const tone = pctTone(value)
+        return (
+          <span className={'qt-delta' + tone}>
+            {tone === 'up' ? '▲' : tone === 'down' ? '▼' : ''}
+            {Math.abs(value).toFixed(2)}%
+          </span>
+        )
+      },
+    },
+  ]
+
+  const boardColumns: DataTableColumn<BoardRow>[] = [
+    {
+      key: 'code',
+      header: '代码',
+      sticky: true,
+      render: (row) => (
+        <Link to={`/stock/${row.ts_code}`} style={{ color: 'hsl(var(--qt-accent))' }}>
+          {row.ts_code}
+        </Link>
+      ),
+    },
+    { key: 'name', header: '名称', render: (row) => row.name ?? '--' },
+    {
+      key: 'price',
+      header: '现价',
+      numeric: true,
+      render: (row) => (row.price == null ? '--' : row.price.toFixed(2)),
+    },
+    {
+      key: 'pct',
+      header: '涨跌幅',
+      numeric: true,
+      render: (row) => {
+        const value = row.pct_chg
+        if (value == null) return '--'
+        const tone = pctTone(value)
+        return (
+          <span className={'qt-delta' + tone}>
+            {tone === 'up' ? '▲' : tone === 'down' ? '▼' : ''}
+            {Math.abs(value).toFixed(2)}%
+          </span>
+        )
+      },
+    },
+    {
+      key: 'amount',
+      header: '成交额',
+      numeric: true,
+      render: (row) => yi(row.amount_yuan),
+    },
+  ]
 
   return (
-    <div>
-      <div className="hero hero-command">
-        <div className="hero-eyebrow"><span className="status-dot" /> MARKET INTELLIGENCE · A 股研究工作台</div>
-        <div className="hero-copy">
-          <div>
-            <h1>量化分析系统</h1>
-            <p>从行情浏览、因子研究到策略回测，在一个工作台完成投资决策。</p>
-          </div>
-          <div className="hero-actions">
-            <Link className="btn btn-primary" to="/stocks">开始分析 <span aria-hidden>→</span></Link>
-            <Link className="btn btn-outline-primary" to="/screen">选股筛选</Link>
-            <Link className="btn btn-outline-primary" to="/tutorial" title="图文教程：每个页面能做什么、怎么用">
-              <BookOpen size={15} aria-hidden /> 使用教程
-            </Link>
-            <button
-              className="btn btn-outline-primary"
-              onClick={() => setSettingsOpen(true)}
-              title="配置 Tushare / 扶摇 / 大模型"
-            >
-              <Settings size={15} aria-hidden /> 系统配置
-            </button>
-          </div>
+    <PageShell
+      title="指挥台"
+      subtitle={`${dashboard?.source === 'fuyao' ? '扶摇实时快照 · 30s 刷新' : '本地数据 · 30s 刷新'} · ${dashboard?.as_of ?? '数据待就绪'}`}
+      actions={
+        <>
+          {dashboard?.degraded ? (
+            <span className="qt-chip warn">
+              <AlertTriangle size={11} /> 降级模式
+            </span>
+          ) : null}
+          <button type="button" className="qt-btn" onClick={load}>
+            <RefreshCw size={12} /> 刷新
+          </button>
+          <button type="button" className="qt-btn" onClick={() => setSettingsOpen(true)}>
+            <SettingsIcon size={12} /> 系统配置
+          </button>
+        </>
+      }
+      kpis={[
+        ...indices.slice(0, 4).map((index) => ({
+          label: INDEX_NAMES[index.ts_code] ?? index.ts_code,
+          value: index.last_price == null ? '--' : index.last_price.toFixed(2),
+          sub: index.pct_chg == null ? '--' : `${index.pct_chg > 0 ? '+' : ''}${index.pct_chg.toFixed(2)}%`,
+          subTone: pctTone(index.pct_chg),
+        })),
+        {
+          label: '市场宽度',
+          value: breadth ? `${breadth.up}/${breadth.down}` : '--',
+          sub: breadth ? `共 ${breadth.total} 只` : '数据待就绪',
+        },
+      ]}
+      status={
+        <>
+          <span>自选 <b>{watchlist.length}</b> 只</span>
+          <span>异动 <b>{anomalies.length}</b> 条</span>
+          <span>
+            数据源 <b>{settings?.all_configured ? '已配置' : '未配置完成'}</b>
+          </span>
+        </>
+      }
+    >
+      {error ? (
+        <div className="qt-chip warn" style={{ alignSelf: 'flex-start' }}>
+          <AlertTriangle size={11} /> {error}
         </div>
-        <div className="hero-meta">
-          <span><strong>实时</strong> 数据接口</span>
-          <span><strong>7</strong> 个数据域</span>
-          <span><strong>24/7</strong> 策略研究</span>
-        </div>
-      </div>
+      ) : null}
 
-      {settings && !settings.all_configured && (
-        <div
-          className="panel"
-          style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 18 }}
-          role="alert"
+      <div className="qt-grid">
+        <Panel
+          title="自选股"
+          hint={watchlist.length ? `${watchlist.length} 只` : undefined}
+          className="col-span-12 xl:col-span-5"
+          tight
         >
-          <span style={{ fontSize: 20 }} aria-hidden>⚙️</span>
-          <div style={{ flex: 1, minWidth: 240 }}>
-            <strong>系统配置未完成</strong>
-            <div className="text-sm opacity-75" style={{ marginTop: 4 }}>
-              {[
-                settings.tushare.configured ? '✅ Tushare' : '❌ Tushare',
-                settings.fuyao.configured ? '✅ 扶摇' : '❌ 扶摇',
-                settings.llm.configured ? '✅ 大模型' : '❌ 大模型',
-              ].join('　')}
-              　——　配置完成后即可下载数据与使用 AI 工作台
+          <DataTable
+            columns={watchColumns}
+            rows={watchlist.slice(0, 12)}
+            rowKey={(row) => row.ts_code}
+            empty="还没有自选股，去「自选行情」添加"
+          />
+        </Panel>
+
+        <Panel title="实时异动" hint="市场异动标签" className="col-span-12 xl:col-span-4" bodyClass="tight">
+          {anomalies.length === 0 ? (
+            <div className="empty-state">
+              <div className="hint">暂无异动数据</div>
+            </div>
+          ) : (
+            <div style={{ maxHeight: 268, overflowY: 'auto' }}>
+              {anomalies.slice(0, 20).map((item, index) => (
+                <div
+                  key={`${item.ts_code}-${index}`}
+                  style={{
+                    display: 'flex',
+                    gap: 8,
+                    alignItems: 'baseline',
+                    padding: '5px 10px',
+                    borderBottom: '1px solid hsl(var(--qt-line) / .4)',
+                  }}
+                >
+                  <Link to={`/stock/${item.ts_code}`} style={{ color: 'hsl(var(--qt-fg))', fontSize: 12 }}>
+                    {item.name ?? item.ts_code}
+                  </Link>
+                  <span className="qt-chip up">{item.tag ?? '异动'}</span>
+                  <span
+                    style={{
+                      color: 'hsl(var(--qt-fg-3))',
+                      fontSize: 11,
+                      marginLeft: 'auto',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      maxWidth: '55%',
+                    }}
+                  >
+                    {item.content ?? ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="数据与健康" className="col-span-12 xl:col-span-3" bodyClass="tight">
+          <div style={{ fontSize: 12, lineHeight: 1.9 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'hsl(var(--qt-fg-2))' }}>数据库</span>
+              <span className={init?.database?.ok ? 'qt-chip' : 'qt-chip warn'}>
+                <Database size={10} /> {init?.database?.ok ? '就绪' : '待初始化'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'hsl(var(--qt-fg-2))' }}>缺失 Parquet 资产</span>
+              <span className="num">{init?.database?.missing_parquet_assets?.length ?? '--'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'hsl(var(--qt-fg-2))' }}>Tushare</span>
+              <span className={settings?.tushare?.configured ? 'qt-chip' : 'qt-chip warn'}>
+                {settings?.tushare?.configured ? '已配置' : '未配置'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'hsl(var(--qt-fg-2))' }}>扶摇实时</span>
+              <span className={settings?.fuyao?.configured ? 'qt-chip' : 'qt-chip warn'}>
+                {settings?.fuyao?.configured ? '已配置' : '未配置'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'hsl(var(--qt-fg-2))' }}>大模型</span>
+              <span className={settings?.llm?.configured ? 'qt-chip' : 'qt-chip warn'}>
+                {settings?.llm?.configured ? '已配置' : '未配置'}
+              </span>
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <Link to="/data-management" style={{ fontSize: 11.5, color: 'hsl(var(--qt-accent))' }}>
+                → 数据管理
+              </Link>
             </div>
           </div>
-          <button className="btn btn-primary" onClick={() => setSettingsOpen(true)}>
-            立即配置 <span aria-hidden>→</span>
-          </button>
-        </div>
-      )}
+        </Panel>
 
-      <SettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onSaved={(s) => setSettings(s)}
-      />
-
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat-value accent-number">{totalStocks ?? '--'}</div>
-          <div className="stat-label">股票总数</div>
-          <div className="sub">全市场覆盖</div>
-        </div>
-        <div className="stat">
-          <div className="stat-value">{industries ?? '--'}</div>
-          <div className="stat-label">行业数量</div>
-          <div className="sub">行业分类</div>
-        </div>
-        <div className="stat">
-          <div className="stat-value">{areas ?? '--'}</div>
-          <div className="stat-label">地域数量</div>
-          <div className="sub">地域分类</div>
-        </div>
-        <div className="stat">
-          <div className="stat-value">7</div>
-          <div className="stat-label">数据表</div>
-          <div className="sub">研究数据域</div>
-        </div>
+        {BOARD_TABS.map((tab) => (
+          <Panel key={tab.key} title={tab.label} hint="同花顺 / 本地快照" className="col-span-12 md:col-span-4" tight>
+            <DataTable
+              columns={boardColumns}
+              rows={tab.rows(dashboard)}
+              rowKey={(row) => row.ts_code}
+              empty="暂无榜单数据"
+            />
+          </Panel>
+        ))}
       </div>
 
       <OnboardingChecklist settings={settings} onOpenSettings={() => setSettingsOpen(true)} />
 
-      {tileGroup('核心功能', coreFeatures)}
-      {HIDDEN_TILE_GROUPS.has('试用工具') ? null : tileGroup('试用工具', toolFeatures)}
-      {tileGroup('进阶能力', aiFeatures)}
-    </div>
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={(s) => setSettings(s)} />
+    </PageShell>
   )
 }

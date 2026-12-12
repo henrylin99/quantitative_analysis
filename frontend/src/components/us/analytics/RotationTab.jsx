@@ -209,19 +209,19 @@ export default function RotationTab() {
   const nPoints = win[0]?.data?.length || 0;
   const firstDay = nPoints ? new Date(win[0].data[0].time * 1000).toISOString().slice(0, 10) : "";
 
-  if (err) return <div className="spinner">行业轮动数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载行业/风格 ETF 数据中…</div>;
+  if (err) return <div className="tv-spinner">行业轮动数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载行业/风格 ETF 数据中…</div>;
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         {seriesRaw.length} 只行业/风格/宽基 ETF（XLK 科技 / XLF 金融 / … / XLV 医疗 / IWF 成长 / IWD 价值 /
         IWM 小盘 / SPY 标普500）。宏观叠加是 <b>自上而下</b> 的风险背景；本页是股票市场<b>内部结构</b>——
         哪些行业/风格在领涨或落后、谁在轮动。排名/轮动矩阵/价差/相关矩阵均由前端从序列现算。
       </div>
 
       {/* 回看窗口控制 */}
-      <div className="card" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      <div className="tv-card" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
         <b style={{ fontSize: 13 }}>回看窗口</b>
         <select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value))}>
           <option value={60}>60 交易日</option>
@@ -229,22 +229,22 @@ export default function RotationTab() {
           <option value={250}>250 交易日</option>
           <option value={0}>全样本</option>
         </select>
-        <span className="muted" style={{ fontSize: 12 }}>
+        <span className="tv-muted" style={{ fontSize: 12 }}>
           当前 {nPoints} 根日线{firstDay ? `（${firstDay} 起）` : ""}；归一净值 / 轮动矩阵 / 价差 / 相关矩阵均基于该窗口。
         </span>
       </div>
 
       {/* 区间净值 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>区间净值（窗口起点归一为 100）</h3>
         <LineChart series={rebasedSeries} height={260} />
-        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 6 }}>
           所有 ETF 起点归一为 100，直接比区间累计涨幅；最高线 = 窗口最强行业/风格，最低 = 最弱。
         </div>
       </div>
 
       {/* 相对强度排名 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>
           相对强度排名 ·
           <select value={horizon} onChange={(e) => setHorizon(e.target.value)} style={{ marginLeft: 8 }}>
@@ -257,7 +257,7 @@ export default function RotationTab() {
             {ranked.map((r) => (
               <tr key={r.symbol}>
                 <td>{r.rank}</td>
-                <td><b>{r.symbol}</b> <span className="muted">{r.label}</span></td>
+                <td><b>{r.symbol}</b> <span className="tv-muted">{r.label}</span></td>
                 <td className={CATEGORY_TONE[r.category] || ""}>{CATEGORY_LABEL[r.category] || r.category}</td>
                 <td className={num(r.ret) >= 0 ? "pos" : "neg"}>{pct(r.ret)}</td>
                 <td className={num(by[r.symbol]?.ret_period) >= 0 ? "pos" : "neg"}>{pct(by[r.symbol]?.ret_period)}</td>
@@ -265,13 +265,13 @@ export default function RotationTab() {
             ))}
           </tbody>
         </table>
-        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 6 }}>
           按 {hLabel} 收益降序排名；绿=领涨、红=落后。切换周期看短中期轮动（区间收益为后端给的最新收盘口径）。
         </div>
       </div>
 
       {/* 轮动热力图 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>
           轮动热力图 · 每格 = 该 ETF 在该时点的
           <select value={rotHorizon} onChange={(e) => setRotHorizon(Number(e.target.value))} style={{ marginLeft: 6 }}>
@@ -291,7 +291,7 @@ export default function RotationTab() {
               {rot.rows.map((row) => (
                 <tr key={row.symbol}>
                   <td style={{ position: "sticky", left: 0, background: "var(--tv-bg-panel)", fontWeight: 600 }}>
-                    <b>{row.symbol}</b> <span className="muted" style={{ fontSize: 10 }}>{row.label}</span>
+                    <b>{row.symbol}</b> <span className="tv-muted" style={{ fontSize: 10 }}>{row.label}</span>
                   </td>
                   {row.cells.map((c, i) => (
                     <td key={i} title={c.ret != null ? `${pct(c.ret)} · 排名 ${c.rank}/${rot.rows.length}` : "—"}
@@ -306,20 +306,20 @@ export default function RotationTab() {
             </tbody>
           </table>
         </div>
-        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 6 }}>
           绿 = 该时点领涨（截面分位靠前）、红 = 落后。横向追踪一行 = 该行业/风格的领先度随时间变化；
           某行由红转绿 = 轮动切入该行业。
         </div>
       </div>
 
       {/* 风格价差 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>风格价差 · 长端累计超额（上行 = 长端风格占优）</h3>
         <LineChart
           series={spreads.map((sp) => ({ data: sp.data, color: SPREAD_COLOR[sp.key] || "#4f93e7", lineWidth: 2 }))}
           height={240}
         />
-        <div className="stats" style={{ marginTop: 8 }}>
+        <div className="tv-stats" style={{ marginTop: 8 }}>
           {spreads.map((sp) => (
             <Stat key={sp.key} label={sp.label} value={pct(sp.last, 2)}
               tone={num(sp.last) > 0 ? "pos" : num(sp.last) < 0 ? "neg" : ""} sub="窗口累计超额" />
@@ -327,7 +327,7 @@ export default function RotationTab() {
         </div>
         <div style={{ marginTop: 8 }}>
           {spreads.map((sp) => (
-            <div key={sp.key} className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+            <div key={sp.key} className="tv-muted" style={{ fontSize: 12, marginTop: 2 }}>
               <b style={{ color: SPREAD_COLOR[sp.key] || "inherit" }}>{sp.label}</b>：{sp.desc}
             </div>
           ))}
@@ -335,7 +335,7 @@ export default function RotationTab() {
       </div>
 
       {/* 相关矩阵 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>相关性矩阵 · {seriesRaw.length} ETF 日收益 Pearson r</h3>
         <div style={{ overflowX: "auto" }}>
           <table className="data" style={{ borderCollapse: "collapse" }}>
@@ -364,7 +364,7 @@ export default function RotationTab() {
             </tbody>
           </table>
         </div>
-        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 6 }}>
           蓝 = 正相关、红 = 负相关。防御类（XLU/XLP）与进攻类（XLY/XLK）相关性偏低甚至转负 = 风格分化；
           同风格内部高相关（如 XLK↔IWF）。
         </div>

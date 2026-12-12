@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import EChart from '../charts/EChart'
 import { fetchSqlHistory, fetchSqlSuggestions, runSqlQuery, type Text2SqlResult, type Text2SqlSuggestion } from '../api/ai'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { downloadCsv, formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Clock, Inbox, MessageSquare, PieChart } from 'lucide-react'
 
 export default function Text2SqlPage() {
   const [query, setQuery] = useState('')
@@ -77,21 +79,19 @@ export default function Text2SqlPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>智能查数（Text2SQL）</h2>
-          <p className="desc">自然语言 → 只读 SQL → 表格 / 图表 / CSV</p>
-        </div>
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={openHistory}>
+    <PageShell
+      title="智能查数（Text2SQL）"
+      subtitle="自然语言 → 只读 SQL → 表格 / 图表 / CSV"
+      actions={<>
+<button type="button" className="qt-btn qt-btn-sm" onClick={openHistory}>
           🕘 查询历史
         </button>
-      </div>
-
-      <div className="panel">
-        <div className="panel-body">
+</>}
+    >
+      <div className="qt-panel">
+        <div className="qt-panel-body">
           <textarea
-            className="form-control"
+            className="qt-input"
             rows={2}
             placeholder="例如：查询市盈率最低的10只银行股（最多 500 字，回车或点击按钮查询）"
             value={query}
@@ -103,12 +103,12 @@ export default function Text2SqlPage() {
               }
             }}
           />
-          <div className="d-flex align-items-center gap-2 mt-2 flex-wrap">
-            <button type="button" className="btn btn-primary" disabled={loading || !query.trim()} onClick={() => run()}>
+          <div className="qt-flex qt-items-center gap-2 mt-2 flex-wrap">
+            <button type="button" className="qt-btn primary" disabled={loading || !query.trim()} onClick={() => run()}>
               {loading ? '查询中…' : '🔍 查询'}
             </button>
             {suggestions.slice(0, 6).map((s) => (
-              <button key={s.text} type="button" className="chip" style={{ cursor: 'pointer' }} title={s.description} onClick={() => run(s.text)}>
+              <button key={s.text} type="button" className="qt-chip" style={{ cursor: 'pointer' }} title={s.description} onClick={() => run(s.text)}>
                 {s.text}
               </button>
             ))}
@@ -123,26 +123,26 @@ export default function Text2SqlPage() {
           {result.error ? (
             <ErrorState message={result.error} onRetry={() => run(result.query)} />
           ) : (
-            <div className="row g-3">
-              <div className="col-lg-4">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+            <div className="qt-grid qt-gap">
+              <div className="qt-col-12 qt-col-lg-4">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       查询解析
                     </h6>
                   </div>
-                  <div className="panel-body d-flex flex-column gap-2">
+                  <div className="qt-panel-body qt-flex qt-flex-col gap-2">
                     <div>
-                      <span className="badge text-bg-primary">{result.intent?.name ?? '--'}</span>
-                      <span className="chip ms-2">置信 {formatNumber((result.intent?.confidence ?? 0) * 100, 0)}%</span>
+                      <span className="qt-chip accent">{result.intent?.name ?? '--'}</span>
+                      <span className="qt-chip ms-2">置信 {formatNumber((result.intent?.confidence ?? 0) * 100, 0)}%</span>
                     </div>
                     <div>
-                      <div className="side-group-label">实体</div>
+                      <div className="qt-side-group-label">实体</div>
                       <code style={{ fontSize: 12, wordBreak: 'break-all' }}>{JSON.stringify(result.entities ?? {})}</code>
                     </div>
                     <div>
-                      <div className="side-group-label">SQL</div>
+                      <div className="qt-side-group-label">SQL</div>
                       <pre style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: 10, fontSize: 11.5, whiteSpace: 'pre-wrap', maxHeight: 220, overflow: 'auto' }}>
                         {result.sql}
                       </pre>
@@ -150,37 +150,37 @@ export default function Text2SqlPage() {
                     <div style={{ fontSize: 12.5, color: 'var(--text-dim)' }}>
                       {result.result_count ?? 0} 行 · 耗时 {formatNumber(result.execution_time, 1)} ms
                     </div>
-                    {result.explanation && <div className="alert-note">{result.explanation}</div>}
+                    {result.explanation && <div className="qt-alert-note">{result.explanation}</div>}
                   </div>
                 </div>
               </div>
-              <div className="col-lg-8">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-lg-8">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       查询结果
-                      <span className="chip">{rows.length} 行</span>
+                      <span className="qt-chip">{rows.length} 行</span>
                     </h6>
-                    <div className="d-flex gap-2 align-items-center">
-                      <div className="seg" role="group">
-                        <button type="button" className={`seg-item ${view === 'table' ? 'active' : ''}`} onClick={() => setView('table')}>
+                    <div className="qt-flex gap-2 qt-items-center">
+                      <div className="qt-seg" role="group">
+                        <button type="button" className={`qt-seg-item ${view === 'table' ? 'active' : ''}`} onClick={() => setView('table')}>
                           表格
                         </button>
-                        <button type="button" className={`seg-item ${view === 'chart' ? 'active' : ''}`} onClick={() => setView('chart')} disabled={!chartOption}>
+                        <button type="button" className={`qt-seg-item ${view === 'chart' ? 'active' : ''}`} onClick={() => setView('chart')} disabled={!chartOption}>
                           图表
                         </button>
                       </div>
-                      <button type="button" className="btn btn-outline-primary btn-sm" onClick={exportCsv} disabled={rows.length === 0}>
+                      <button type="button" className="qt-btn accent qt-btn-sm" onClick={exportCsv} disabled={rows.length === 0}>
                         导出 CSV ↓
                       </button>
                     </div>
                   </div>
-                  <div className="panel-body">
-                    {result.formatted_data?.summary && <div className="alert-note mb-2">{result.formatted_data.summary}</div>}
+                  <div className="qt-panel-body">
+                    {result.formatted_data?.summary && <div className="qt-alert-note mb-2">{result.formatted_data.summary}</div>}
                     {view === 'table' ? (
-                      <div className="table-container" style={{ maxHeight: 460 }}>
-                        <table className="data-table">
+                      <div className="qt-table-wrap" style={{ maxHeight: 460 }}>
+                        <table className="qt-table">
                           <thead>
                             <tr>
                               {columns.map((c) => (
@@ -198,12 +198,12 @@ export default function Text2SqlPage() {
                             ))}
                           </tbody>
                         </table>
-                        {rows.length === 0 && <EmptyState icon="📭" text="查询结果为空" />}
+                        {rows.length === 0 && <EmptyState icon={Inbox} title="查询结果为空" />}
                       </div>
                     ) : chartOption ? (
                       <EChart option={chartOption} height={440} />
                     ) : (
-                      <EmptyState icon="📊" text="无图表配置" />
+                      <EmptyState icon={PieChart} title="无图表配置" />
                     )}
                   </div>
                 </div>
@@ -213,18 +213,18 @@ export default function Text2SqlPage() {
         </>
       )}
 
-      {!result && !loading && <EmptyState icon="💬" text="输入自然语言问题或点击示例开始查询" />}
+      {!result && !loading && <EmptyState icon={MessageSquare} title="输入自然语言问题或点击示例开始查询" />}
 
       {showHistory && (
-        <div className="modal d-block" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={() => setShowHistory(false)}>
-          <div className="modal-dialog modal-lg modal-dialog-scrollable" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
-              <div className="modal-header">
-                <h5 className="modal-title">查询历史</h5>
-                <button type="button" className="btn-close" onClick={() => setShowHistory(false)} />
+        <div className="qt-modal" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={() => setShowHistory(false)}>
+          <div className="qt-modal-dialog qt-modal-dialog-wide qt-modal-dialog-scrollable" onClick={(e) => e.stopPropagation()}>
+            <div className="qt-modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
+              <div className="qt-modal-header">
+                <h5 className="qt-modal-title">查询历史</h5>
+                <button type="button" className="qt-btn close" onClick={() => setShowHistory(false)} />
               </div>
-              <div className="modal-body">
-                <table className="data-table">
+              <div className="qt-modal-body">
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>查询</th>
@@ -246,12 +246,12 @@ export default function Text2SqlPage() {
                     ))}
                   </tbody>
                 </table>
-                {history.length === 0 && <EmptyState icon="🕘" text="暂无查询历史" />}
+                {history.length === 0 && <EmptyState icon={Clock} title="暂无查询历史" />}
               </div>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

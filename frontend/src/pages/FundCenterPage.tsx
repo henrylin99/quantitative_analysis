@@ -23,8 +23,9 @@ import {
 } from '../api/funds'
 import EChart from '../charts/EChart'
 import { StockLink } from '../components/stock/StockLink'
-import { Badge, Card, Delta, EmptyState, KpiCell, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
+import { Badge, Card, Delta, EmptyState, KpiCell, SectionTitle, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
+import { PageShell } from '../components/qt/PageShell'
 
 // 常用基金快捷入口（ETF/LOF/场外各覆盖几只）
 const PRESETS = [
@@ -247,15 +248,14 @@ export default function FundCenterPage() {
   const anyLoading = profileQuery.isLoading || perfQuery.isLoading
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="基金中心"
-        subtitle={
+    <PageShell
+      title="基金中心"
+      subtitle={
           enabled
             ? `${thscode} · 扶摇同花顺基金数据（实时调用，含缓存）`
             : '扶摇同花顺基金数据 · 输入基金代码查询（如 510300.SH / 161725.SZ / 025480.OF）'
         }
-        right={
+      actions={
           <form
             className="flex items-center gap-1"
             onSubmit={(event) => {
@@ -284,7 +284,8 @@ export default function FundCenterPage() {
             </button>
           </form>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       <div className="space-y-1.5 p-1.5">
         {!enabled ? (
@@ -720,6 +721,6 @@ export default function FundCenterPage() {
           </>
         )}
       </div>
-    </div>
+    </PageShell>
   )
 }

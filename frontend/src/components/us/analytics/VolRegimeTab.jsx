@@ -64,8 +64,8 @@ export default function VolRegimeTab({ mk = "us" }) {
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
   const symRow = useMemo(() => ranking.find((r) => r.symbol === symbol) || null, [ranking, symbol]);
 
-  if (err) return <div className="spinner">波动体制数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载波动与离散度数据中…</div>;
+  if (err) return <div className="tv-spinner">波动体制数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载波动与离散度数据中…</div>;
 
   const mktVol = toLine(data.mkt_vol_series);
   const dispLine = toLine(data.dispersion_series);
@@ -85,14 +85,14 @@ export default function VolRegimeTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         市场波动与离散度（{data.n_stocks} 只标的，{data.n_days} 个交易日，滚动 {win} 日）。回答「<b>市场有多动荡、是选股市还是宏观市</b>」。
         截面离散度高=个股各自走（自下而上选股友好）；隐含相关系数高=齐涨齐跌（分散化失效、宏观驱动）。
       </div>
 
       <RegimeBanner label={reg.label} tone={reg.tone} desc={reg.desc} />
 
-      <div className="stats">
+      <div className="tv-stats">
         <Stat label="市场波动率" value={vol1(data.mkt_vol)}
           tone={data.vol_pctile >= 0.67 ? "neg" : data.vol_pctile < 0.33 ? "pos" : ""}
           sub={`全历史 ${pct0(data.vol_pctile)} 分位`} />
@@ -128,7 +128,7 @@ export default function VolRegimeTab({ mk = "us" }) {
       </div>
 
       {/* 所选标的汇总（从排名行取，路由未透出逐日个股波动序列） */}
-      <div className="card" style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+      <div className="tv-card" style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
         <span style={{ fontSize: 14 }}>个股波动</span>
         <select value={symbol} onChange={(e) => setSymbol(e.target.value)}>
           {ranking.map((r) => <option key={r.symbol} value={r.symbol}>{r.symbol} — {r.name}</option>)}
@@ -136,7 +136,7 @@ export default function VolRegimeTab({ mk = "us" }) {
         {symRow ? (
           <>
             <b style={{ fontSize: 16 }}>{symRow.symbol}</b>
-            <span className="muted">{symRow.name}</span>
+            <span className="tv-muted">{symRow.name}</span>
             <Stat label="实现波动率" value={vol1(symRow.realized_vol)}
               tone={symRow.vol_pctile >= 0.67 ? "neg" : symRow.vol_pctile < 0.33 ? "pos" : ""} />
             <Stat label="波动分位" value={pct0(symRow.vol_pctile)} sub="在全市场中的位置" />
@@ -147,33 +147,33 @@ export default function VolRegimeTab({ mk = "us" }) {
               tone={symRow.vol_adj_ret > 0 ? "pos" : symRow.vol_adj_ret < 0 ? "neg" : ""} sub="收益÷波动" />
             <Stat label="波动排名" value={symRow.rank != null ? `#${symRow.rank} / ${ranking.length}` : "—"} />
           </>
-        ) : <span className="muted" style={{ fontSize: 12 }}>标的不在排名中。</span>}
+        ) : <span className="tv-muted" style={{ fontSize: 12 }}>标的不在排名中。</span>}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginBottom: 12 }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最高波动 Top 5</h3>
           {highVol.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-              <span className="neg">{vol1(r.realized_vol)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+              <span className="tv-neg">{vol1(r.realized_vol)}</span>
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最低波动 Bottom 5</h3>
           {lowVol.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-              <span className="pos">{vol1(r.realized_vol)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+              <span className="tv-pos">{vol1(r.realized_vol)}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全市场波动率排名 · 滚动 {win} 日 · 窗口可调
           <select value={win} onChange={(e) => setWin(+e.target.value)} style={{ marginLeft: 8 }}>
             {WINDOW_OPTS.map((w) => <option key={w} value={w}>{w} 日</option>)}
@@ -195,9 +195,9 @@ export default function VolRegimeTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td className={r.vol_pctile >= 0.67 ? "neg" : r.vol_pctile < 0.33 ? "pos" : ""}>{vol1(r.realized_vol)}</td>
                   <td>{pct0(r.vol_pctile)}</td>
                   <td>{vol1(r.vol_of_vol)}</td>

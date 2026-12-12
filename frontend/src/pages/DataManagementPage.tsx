@@ -33,17 +33,19 @@ import {
 } from '../api/dataJobs'
 import { extractApiError } from '../api/client'
 import { DataInitPanel } from '../components/DataInitPanel'
-import { EmptyState, ErrorState } from '../components/StateViews'
+import { EmptyState, ErrorState } from '../components/qt/States'
 import { formatBytes, formatDateTime, formatNumber, toLocalDate } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Database } from 'lucide-react'
 
 const PERIODS = ['5min', '15min', '30min', '60min']
 const RUN_BADGE: Record<string, string> = {
-  pending: 'text-bg-secondary',
-  queued: 'text-bg-info',
-  running: 'text-bg-primary',
-  success: 'text-bg-success',
-  failed: 'text-bg-danger',
-  cancelled: 'text-bg-warning',
+  pending: '',
+  queued: 'accent',
+  running: 'accent',
+  success: 'ok',
+  failed: 'err',
+  cancelled: 'warn',
 }
 
 function addDays(base: Date, days: number): string {
@@ -270,35 +272,33 @@ export default function DataManagementPage() {
   const initOk = initStatus?.database.ok
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>数据管理</h2>
-          <p className="desc">日频任务调度 · 大宽表构建 · 分钟数据同步 / 聚合 / 质检</p>
-        </div>
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={refreshAll}>
+    <PageShell
+      title="数据管理"
+      subtitle="日频任务调度 · 大宽表构建 · 分钟数据同步 / 聚合 / 质检"
+      actions={<>
+        <button type="button" className="qt-btn qt-btn-sm" onClick={refreshAll}>
           ⟳ 刷新
         </button>
-      </div>
-
+      </>}
+    >
       {/* 初始化状态 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             初始化状态
-            <span className={`badge ${initOk ? 'text-bg-success' : 'text-bg-warning'}`}>
+            <span className={`qt-chip ${initOk ? 'ok' : 'warn'}`}>
               {initStatus ? (initOk ? '基础状态正常' : '需要初始化') : '检查中…'}
             </span>
           </h6>
-          <span className="chip">执行模式 · {initStatus?.data_jobs.execution_mode ?? '--'}</span>
+          <span className="qt-chip">执行模式 · {initStatus?.data_jobs.execution_mode ?? '--'}</span>
         </div>
-        <div className="panel-body d-flex gap-2 flex-wrap">
-          <span className="chip">Parquet 连接 · {initOk ? '正常' : '异常'}</span>
-          <span className="chip">缺失资产 · {initStatus?.database.missing_parquet_assets.length ?? '--'}</span>
-          <span className="chip">空资产 · {initStatus?.database.empty_parquet_assets.length ?? '--'}</span>
+        <div className="qt-panel-body qt-flex gap-2 flex-wrap">
+          <span className="qt-chip">Parquet 连接 · {initOk ? '正常' : '异常'}</span>
+          <span className="qt-chip">缺失资产 · {initStatus?.database.missing_parquet_assets.length ?? '--'}</span>
+          <span className="qt-chip">空资产 · {initStatus?.database.empty_parquet_assets.length ?? '--'}</span>
           {(initStatus?.database.next_actions ?? []).slice(0, 3).map((a) => (
-            <span className="chip" key={a}>
+            <span className="qt-chip" key={a}>
               下一步 · {a}
             </span>
           ))}
@@ -306,46 +306,46 @@ export default function DataManagementPage() {
       </div>
 
       {/* 统计 */}
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat-value">{stats ? formatNumber(stats.total_stocks, 0) : '--'}</div>
-          <div className="stat-label">总股票数（分钟库）</div>
+      <div className="qt-kpistrip wrap">
+        <div className="qt-kpi">
+          <div className="qt-value">{stats ? formatNumber(stats.total_stocks, 0) : '--'}</div>
+          <div className="qt-label">总股票数（分钟库）</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{stats ? formatNumber(stats.total_records, 0) : '--'}</div>
-          <div className="stat-label">总记录数</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats ? formatNumber(stats.total_records, 0) : '--'}</div>
+          <div className="qt-label">总记录数</div>
         </div>
-        <div className="stat">
-          <div className="stat-value" style={{ fontSize: 16 }}>{stats?.latest_time ?? '--'}</div>
-          <div className="stat-label">最新时间</div>
+        <div className="qt-kpi">
+          <div className="qt-value" style={{ fontSize: 16 }}>{stats?.latest_time ?? '--'}</div>
+          <div className="qt-label">最新时间</div>
         </div>
-        <div className="stat">
-          <div className="stat-value" style={{ fontSize: 16 }}>{wideTable ? (wideTable.exists ? '正常' : '缺失') : '…'}</div>
-          <div className="stat-label">大宽表数据状态</div>
+        <div className="qt-kpi">
+          <div className="qt-value" style={{ fontSize: 16 }}>{wideTable ? (wideTable.exists ? '正常' : '缺失') : '…'}</div>
+          <div className="qt-label">大宽表数据状态</div>
         </div>
       </div>
 
       {/* 大宽表 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             大宽表（stock_business）
             <span
-              className={`badge ${
-                !wideTable ? 'text-bg-secondary' : wideTable.exists ? (wideTable.should_update ? 'text-bg-warning' : 'text-bg-success') : 'text-bg-danger'
+              className={`qt-chip ${
+                !wideTable ? '' : wideTable.exists ? (wideTable.should_update ? 'warn' : 'ok') : 'err'
               }`}
             >
               {!wideTable ? '检查中…' : wideTable.exists ? (wideTable.should_update ? '需更新' : '正常') : '缺失'}
             </span>
           </h6>
-          <div className="d-flex gap-2">
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => fetchWideTableStatus().then((r) => setWideTable(r.status))}>
+          <div className="qt-flex gap-2">
+            <button type="button" className="qt-btn qt-btn-sm" onClick={() => fetchWideTableStatus().then((r) => setWideTable(r.status))}>
               刷新状态
             </button>
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="qt-btn primary qt-btn-sm"
               disabled={wideBusy || (wideTable ? !wideTable.past_cutoff : true)}
               title={wideTable && !wideTable.past_cutoff ? '当前时间未过 18:00，数据源可能尚未下载完毕' : '合并日线基本指标、技术因子、资金流向与股票资料（仅保留最新交易日）'}
               onClick={handleWideBuild}
@@ -354,16 +354,16 @@ export default function DataManagementPage() {
             </button>
           </div>
         </div>
-        <div className="panel-body d-flex gap-2 flex-wrap align-items-center">
-          <span className="chip">宽表日期 · {wideTable?.wide_table_date ?? '--'}</span>
+        <div className="qt-panel-body qt-flex gap-2 flex-wrap qt-items-center">
+          <span className="qt-chip">宽表日期 · {wideTable?.wide_table_date ?? '--'}</span>
           {wideTable &&
             Object.entries(wideTable.source_dates).map(([k, v]) => (
-              <span className="chip" key={k}>
+              <span className="qt-chip" key={k}>
                 {k} · {v ?? '--'}
               </span>
             ))}
-          {wideTable && <span className="chip">原因 · {wideTable.reason}</span>}
-          {wideMsg && <span className="alert-note py-1">{wideMsg}</span>}
+          {wideTable && <span className="qt-chip">原因 · {wideTable.reason}</span>}
+          {wideMsg && <span className="qt-alert-note py-1">{wideMsg}</span>}
         </div>
       </div>
 
@@ -380,41 +380,41 @@ export default function DataManagementPage() {
       <DataInitPanel />
 
       {/* 当前任务说明 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             当前任务说明
           </h6>
         </div>
-        <div className="panel-body d-flex gap-2 flex-wrap align-items-center">
-          <span className="chip">{currentDef?.display_name ?? (jobType || '--')}</span>
-          <span className="chip">分组 · {currentDef?.group ?? '--'}</span>
-          <span className="chip">数据来源 · {currentDef ? `${currentDef.source_name} / ${currentDef.source_mode}` : '--'}</span>
-          {currentDef && <span className="alert-note py-1">{currentDef.description}</span>}
+        <div className="qt-panel-body qt-flex gap-2 flex-wrap qt-items-center">
+          <span className="qt-chip">{currentDef?.display_name ?? (jobType || '--')}</span>
+          <span className="qt-chip">分组 · {currentDef?.group ?? '--'}</span>
+          <span className="qt-chip">数据来源 · {currentDef ? `${currentDef.source_name} / ${currentDef.source_mode}` : '--'}</span>
+          {currentDef && <span className="qt-alert-note py-1">{currentDef.description}</span>}
         </div>
       </div>
 
       {/* 日频数据中心 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             日频数据中心
           </h6>
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm"
+            className="qt-btn qt-btn-sm"
             onClick={() => fetchDataJobRuns(20).then((r) => setRuns(r.runs)).catch(() => undefined)}
           >
             ⟳ 刷新任务
           </button>
         </div>
-        <div className="panel-body">
-          <div className="row g-3 align-items-end">
-            <div className="col-lg-4 col-md-6">
-              <label className="form-label">任务类型</label>
-              <select className="form-select" value={jobType} onChange={(e) => setJobType(e.target.value)}>
+        <div className="qt-panel-body">
+          <div className="qt-grid qt-gap qt-items-end">
+            <div className="qt-col-12 qt-col-lg-4 qt-col-md-6">
+              <label className="qt-label">任务类型</label>
+              <select className="qt-select" value={jobType} onChange={(e) => setJobType(e.target.value)}>
                 {jobDefs.map((j) => (
                   <option key={j.job_type} value={j.job_type}>
                     {j.recommended_order ? `${j.recommended_order} - ` : ''}
@@ -423,21 +423,21 @@ export default function DataManagementPage() {
                 ))}
               </select>
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">开始日期</label>
-              <input type="date" className="form-control" value={jobStart} onChange={(e) => setJobStart(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">开始日期</label>
+              <input type="date" className="qt-input" value={jobStart} onChange={(e) => setJobStart(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">结束日期</label>
-              <input type="date" className="form-control" value={jobEnd} onChange={(e) => setJobEnd(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">结束日期</label>
+              <input type="date" className="qt-input" value={jobEnd} onChange={(e) => setJobEnd(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-4">
-              <button type="button" className="btn btn-primary w-100" disabled={jobBusy || !jobType} onClick={() => submitJob()}>
+            <div className="qt-col-12 qt-col-lg-2 qt-col-md-4">
+              <button type="button" className="qt-btn primary qt-w-full" disabled={jobBusy || !jobType} onClick={() => submitJob()}>
                 {jobBusy ? '提交中…' : '启动任务'}
               </button>
             </div>
           </div>
-          {jobMsg && <div className="alert-note mt-2">{jobMsg}</div>}
+          {jobMsg && <div className="qt-alert-note mt-2">{jobMsg}</div>}
           {jobError && (
             <div className="mt-2">
               <ErrorState message={jobError} />
@@ -447,17 +447,17 @@ export default function DataManagementPage() {
           {/* 任务进度面板 */}
           {currentRun && (
             <div className="mt-3 p-3 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-              <div className="d-flex align-items-center gap-2 flex-wrap mb-2">
-                <span className={`badge ${RUN_BADGE[currentRun.status] ?? 'text-bg-secondary'}`}>{currentRun.status}</span>
-                <span className="chip">run #{currentRun.id}</span>
-                <span className="chip">{currentRun.job_type}</span>
-                <span className="chip">{currentRun.progress.toFixed(1)}%</span>
-                {currentRun.progress_message && <span className="chip">{currentRun.progress_message}</span>}
+              <div className="qt-flex qt-items-center gap-2 flex-wrap mb-2">
+                <span className={`qt-chip ${RUN_BADGE[currentRun.status] ?? ''}`}>{currentRun.status}</span>
+                <span className="qt-chip">run #{currentRun.id}</span>
+                <span className="qt-chip">{currentRun.job_type}</span>
+                <span className="qt-chip">{currentRun.progress.toFixed(1)}%</span>
+                {currentRun.progress_message && <span className="qt-chip">{currentRun.progress_message}</span>}
                 {currentRun.error_message && <span className="delta down">{currentRun.error_message}</span>}
               </div>
-              <div className="progress mb-2" style={{ height: 8 }}>
+              <div className="qt-progress mb-2" style={{ height: 8 }}>
                 <div
-                  className="progress-bar"
+                  className="qt-progress-bar"
                   style={{ width: `${Math.min(100, Math.max(0, currentRun.progress))}%` }}
                   role="progressbar"
                 />
@@ -483,8 +483,8 @@ export default function DataManagementPage() {
           )}
 
           {/* 最近任务 */}
-          <div className="table-container mt-3" style={{ maxHeight: 320 }}>
-            <table className="data-table">
+          <div className="qt-table-wrap mt-3" style={{ maxHeight: 320 }}>
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>Run ID</th>
@@ -510,7 +510,7 @@ export default function DataManagementPage() {
                     <td>#{r.id}</td>
                     <td>{jobDefs.find((j) => j.job_type === r.job_type)?.display_name ?? r.job_type}</td>
                     <td>
-                      <span className={`badge ${RUN_BADGE[r.status] ?? 'text-bg-secondary'}`}>{r.status}</span>
+                      <span className={`qt-chip ${RUN_BADGE[r.status] ?? ''}`}>{r.status}</span>
                     </td>
                     <td className="num">{r.progress.toFixed(0)}</td>
                     <td style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -522,7 +522,7 @@ export default function DataManagementPage() {
                       {r.status === 'failed' && (
                         <button
                           type="button"
-                          className="btn btn-outline-secondary btn-sm"
+                          className="qt-btn qt-btn-sm"
                           onClick={(e) => {
                             e.stopPropagation()
                             setJobType(r.job_type)
@@ -538,7 +538,7 @@ export default function DataManagementPage() {
                 {runs.length === 0 && (
                   <tr>
                     <td colSpan={8}>
-                      <EmptyState icon="🗃️" text="暂无任务记录" />
+                      <EmptyState icon={Database} title="暂无任务记录" />
                     </td>
                   </tr>
                 )}
@@ -549,28 +549,28 @@ export default function DataManagementPage() {
       </div>
 
       {/* 分钟数据同步 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             分钟数据同步
-            <span className="chip">周期 {PERIODS.join(' / ')}</span>
+            <span className="qt-chip">周期 {PERIODS.join(' / ')}</span>
           </h6>
-          <div className="d-flex gap-2">
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={checkSyncStatus}>
+          <div className="qt-flex gap-2">
+            <button type="button" className="qt-btn qt-btn-sm" onClick={checkSyncStatus}>
               同步状态
             </button>
           </div>
         </div>
-        <div className="panel-body">
-          <div className="row g-3 align-items-end">
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">股票代码</label>
-              <input type="text" className="form-control" value={syncCode} onChange={(e) => setSyncCode(e.target.value.toUpperCase())} />
+        <div className="qt-panel-body">
+          <div className="qt-grid qt-gap qt-items-end">
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">股票代码</label>
+              <input type="text" className="qt-input" value={syncCode} onChange={(e) => setSyncCode(e.target.value.toUpperCase())} />
             </div>
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">周期类型</label>
-              <select className="form-select" value={syncPeriod} onChange={(e) => setSyncPeriod(e.target.value)}>
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">周期类型</label>
+              <select className="qt-select" value={syncPeriod} onChange={(e) => setSyncPeriod(e.target.value)}>
                 {PERIODS.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -578,38 +578,38 @@ export default function DataManagementPage() {
                 ))}
               </select>
             </div>
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">数据源</label>
-              <select className="form-select" value={syncSource} onChange={(e) => setSyncSource(e.target.value as 'tdx' | 'baostock')}>
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">数据源</label>
+              <select className="qt-select" value={syncSource} onChange={(e) => setSyncSource(e.target.value as 'tdx' | 'baostock')}>
                 <option value="tdx">通达信</option>
                 <option value="baostock">Baostock</option>
               </select>
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">开始日期</label>
-              <input type="date" className="form-control" value={syncStart} onChange={(e) => setSyncStart(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">开始日期</label>
+              <input type="date" className="qt-input" value={syncStart} onChange={(e) => setSyncStart(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">结束日期</label>
-              <input type="date" className="form-control" value={syncEnd} onChange={(e) => setSyncEnd(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">结束日期</label>
+              <input type="date" className="qt-input" value={syncEnd} onChange={(e) => setSyncEnd(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-3">
-              <button type="button" className="btn btn-primary w-100" disabled={syncBusy} onClick={runSync}>
+            <div className="qt-col-12 qt-col-lg-2 qt-col-md-3">
+              <button type="button" className="qt-btn primary qt-w-full" disabled={syncBusy} onClick={runSync}>
                 {syncBusy ? '同步中…' : '同步数据'}
               </button>
             </div>
           </div>
 
           {syncProgress > 0 && (
-            <div className="progress mt-3" style={{ height: 8 }}>
-              <div className="progress-bar progress-bar-striped progress-bar-animated" style={{ width: `${syncProgress}%` }} />
+            <div className="qt-progress mt-3" style={{ height: 8 }}>
+              <div className="qt-progress-bar striped animated" style={{ width: `${syncProgress}%` }} />
             </div>
           )}
 
-          <div className="d-flex gap-2 mt-3 flex-wrap align-items-center">
+          <div className="qt-flex gap-2 mt-3 flex-wrap qt-items-center">
             <input
               type="text"
-              className="form-control"
+              className="qt-input"
               style={{ maxWidth: 420 }}
               placeholder="批量同步：逗号或换行分隔多只代码"
               value={batchText}
@@ -617,7 +617,7 @@ export default function DataManagementPage() {
             />
             <input
               type="number"
-              className="form-control"
+              className="qt-input"
               style={{ maxWidth: 110 }}
               min={1}
               max={50}
@@ -625,15 +625,15 @@ export default function DataManagementPage() {
               onChange={(e) => setBatchSize(Number(e.target.value))}
               title="批处理大小"
             />
-            <button type="button" className="btn btn-outline-primary" disabled={batchBusy || !batchText.trim()} onClick={runBatchSync}>
+            <button type="button" className="qt-btn accent" disabled={batchBusy || !batchText.trim()} onClick={runBatchSync}>
               {batchBusy ? '批量同步中…' : '批量同步'}
             </button>
           </div>
 
-          <div className="d-flex gap-2 mt-3 flex-wrap align-items-end">
+          <div className="qt-flex gap-2 mt-3 flex-wrap qt-items-end">
             <div>
-              <label className="form-label">源周期</label>
-              <select className="form-select" value={aggFrom} onChange={(e) => setAggFrom(e.target.value)}>
+              <label className="qt-label">源周期</label>
+              <select className="qt-select" value={aggFrom} onChange={(e) => setAggFrom(e.target.value)}>
                 {PERIODS.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -642,8 +642,8 @@ export default function DataManagementPage() {
               </select>
             </div>
             <div>
-              <label className="form-label">目标周期</label>
-              <select className="form-select" value={aggTo} onChange={(e) => setAggTo(e.target.value)}>
+              <label className="qt-label">目标周期</label>
+              <select className="qt-select" value={aggTo} onChange={(e) => setAggTo(e.target.value)}>
                 {PERIODS.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -651,14 +651,14 @@ export default function DataManagementPage() {
                 ))}
               </select>
             </div>
-            <button type="button" className="btn btn-outline-secondary" disabled={aggBusy} onClick={runAggregate}>
+            <button type="button" className="qt-btn" disabled={aggBusy} onClick={runAggregate}>
               {aggBusy ? '聚合中…' : '执行聚合'}
             </button>
             <div>
-              <label className="form-label">质检时长(小时)</label>
+              <label className="qt-label">质检时长(小时)</label>
               <input
                 type="number"
-                className="form-control"
+                className="qt-input"
                 style={{ width: 120 }}
                 min={1}
                 max={168}
@@ -666,12 +666,12 @@ export default function DataManagementPage() {
                 onChange={(e) => setQualityHours(Number(e.target.value))}
               />
             </div>
-            <button type="button" className="btn btn-outline-secondary" disabled={qualityBusy} onClick={runQuality}>
+            <button type="button" className="qt-btn" disabled={qualityBusy} onClick={runQuality}>
               {qualityBusy ? '检查中…' : '数据质量检查'}
             </button>
-            {aggMsg && <span className="alert-note py-1">聚合：{aggMsg}</span>}
+            {aggMsg && <span className="qt-alert-note py-1">聚合：{aggMsg}</span>}
             {quality && (
-              <span className="alert-note py-1">
+              <span className="qt-alert-note py-1">
                 质检：{String(quality.status)} · {String(quality.data_count ?? '--')} 条 · 完整性 {String(quality.completeness ?? '--')}% ·{' '}
                 {String(quality.message ?? '')}
               </span>
@@ -679,10 +679,10 @@ export default function DataManagementPage() {
           </div>
 
           {/* 周期统计 + 日志 */}
-          <div className="d-flex gap-2 mt-3 flex-wrap">
+          <div className="qt-flex gap-2 mt-3 flex-wrap">
             {stats &&
               Object.entries(stats.period_stats).map(([p, count]) => (
-                <span className="chip" key={p}>
+                <span className="qt-chip" key={p}>
                   {p} · {formatNumber(count, 0)} 条
                 </span>
               ))}
@@ -690,9 +690,9 @@ export default function DataManagementPage() {
 
           {logs.length > 0 && (
             <div className="mt-3">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="side-group-label">操作日志</span>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setLogs([])}>
+              <div className="qt-flex qt-justify-between qt-items-center mb-1">
+                <span className="qt-side-group-label">操作日志</span>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setLogs([])}>
                   清空日志
                 </button>
               </div>
@@ -714,7 +714,7 @@ export default function DataManagementPage() {
           )}
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }
 
@@ -780,25 +780,25 @@ function MarketSyncPanel() {
   const modeLabel = progress?.mode === 'backfill' ? '回填' : '增量'
 
   return (
-    <div className="panel">
-      <div className="panel-head">
-        <h6 className="panel-title">
+    <div className="qt-panel">
+      <div className="qt-panel-head">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           全市场分钟线同步
-          <span className={`badge ${progress?.running ? 'text-bg-primary' : progress?.cooldown ? 'text-bg-warning' : 'text-bg-secondary'}`}>
+          <span className={`qt-chip ${progress?.running ? 'accent' : progress?.cooldown ? 'warn' : ''}`}>
             {progress?.running ? '同步中' : progress?.cooldown ? '冷却待续传' : '空闲'}
           </span>
         </h6>
-        <div className="d-flex gap-2">
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={load}>
+        <div className="qt-flex gap-2">
+          <button type="button" className="qt-btn qt-btn-sm" onClick={load}>
             刷新
           </button>
-          <button type="button" className="btn btn-outline-primary btn-sm" disabled={busy || !!progress?.running} onClick={() => run('incremental')}>
+          <button type="button" className="qt-btn accent qt-btn-sm" disabled={busy || !!progress?.running} onClick={() => run('incremental')}>
             {busy ? '…' : '启动增量'}
           </button>
           <button
             type="button"
-            className="btn btn-outline-warning btn-sm"
+            className="qt-btn qt-btn-sm"
             disabled={busy || !!progress?.running}
             title="回填约 6 个月（每只 ~8 页），全市场需数小时，支持断点续传"
             onClick={() => run('backfill')}
@@ -807,27 +807,27 @@ function MarketSyncPanel() {
           </button>
         </div>
       </div>
-      <div className="panel-body">
-        <div className="d-flex gap-2 flex-wrap">
-          <span className="chip">数据源 · pytdx（主机自动探测）</span>
-          <span className="chip">
+      <div className="qt-panel-body">
+        <div className="qt-flex gap-2 flex-wrap">
+          <span className="qt-chip">数据源 · pytdx（主机自动探测）</span>
+          <span className="qt-chip">
             进度 · {progress?.done ?? '--'} / {progress?.total ?? '--'} 只
           </span>
-          <span className="chip">失败 · {progress?.failed ?? '--'}</span>
-          <span className="chip">模式 · {progress?.mode ? modeLabel : '--'}</span>
-          {progress?.updated_at && <span className="chip">心跳 · {formatDateTime(progress.updated_at)}</span>}
+          <span className="qt-chip">失败 · {progress?.failed ?? '--'}</span>
+          <span className="qt-chip">模式 · {progress?.mode ? modeLabel : '--'}</span>
+          {progress?.updated_at && <span className="qt-chip">心跳 · {formatDateTime(progress.updated_at)}</span>}
         </div>
         {progress && progress.total > 0 && (
-          <div className="progress mt-2" style={{ height: 8 }}>
+          <div className="qt-progress mt-2" style={{ height: 8 }}>
             <div
-              className={`progress-bar ${progress.running ? 'progress-bar-striped progress-bar-animated' : ''} ${progress.cooldown ? 'bg-warning' : 'bg-primary'}`}
+              className={`qt-progress-bar ${progress.running ? 'striped animated' : ''} ${progress.cooldown ? 'bg-warning' : 'bg-primary'}`}
               style={{ width: `${pct}%` }}
             />
           </div>
         )}
-        {progress?.last_message && <div className="mt-2 text-body-secondary small">{progress.last_message}</div>}
-        {msg && <div className="mt-2 small">{msg}</div>}
-        <div className="mt-2 text-body-secondary small">
+        {progress?.last_message && <div className="mt-2 qt-text-muted qt-text-small">{progress.last_message}</div>}
+        {msg && <div className="mt-2 qt-text-small">{msg}</div>}
+        <div className="mt-2 qt-text-muted qt-text-small">
           每交易日 18:30 盘后链路末尾自动增量同步；手动触发走上方按钮。全市场约 5500 只，增量约 30-60 分钟，回填数小时；中断后重新启动会自动断点续传。
         </div>
       </div>
@@ -877,30 +877,30 @@ function GovernancePanel() {
   const fv = overview?.factor_values
 
   return (
-    <div className="panel">
-      <div className="panel-head">
-        <h6 className="panel-title">
+    <div className="qt-panel">
+      <div className="qt-panel-head">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           存储治理
-          <span className="chip">{formatBytes(overview?.total_bytes)}</span>
+          <span className="qt-chip">{formatBytes(overview?.total_bytes)}</span>
         </h6>
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={load}>
+        <button type="button" className="qt-btn qt-btn-sm" onClick={load}>
           ⟳ 刷新
         </button>
       </div>
-      <div className="panel-body d-flex flex-column gap-2">
+      <div className="qt-panel-body qt-flex qt-flex-col gap-2">
         {/* 体积排行 top5 */}
-        <div className="d-flex gap-2 flex-wrap">
+        <div className="qt-flex gap-2 flex-wrap">
           {(overview?.dirs ?? []).slice(0, 5).map((d) => (
-            <span className="chip" key={d.name}>
+            <span className="qt-chip" key={d.name}>
               {d.name} · {formatBytes(d.size_bytes)}
             </span>
           ))}
-          {!overview && <span className="text-faint" style={{ fontSize: 12 }}>加载中…</span>}
+          {!overview && <span className="qt-text-faint" style={{ fontSize: 12 }}>加载中…</span>}
         </div>
 
         {/* factor_values 分区统计 */}
-        <div className="d-flex gap-2 flex-wrap" style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+        <div className="qt-flex gap-2 flex-wrap" style={{ fontSize: 12, color: 'var(--text-faint)' }}>
           <span>
             factor_values：{fv?.partitions ?? 0} 个日分区（{fv?.oldest ?? '--'} → {fv?.latest ?? '--'}），
             合计 {formatBytes(fv?.size_bytes)}，月增约 {formatBytes(fv?.growth_per_month_bytes)}
@@ -909,19 +909,19 @@ function GovernancePanel() {
 
         {/* 退化因子 */}
         {audit && audit.degenerate.length > 0 && (
-          <div className="alert-note py-1" style={{ fontSize: 12 }}>
+          <div className="qt-alert-note py-1" style={{ fontSize: 12 }}>
             覆盖不足因子（最新分区 &lt; 2000 股）：
             {audit.degenerate.map((d) => ` ${d.factor_id}(${d.rows})`).join('、')}
           </div>
         )}
 
         {/* 保留窗口清理 */}
-        <div className="d-flex gap-2 align-items-center flex-wrap">
+        <div className="qt-flex gap-2 qt-items-center flex-wrap">
           <label style={{ fontSize: 13 }}>
             保留窗口（天）：
             <input
               type="number"
-              className="form-control form-control-sm d-inline-block"
+              className="qt-input qt-input-sm qt-inline-block"
               style={{ width: 90, margin: '0 8px' }}
               min={90}
               value={retentionDays}
@@ -930,7 +930,7 @@ function GovernancePanel() {
           </label>
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm"
+            className="qt-btn qt-btn-sm"
             disabled={busy}
             onClick={() => cleanup(false)}
           >
@@ -938,7 +938,7 @@ function GovernancePanel() {
           </button>
           <button
             type="button"
-            className="btn btn-outline-danger btn-sm"
+            className="qt-btn danger qt-btn-sm"
             disabled={busy || !dryRun || dryRun.candidate_count === 0}
             onClick={() => cleanup(true)}
           >
@@ -950,7 +950,7 @@ function GovernancePanel() {
             </span>
           )}
         </div>
-        {msg && <div className="alert-note py-1">{msg}</div>}
+        {msg && <div className="qt-alert-note py-1">{msg}</div>}
       </div>
     </div>
   )
@@ -996,34 +996,34 @@ function PipelinePanel() {
   const lastRun = status?.recent_runs?.[status.recent_runs.length - 1]
 
   return (
-    <div className="panel">
-      <div className="panel-head">
-        <h6 className="panel-title">
+    <div className="qt-panel">
+      <div className="qt-panel-head">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           盘后数据链路（自动编排 + 完整性巡检）
-          <span className={`badge ${status?.running ? 'text-bg-primary' : status?.enabled ? 'text-bg-success' : 'text-bg-secondary'}`}>
+          <span className={`qt-chip ${status?.running ? 'accent' : status?.enabled ? 'ok' : ''}`}>
             {status?.running ? '运行中' : status?.enabled ? '每日自动' : '已关闭'}
           </span>
         </h6>
-        <div className="d-flex gap-2">
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={load}>
+        <div className="qt-flex gap-2">
+          <button type="button" className="qt-btn qt-btn-sm" onClick={load}>
             刷新
           </button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={starting || status?.running} onClick={start}>
+          <button type="button" className="qt-btn primary qt-btn-sm" disabled={starting || status?.running} onClick={start}>
             {status?.running ? '链路运行中…' : starting ? '启动中…' : '立即跑全链路'}
           </button>
         </div>
       </div>
-      <div className="panel-body tight">
+      <div className="qt-panel-body tight">
         <div className="hint mb-2" style={{ fontSize: 12, color: 'var(--text-faint)' }}>
           每个交易日收盘后（默认 18:30，DAILY_ALERT_TIME 可调）数据链路自动先于预警扫描执行：交易日历 → 日线 → 指标 →
           复权因子 → 指数 → 资金流 → 大宽表 → 股票分区 → 财务三表 → 因子计算 → 基本面 PIT 因子，链路末尾自动全市场分钟线同步
           （非交易日自动跳过；DATA_PIPELINE_ENABLED=0 可关闭；技术因子/筹码已停更，存量数据仅供读取）。
           {msg && <span className="ms-2">{msg}</span>}
         </div>
-        <div className="row g-3">
-          <div className="col-lg-7">
-            <table className="data-table">
+        <div className="qt-grid qt-gap">
+          <div className="qt-col-12 qt-col-lg-7">
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>数据表</th>
@@ -1041,7 +1041,7 @@ function PipelinePanel() {
                     <td>{r.expected_date ?? '--'}</td>
                     <td className="num">{r.lag_trading_days ?? '--'}</td>
                     <td>
-                      <span className={`badge ${r.ok ? 'text-bg-success' : 'text-bg-danger'}`}>
+                      <span className={`qt-chip ${r.ok ? 'ok' : 'err'}`}>
                         {r.ok ? '新鲜' : '滞后'}
                       </span>
                     </td>
@@ -1049,7 +1049,7 @@ function PipelinePanel() {
                 ))}
                 {!fr && (
                   <tr>
-                    <td colSpan={5} className="text-faint">
+                    <td colSpan={5} className="qt-text-faint">
                       新鲜度加载中…
                     </td>
                   </tr>
@@ -1057,15 +1057,15 @@ function PipelinePanel() {
               </tbody>
             </table>
           </div>
-          <div className="col-lg-5">
+          <div className="qt-col-12 qt-col-lg-5">
             {lastRun ? (
               <>
-                <div className="d-flex gap-2 flex-wrap align-items-center mb-1" style={{ fontSize: 12 }}>
-                  <span className="text-faint">最近一次链路</span>
-                  <span className={`badge ${lastRun.ok ? 'text-bg-success' : 'text-bg-danger'}`}>
+                <div className="qt-flex gap-2 flex-wrap qt-items-center mb-1" style={{ fontSize: 12 }}>
+                  <span className="qt-text-faint">最近一次链路</span>
+                  <span className={`qt-chip ${lastRun.ok ? 'ok' : 'err'}`}>
                     {lastRun.ok ? '完成' : '中断'}
                   </span>
-                  <span className="text-faint">
+                  <span className="qt-text-faint">
                     {lastRun.started_at} ~ {lastRun.finished_at ?? '进行中'}
                   </span>
                 </div>
@@ -1081,7 +1081,7 @@ function PipelinePanel() {
                 </ol>
               </>
             ) : (
-              <div className="text-faint" style={{ fontSize: 12 }}>
+              <div className="qt-text-faint" style={{ fontSize: 12 }}>
                 暂无链路运行记录（每日 18:30 自动生成，或点"立即跑全链路"）
               </div>
             )}

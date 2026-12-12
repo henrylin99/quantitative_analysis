@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark" data-bs-theme="dark">
+<html lang="zh-CN" data-theme="dark" data-bs-theme="dark" data-density="dense">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,6 +15,9 @@
         if (_mode === 'light') {
           document.documentElement.setAttribute('data-theme', 'light')
           document.documentElement.setAttribute('data-bs-theme', 'light')
+        }
+        if (localStorage.getItem('qa-density') === 'comfortable') {
+          document.documentElement.setAttribute('data-density', 'comfortable')
         }
       } catch (e) {}
     </script>

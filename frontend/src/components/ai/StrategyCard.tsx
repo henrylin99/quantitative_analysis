@@ -37,18 +37,18 @@ export default function StrategyCard({
       open={open}
       onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
     >
-      <summary style={{ fontSize: 12.5, cursor: 'pointer' }} className="d-flex align-items-center gap-1">
+      <summary style={{ fontSize: 12.5, cursor: 'pointer' }} className="qt-flex align-items-center gap-1">
         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {strategy.name}
         </span>
-        <span className="badge text-bg-secondary" style={{ fontSize: 10 }}>v{strategy.version}</span>
-        <span className="badge text-bg-info" style={{ fontSize: 10 }}>{isDsl ? 'DSL' : '因子'}</span>
+        <span className="qt-chip idle" style={{ fontSize: 10 }}>v{strategy.version}</span>
+        <span className="qt-chip accent" style={{ fontSize: 10 }}>{isDsl ? 'DSL' : '因子'}</span>
         {strategy.run_count != null && (
           <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>· {strategy.run_count} 跑</span>
         )}
         <button
           type="button"
-          className="btn p-0 border-0 text-faint"
+          className="qt-btn p-0 border-0 qt-text-faint"
           style={{ fontSize: 11 }}
           title="删除策略（全部版本）"
           onClick={(e) => {
@@ -68,24 +68,24 @@ export default function StrategyCard({
         </div>
       </div>
 
-      <div className="d-flex gap-1 flex-wrap mt-1">
-        <button type="button" className="btn btn-outline-primary btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
+      <div className="qt-flex gap-1 flex-wrap mt-1">
+        <button type="button" className="qt-btn qt-btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
           onClick={() => onAskAi(`回测策略「${strategy.name}」，并把结果与沪深300基准对比`)}>
           ▶ 回测
         </button>
-        <button type="button" className="btn btn-outline-primary btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
+        <button type="button" className="qt-btn qt-btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
           onClick={() => setPanel(mode === 'rerun' ? 'view' : 'rerun')}>
           ⚙ 调参重跑
         </button>
-        <button type="button" className="btn btn-outline-primary btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
+        <button type="button" className="qt-btn qt-btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
           onClick={() => setPanel(mode === 'history' ? 'view' : 'history')}>
           🕘 版本历史
         </button>
-        <button type="button" className="btn btn-outline-primary btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
+        <button type="button" className="qt-btn qt-btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
           onClick={() => setPanel(mode === 'fork' ? 'view' : 'fork')}>
           ✎ 派生新版本
         </button>
-        <button type="button" className="btn btn-outline-primary btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
+        <button type="button" className="qt-btn qt-btn-sm" style={{ fontSize: 11, padding: '1px 8px' }}
           onClick={() => onAskAi(`帮我优化策略「${strategy.name}」：先看它当前的配置与回测表现，提出改进候选并验证对比，经我确认后再保存新版本`)}>
           🤖 AI 优化
         </button>

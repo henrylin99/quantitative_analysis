@@ -16,8 +16,10 @@ import {
   type PortfolioListItem,
   type PortfolioSummary,
 } from '../api/mlFactor'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatDateTime, formatNumber, formatPercent } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { CircleCheck, Factory, Flame, PieChart, Shield, ShieldAlert } from 'lucide-react'
 
 const TABS = [
   { key: 'positions', label: '持仓管理' },
@@ -190,18 +192,18 @@ export default function RtRiskPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>风险管理</h2>
-          <p className="desc">
-            组合持仓 / VaR / 相关性 / 预警 / 压力测试 · 最后更新 <code>{lastRefresh}</code>
-          </p>
-        </div>
-        <div className="d-flex gap-2 align-items-end">
+    <PageShell
+      title="风险管理"
+      subtitle={
+        <>
+          组合持仓 / VaR / 相关性 / 预警 / 压力测试 · 最后更新 <code>{lastRefresh}</code>
+        </>
+      }
+      actions={<>
+<div className="qt-flex gap-2 qt-items-end">
           <div>
-            <label className="form-label">选择组合</label>
-            <select className="form-select" value={pid} onChange={(e) => setPid(e.target.value)} style={{ minWidth: 200 }}>
+            <label className="qt-label">选择组合</label>
+            <select className="qt-select" value={pid} onChange={(e) => setPid(e.target.value)} style={{ minWidth: 200 }}>
               <option value="">请选择组合</option>
               {portfolios.map((p) => (
                 <option key={p.portfolio_id} value={p.portfolio_id}>
@@ -210,59 +212,59 @@ export default function RtRiskPage() {
               ))}
             </select>
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => loadPortfolio(pid)} disabled={!pid || loading}>
+          <button type="button" className="qt-btn primary" onClick={() => loadPortfolio(pid)} disabled={!pid || loading}>
             加载
           </button>
         </div>
-      </div>
-
+</>}
+    >
       {loading && <Loading text="刷新价格并加载组合风险数据..." />}
       {error && <ErrorState message={error} onRetry={() => loadPortfolio(pid)} />}
 
       {detail && !loading && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-value">{formatNumber(detail.metrics.total_market_value ?? null, 0)}</div>
-              <div className="stat-label">组合价值（元）</div>
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(detail.metrics.total_market_value ?? null, 0)}</div>
+              <div className="qt-label">组合价值（元）</div>
             </div>
-            <div className="stat">
-              <div className={`stat-value ${detail.metrics.total_pnl_percentage >= 0 ? 'text-up' : 'text-down'}`}>
+            <div className="qt-kpi">
+              <div className={`qt-value ${detail.metrics.total_pnl_percentage >= 0 ? 'text-up' : 'text-down'}`}>
                 {formatPercent(detail.metrics.total_pnl_percentage)}
               </div>
-              <div className="stat-label">总收益率</div>
+              <div className="qt-label">总收益率</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{monitor?.risk_summary?.overall_risk_level ?? '--'}</div>
-              <div className="stat-label">风险评级 · 评分 {formatNumber(monitor?.risk_summary?.risk_score ?? null, 0)}</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{monitor?.risk_summary?.overall_risk_level ?? '--'}</div>
+              <div className="qt-label">风险评级 · 评分 {formatNumber(monitor?.risk_summary?.risk_score ?? null, 0)}</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{alerts.length}</div>
-              <div className="stat-label">活跃预警</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{alerts.length}</div>
+              <div className="qt-label">活跃预警</div>
             </div>
           </div>
 
-          <div className="seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
+          <div className="qt-seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
             {TABS.map((t) => (
-              <button key={t.key} type="button" className={`seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+              <button key={t.key} type="button" className={`qt-seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
                 {t.label}
               </button>
             ))}
           </div>
 
           {tab === 'positions' && (
-            <div className="row g-3">
-              <div className="col-lg-8">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+            <div className="qt-grid qt-gap">
+              <div className="qt-col-12 qt-col-lg-8">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       持仓明细
-                      <span className="chip">{detail.positions.length} 只</span>
+                      <span className="qt-chip">{detail.positions.length} 只</span>
                     </h6>
                   </div>
-                  <div className="panel-body tight table-container" style={{ maxHeight: 460 }}>
-                    <table className="data-table">
+                  <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 460 }}>
+                    <table className="qt-table">
                       <thead>
                         <tr>
                           <th>代码</th>
@@ -293,72 +295,72 @@ export default function RtRiskPage() {
                   </div>
                 </div>
               </div>
-              <div className="col-lg-4">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-lg-4">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       行业分布
                     </h6>
                   </div>
-                  <div className="panel-body">{sectorPieOption ? <EChart option={sectorPieOption} height={380} /> : <EmptyState icon="🏭" text="无行业分布数据" />}</div>
+                  <div className="qt-panel-body">{sectorPieOption ? <EChart option={sectorPieOption} height={380} /> : <EmptyState icon={Factory} title="无行业分布数据" />}</div>
                 </div>
               </div>
             </div>
           )}
 
           {tab === 'risk' && (
-            <div className="row g-3">
-              <div className="col-lg-4">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+            <div className="qt-grid qt-gap">
+              <div className="qt-col-12 qt-col-lg-4">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       风险指标
                     </h6>
                   </div>
-                  <div className="panel-body d-flex gap-2 flex-wrap">
-                    <span className="chip">高风险持仓 · {monitor?.risk_summary?.high_risk_positions ?? '--'}</span>
-                    <span className="chip">中风险持仓 · {monitor?.risk_summary?.medium_risk_positions ?? '--'}</span>
-                    <span className="chip">1日 VaR · {formatPercent(monitor?.portfolio_metrics?.portfolio_var_1d ?? null)}</span>
-                    <span className="chip">5日 VaR · {formatPercent(monitor?.portfolio_metrics?.portfolio_var_5d ?? null)}</span>
+                  <div className="qt-panel-body qt-flex gap-2 flex-wrap">
+                    <span className="qt-chip">高风险持仓 · {monitor?.risk_summary?.high_risk_positions ?? '--'}</span>
+                    <span className="qt-chip">中风险持仓 · {monitor?.risk_summary?.medium_risk_positions ?? '--'}</span>
+                    <span className="qt-chip">1日 VaR · {formatPercent(monitor?.portfolio_metrics?.portfolio_var_1d ?? null)}</span>
+                    <span className="qt-chip">5日 VaR · {formatPercent(monitor?.portfolio_metrics?.portfolio_var_5d ?? null)}</span>
                   </div>
                 </div>
               </div>
-              <div className="col-lg-4">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-lg-4">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       VaR
                     </h6>
                   </div>
-                  <div className="panel-body">{varBarOption ? <EChart option={varBarOption} height={320} /> : <EmptyState icon="📊" text="暂无 VaR 数据" />}</div>
+                  <div className="qt-panel-body">{varBarOption ? <EChart option={varBarOption} height={320} /> : <EmptyState icon={PieChart} title="暂无 VaR 数据" />}</div>
                 </div>
               </div>
-              <div className="col-lg-4">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-lg-4">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       相关性矩阵
                     </h6>
                   </div>
-                  <div className="panel-body">{corrHeatOption ? <EChart option={corrHeatOption} height={320} /> : <EmptyState icon="🔥" text="持仓不足 2 只，无法计算相关性" />}</div>
+                  <div className="qt-panel-body">{corrHeatOption ? <EChart option={corrHeatOption} height={320} /> : <EmptyState icon={Flame} title="持仓不足 2 只，无法计算相关性" />}</div>
                 </div>
               </div>
             </div>
           )}
 
           {tab === 'alerts' && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   活跃预警
-                  <span className="chip">{filteredAlerts.length} 条</span>
+                  <span className="qt-chip">{filteredAlerts.length} 条</span>
                 </h6>
-                <select className="form-select form-select-sm w-auto" value={alertFilter} onChange={(e) => setAlertFilter(e.target.value)}>
+                <select className="qt-select qt-select-sm w-auto" value={alertFilter} onChange={(e) => setAlertFilter(e.target.value)}>
                   <option value="">全部级别</option>
                   {['high', 'medium', 'low'].map((l) => (
                     <option key={l} value={l}>
@@ -367,10 +369,10 @@ export default function RtRiskPage() {
                   ))}
                 </select>
               </div>
-              <div className="panel-body d-flex flex-column gap-2">
+              <div className="qt-panel-body qt-flex qt-flex-col gap-2">
                 {filteredAlerts.map((a) => (
-                  <div key={a.id} className="d-flex align-items-center gap-3 p-2 rounded flex-wrap" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                    <span className={`badge ${a.alert_level === 'high' ? 'text-bg-danger' : a.alert_level === 'medium' ? 'text-bg-warning' : 'text-bg-secondary'}`}>
+                  <div key={a.id} className="qt-flex qt-items-center gap-3 p-2 rounded flex-wrap" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                    <span className={`qt-chip ${a.alert_level === 'high' ? 'err' : a.alert_level === 'medium' ? 'warn' : ''}`}>
                       {a.alert_level}
                     </span>
                     <code>{a.ts_code}</code>
@@ -378,7 +380,7 @@ export default function RtRiskPage() {
                     <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{formatDateTime(a.created_at)}</span>
                     <button
                       type="button"
-                      className="btn btn-outline-secondary btn-sm"
+                      className="qt-btn qt-btn-sm"
                       onClick={async () => {
                         await resolveRiskAlert(a.id)
                         loadPortfolio(pid)
@@ -388,48 +390,48 @@ export default function RtRiskPage() {
                     </button>
                   </div>
                 ))}
-                {filteredAlerts.length === 0 && <EmptyState icon="🛡️" text="没有活跃预警" />}
+                {filteredAlerts.length === 0 && <EmptyState icon={Shield} title="没有活跃预警" />}
               </div>
             </div>
           )}
 
           {tab === 'sltp' && (
-            <div className="panel">
-              <div className="panel-body">
-                <div className="row g-3 align-items-end">
-                  <div className="col-lg-2 col-md-3 col-6">
-                    <label className="form-label">止损方式</label>
-                    <select className="form-select" value={slMethod} onChange={(e) => setSlMethod(e.target.value)}>
+            <div className="qt-panel">
+              <div className="qt-panel-body">
+                <div className="qt-grid qt-gap qt-items-end">
+                  <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                    <label className="qt-label">止损方式</label>
+                    <select className="qt-select" value={slMethod} onChange={(e) => setSlMethod(e.target.value)}>
                       <option value="percentage">百分比</option>
                       <option value="atr">ATR</option>
                       <option value="fixed">固定价</option>
                     </select>
                   </div>
-                  <div className="col-lg-2 col-md-3 col-6">
-                    <label className="form-label">止损数值</label>
-                    <input type="number" className="form-control" value={slValue} onChange={(e) => setSlValue(e.target.value)} />
+                  <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                    <label className="qt-label">止损数值</label>
+                    <input type="number" className="qt-input" value={slValue} onChange={(e) => setSlValue(e.target.value)} />
                   </div>
-                  <div className="col-lg-2 col-md-3 col-6">
-                    <label className="form-label">止盈方式</label>
-                    <select className="form-select" value={tpMethod} onChange={(e) => setTpMethod(e.target.value)}>
+                  <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                    <label className="qt-label">止盈方式</label>
+                    <select className="qt-select" value={tpMethod} onChange={(e) => setTpMethod(e.target.value)}>
                       <option value="percentage">百分比</option>
                       <option value="atr">ATR</option>
                       <option value="fixed">固定价</option>
                     </select>
                   </div>
-                  <div className="col-lg-2 col-md-3 col-6">
-                    <label className="form-label">止盈数值</label>
-                    <input type="number" className="form-control" value={tpValue} onChange={(e) => setTpValue(e.target.value)} />
+                  <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                    <label className="qt-label">止盈数值</label>
+                    <input type="number" className="qt-input" value={tpValue} onChange={(e) => setTpValue(e.target.value)} />
                   </div>
-                  <div className="col-lg-3 col-md-4">
-                    <button type="button" className="btn btn-primary w-100" disabled={sltpBusy} onClick={runSltp}>
+                  <div className="qt-col-12 qt-col-lg-3 qt-col-md-4">
+                    <button type="button" className="qt-btn primary qt-w-full" disabled={sltpBusy} onClick={runSltp}>
                       {sltpBusy ? '检查中…' : '更新并检查触发'}
                     </button>
                   </div>
                 </div>
                 {sltpResult && (
-                  <div className="table-container mt-3" style={{ maxHeight: 320 }}>
-                    <table className="data-table">
+                  <div className="qt-table-wrap mt-3" style={{ maxHeight: 320 }}>
+                    <table className="qt-table">
                       <thead>
                         <tr>
                           <th>代码</th>
@@ -446,7 +448,7 @@ export default function RtRiskPage() {
                               <code>{o.ts_code}</code>
                             </td>
                             <td>
-                              <span className={`badge ${o.order_type === 'stop_loss' ? 'text-bg-success' : 'text-bg-danger'}`}>{o.order_type}</span>
+                              <span className={`qt-chip ${o.order_type === 'stop_loss' ? 'ok' : 'err'}`}>{o.order_type}</span>
                             </td>
                             <td className="num">{formatNumber(o.trigger_price, 2)}</td>
                             <td className="num">{o.position_size}</td>
@@ -456,7 +458,7 @@ export default function RtRiskPage() {
                         {(sltpResult.triggered_orders ?? []).length === 0 && (
                           <tr>
                             <td colSpan={5}>
-                              <EmptyState icon="✅" text="没有触发止损止盈订单" />
+                              <EmptyState icon={CircleCheck} title="没有触发止损止盈订单" />
                             </td>
                           </tr>
                         )}
@@ -469,32 +471,32 @@ export default function RtRiskPage() {
           )}
 
           {tab === 'stress' && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   压力测试（默认 4 场景）
                 </h6>
-                <button type="button" className="btn btn-primary btn-sm" disabled={stressBusy} onClick={runStress}>
+                <button type="button" className="qt-btn primary qt-btn-sm" disabled={stressBusy} onClick={runStress}>
                   {stressBusy ? '测试中…' : '运行压力测试'}
                 </button>
               </div>
-              <div className="panel-body">
+              <div className="qt-panel-body">
                 {stressBusy && <Loading text="模拟极端场景..." />}
                 {stressResult && !stressBusy && (
                   <>
-                    <div className="stat-grid mb-3">
-                      <div className="stat">
-                        <div className="stat-label">最坏情况</div>
-                        <div className="stat-value text-down" style={{ fontSize: 18 }}>{stressResult.worst_case}</div>
+                    <div className="qt-kpistrip wrap mb-3">
+                      <div className="qt-kpi">
+                        <div className="qt-label">最坏情况</div>
+                        <div className="qt-value qt-text-down" style={{ fontSize: 18 }}>{stressResult.worst_case}</div>
                       </div>
-                      <div className="stat">
-                        <div className="stat-label">最好情况</div>
-                        <div className="stat-value text-up" style={{ fontSize: 18 }}>{stressResult.best_case}</div>
+                      <div className="qt-kpi">
+                        <div className="qt-label">最好情况</div>
+                        <div className="qt-value qt-text-up" style={{ fontSize: 18 }}>{stressResult.best_case}</div>
                       </div>
                     </div>
-                    <div className="table-container">
-                      <table className="data-table">
+                    <div className="qt-table-wrap">
+                      <table className="qt-table">
                         <thead>
                           <tr>
                             <th>场景</th>
@@ -517,14 +519,14 @@ export default function RtRiskPage() {
                     </div>
                   </>
                 )}
-                {!stressResult && !stressBusy && <EmptyState icon="🧯" text="点击「运行压力测试」模拟极端行情" />}
+                {!stressResult && !stressBusy && <EmptyState icon={ShieldAlert} title="点击「运行压力测试」模拟极端行情" />}
               </div>
             </div>
           )}
         </>
       )}
 
-      {!detail && !loading && !error && <EmptyState icon="🛡️" text="选择组合并点击「加载」查看风险数据" />}
-    </div>
+      {!detail && !loading && !error && <EmptyState icon={Shield} title="选择组合并点击「加载」查看风险数据" />}
+    </PageShell>
   )
 }

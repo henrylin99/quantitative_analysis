@@ -189,7 +189,7 @@ export function SettingsDialog({
           <h4 className="font-medium">
             大模型 <span className="ml-2 text-sm opacity-70">{statusDot(settings?.llm.configured)}</span>
             <button
-              className="btn btn-outline-primary btn-sm ml-2"
+              className="qt-btn qt-btn-sm ml-2"
               onClick={handleTestLlm}
               disabled={testing || saving}
               title="真实调用一次大模型，验证当前填写/已保存的配置是否可用"
@@ -255,10 +255,10 @@ export function SettingsDialog({
         {error && <div className="text-sm text-red-400">{error}</div>}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button className="btn btn-outline-primary" onClick={onClose} disabled={saving}>
+          <button className="qt-btn" onClick={onClose} disabled={saving}>
             关闭
           </button>
-          <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+          <button className="qt-btn primary" onClick={handleSave} disabled={saving}>
             {saving ? '保存中…' : '保存配置'}
           </button>
         </div>

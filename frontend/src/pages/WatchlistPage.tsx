@@ -16,8 +16,9 @@ import {
   type WatchlistItem,
 } from '../api/market'
 import { StockLink } from '../components/stock/StockLink'
-import { Card, Delta, EmptyState, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
+import { Card, Delta, EmptyState, SectionTitle, SkeletonRows } from '../components/ui'
 import { useDebouncedValue } from '../utils/hooks'
+import { PageShell } from '../components/qt/PageShell'
 
 const STORAGE_KEY = 'qa-watchlist'
 const DEFAULT_WATCHLIST = ['600000.SH', '000001.SZ', '300750.SZ', '601318.SH', '600519.SH']
@@ -148,11 +149,10 @@ export default function WatchlistPage() {
   const rows = codes.map((code) => quotes[code]).filter(Boolean) as QuoteRow[]
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="自选行情"
-        subtitle="扶摇实时快照 · 5s 自动刷新 · 分组 / 备注 / 价格提醒保存在服务端"
-        right={
+    <PageShell
+      title="自选行情"
+      subtitle="扶摇实时快照 · 5s 自动刷新 · 分组 / 备注 / 价格提醒保存在服务端"
+      actions={
           <form
             ref={searchBoxRef}
             className="relative flex items-center gap-1.5"
@@ -178,7 +178,7 @@ export default function WatchlistPage() {
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 rounded-btn border border-accent/30 bg-accent/12 px-2.5 py-1 text-xs text-accent transition-colors hover:bg-accent/20"
+              className="inline-flex items-center gap-1 rounded-btn border border-accent/30 bg-accent/[.12] px-2.5 py-1 text-xs text-accent transition-colors hover:bg-accent/20"
             >
               <ListPlus size={12} /> 添加
             </button>
@@ -213,13 +213,13 @@ export default function WatchlistPage() {
             ) : null}
           </form>
         }
-      />
+    >
 
       <div className="p-1.5">
         <Card className="p-0">
           <SectionTitle title="自选列表" hint={`${codes.length} 只 · 每日收盘后自动检查价格提醒`} />
           {addMutation.isError ? (
-            <div className="mx-3 mb-2 rounded-input border border-danger/25 bg-danger/8 px-2 py-1 text-2xs text-danger">
+            <div className="mx-3 mb-2 rounded-input border border-danger/25 bg-danger/8 px-2 py-1 text-2xs qt-text-danger">
               {(addMutation.error as Error).message}
             </div>
           ) : null}
@@ -318,7 +318,7 @@ export default function WatchlistPage() {
                           type="button"
                           aria-label={`移除 ${item.ts_code}`}
                           onClick={() => removeMutation.mutate(item.ts_code)}
-                          className="rounded-btn p-1 text-fg-muted transition-colors hover:bg-danger/12 hover:text-danger"
+                          className="rounded-btn p-1 text-fg-muted transition-colors hover:bg-danger/[.12] hover:text-danger"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -345,7 +345,7 @@ export default function WatchlistPage() {
 
         <WatchlistAlertsCard />
       </div>
-    </div>
+    </PageShell>
   )
 }
 

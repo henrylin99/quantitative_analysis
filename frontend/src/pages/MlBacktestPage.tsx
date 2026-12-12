@@ -11,8 +11,9 @@ import {
   type IndexRegimeRow,
   type MlBacktestResult,
 } from '../api/mlFactor'
-import { ErrorState, Loading } from '../components/StateViews'
+import { ErrorState, Loading } from '../components/qt/States'
 import { addDaysLocal, formatNumber, formatPercent, pctClass, toLocalDate } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
 
 const BENCHMARKS = [
   ['000300.SH', '沪深300'],
@@ -267,36 +268,34 @@ export default function MlBacktestPage() {
   const rm = result?.risk_metrics
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>组合回测验证</h2>
-          <p className="desc">多因子 / 模型混合策略 · 异步执行 · 绩效与风险全指标</p>
-        </div>
-        <span className="chip">{status === 'running' ? '回测中…' : status === 'done' ? '回测完成' : status === 'failed' ? '回测失败' : '等待回测'}</span>
-      </div>
-
+    <PageShell
+      title="组合回测验证"
+      subtitle="多因子 / 模型混合策略 · 异步执行 · 绩效与风险全指标"
+      actions={<>
+<span className="qt-chip">{status === 'running' ? '回测中…' : status === 'done' ? '回测完成' : status === 'failed' ? '回测失败' : '等待回测'}</span>
+</>}
+    >
       {regimes.length > 0 && (
-        <div className="panel mb-3">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel mb-3">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               指数市场状态（20日动量 × 均线排列）
             </h6>
-            <span className="text-faint" style={{ fontSize: 12 }}>
+            <span className="qt-text-faint" style={{ fontSize: 12 }}>
               回测为恒仓口径；实际执行时可按当前 regime 调节仓位
             </span>
           </div>
-          <div className="panel-body">
-            <div className="row g-2">
+          <div className="qt-panel-body">
+            <div className="qt-grid qt-gap-sm">
               {regimes.map((r) => (
-                <div key={r.code} className="col-lg-3 col-md-6 col-6">
-                  <div className="p-2 rounded h-100" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                    <div className="d-flex justify-content-between align-items-center">
+                <div key={r.code} className="qt-col-lg-3 qt-col-md-6 qt-col-6">
+                  <div className="p-2 rounded qt-h-full" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                    <div className="qt-flex qt-justify-between qt-items-center">
                       <span style={{ fontSize: 13 }}>{r.name}</span>
-                      <span className={`badge ${r.regime === '多头' ? 'text-bg-success' : r.regime === '空头' ? 'text-bg-danger' : 'text-bg-warning'}`}>{r.regime}</span>
+                      <span className={`qt-chip ${r.regime === '多头' ? 'ok' : r.regime === '空头' ? 'err' : 'warn'}`}>{r.regime}</span>
                     </div>
-                    <div className="text-faint" style={{ fontSize: 11.5, marginTop: 2 }}>
+                    <div className="qt-text-faint" style={{ fontSize: 11.5, marginTop: 2 }}>
                       {formatNumber(r.close, 2)} · 20d{' '}
                       <span className={pctClass(r.ret_20d ?? 0)}>{r.ret_20d != null ? `${r.ret_20d}%` : '--'}</span>
                       {' · 60d '}
@@ -312,38 +311,38 @@ export default function MlBacktestPage() {
         </div>
       )}
 
-      <div className="panel">
-        <div className="panel-body">
-          <div className="row g-3">
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">开始日期</label>
-              <input type="date" className="form-control" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+      <div className="qt-panel">
+        <div className="qt-panel-body">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">开始日期</label>
+              <input type="date" className="qt-input" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">结束日期</label>
-              <input type="date" className="form-control" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">结束日期</label>
+              <input type="date" className="qt-input" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">快捷区间</label>
-              <div className="seg" role="group">
-                <button type="button" className="seg-item" onClick={() => quickRange(90)}>
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">快捷区间</label>
+              <div className="qt-seg" role="group">
+                <button type="button" className="qt-seg-item" onClick={() => quickRange(90)}>
                   近3月
                 </button>
-                <button type="button" className="seg-item" onClick={() => quickRange(180)}>
+                <button type="button" className="qt-seg-item" onClick={() => quickRange(180)}>
                   近6月
                 </button>
-                <button type="button" className="seg-item" onClick={() => quickRange(365)}>
+                <button type="button" className="qt-seg-item" onClick={() => quickRange(365)}>
                   近1年
                 </button>
               </div>
             </div>
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">初始资金</label>
-              <input type="number" className="form-control" value={capital} min={10000} onChange={(e) => setCapital(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">初始资金</label>
+              <input type="number" className="qt-input" value={capital} min={10000} onChange={(e) => setCapital(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">调仓频率</label>
-              <select className="form-select" value={freq} onChange={(e) => setFreq(e.target.value)}>
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">调仓频率</label>
+              <select className="qt-select" value={freq} onChange={(e) => setFreq(e.target.value)}>
                 {FREQS.map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
@@ -351,21 +350,21 @@ export default function MlBacktestPage() {
                 ))}
               </select>
             </div>
-            <div className="col-lg-2 col-md-4 col-6">
-              <label className="form-label">持股数量（5-100）</label>
-              <input type="number" className="form-control" value={topN} min={5} max={100} onChange={(e) => setTopN(Number(e.target.value))} />
+            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+              <label className="qt-label">持股数量（5-100）</label>
+              <input type="number" className="qt-input" value={topN} min={5} max={100} onChange={(e) => setTopN(Number(e.target.value))} />
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">手续费率%</label>
-              <input type="number" className="form-control" value={commission} step={0.01} onChange={(e) => setCommission(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">手续费率%</label>
+              <input type="number" className="qt-input" value={commission} step={0.01} onChange={(e) => setCommission(e.target.value)} />
             </div>
-            <div className="col-lg-2 col-md-3 col-6">
-              <label className="form-label">滑点率%</label>
-              <input type="number" className="form-control" value={slippage} step={0.01} onChange={(e) => setSlippage(e.target.value)} />
+            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+              <label className="qt-label">滑点率%</label>
+              <input type="number" className="qt-input" value={slippage} step={0.01} onChange={(e) => setSlippage(e.target.value)} />
             </div>
-            <div className="col-lg-3 col-md-3 col-6">
-              <label className="form-label">基准指数</label>
-              <select className="form-select" value={benchmark} onChange={(e) => setBenchmark(e.target.value)}>
+            <div className="qt-col-lg-3 qt-col-md-3 qt-col-6">
+              <label className="qt-label">基准指数</label>
+              <select className="qt-select" value={benchmark} onChange={(e) => setBenchmark(e.target.value)}>
                 {BENCHMARKS.map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
@@ -375,11 +374,11 @@ export default function MlBacktestPage() {
             </div>
           </div>
 
-          <div className="row g-3 mt-1">
-            <div className="col-lg-6">
-              <div className="p-3 rounded h-100" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                <div className="side-group-label">模型策略（权重 {modelWeight}%）</div>
-                <select className="form-select mb-2" value={modelId} onChange={(e) => setModelId(e.target.value)}>
+          <div className="qt-grid qt-gap mt-1">
+            <div className="qt-col-12 qt-col-lg-6">
+              <div className="p-3 rounded qt-h-full" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                <div className="qt-side-group-label">模型策略（权重 {modelWeight}%）</div>
+                <select className="qt-select mb-2" value={modelId} onChange={(e) => setModelId(e.target.value)}>
                   <option value="">不使用模型</option>
                   {models.map((m) => (
                     <option key={m.model_id} value={m.model_id}>
@@ -389,7 +388,7 @@ export default function MlBacktestPage() {
                 </select>
                 <input
                   type="range"
-                  className="form-range"
+                  className="qt-range"
                   min={0}
                   max={100}
                   value={modelWeight}
@@ -397,15 +396,15 @@ export default function MlBacktestPage() {
                 />
               </div>
             </div>
-            <div className="col-lg-6">
-              <div className="p-3 rounded h-100" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                <div className="side-group-label">因子策略（权重 {factorWeight}% · 已选 {selFactors.size}）</div>
+            <div className="qt-col-12 qt-col-lg-6">
+              <div className="p-3 rounded qt-h-full" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                <div className="qt-side-group-label">因子策略（权重 {factorWeight}% · 已选 {selFactors.size}）</div>
                 <div style={{ maxHeight: 108, overflowY: 'auto' }}>
                   {factors.slice(0, 40).map((f) => (
-                    <label key={f.factor_id} className="d-inline-flex align-items-center gap-1 me-3" style={{ fontSize: 12.5, cursor: 'pointer' }}>
+                    <label key={f.factor_id} className="qt-inline-flex qt-items-center gap-1 me-3" style={{ fontSize: 12.5, cursor: 'pointer' }}>
                       <input
                         type="checkbox"
-                        className="form-check-input mt-0"
+                        className="qt-check mt-0"
                         checked={selFactors.has(f.factor_id)}
                         onChange={() => toggleFactor(f.factor_id)}
                       />
@@ -424,7 +423,7 @@ export default function MlBacktestPage() {
           )}
 
           <div className="mt-3">
-            <button type="button" className="btn btn-primary" disabled={status === 'running'} onClick={submit}>
+            <button type="button" className="qt-btn primary" disabled={status === 'running'} onClick={submit}>
               {status === 'running' ? '回测中…' : '🏁 开始回测'}
             </button>
           </div>
@@ -437,25 +436,25 @@ export default function MlBacktestPage() {
 
       {result && pm && status === 'done' && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-label">总收益率</div>
-              <div className={`stat-value ${pctClass(result.total_return * 100)}`}>{formatPercent(result.total_return * 100)}</div>
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-label">总收益率</div>
+              <div className={`qt-value ${pctClass(result.total_return * 100)}`}>{formatPercent(result.total_return * 100)}</div>
               <div className="sub">年化 {formatPercent(pm.annual_return * 100)}</div>
             </div>
-            <div className="stat">
-              <div className="stat-label">最大回撤</div>
-              <div className="stat-value text-down">{formatPercent(pm.max_drawdown * 100)}</div>
+            <div className="qt-kpi">
+              <div className="qt-label">最大回撤</div>
+              <div className="qt-value qt-text-down">{formatPercent(pm.max_drawdown * 100)}</div>
               <div className="sub">波动率 {formatPercent(pm.volatility * 100)}</div>
             </div>
-            <div className="stat">
-              <div className="stat-label">夏普比率</div>
-              <div className="stat-value">{formatNumber(pm.sharpe_ratio, 2)}</div>
+            <div className="qt-kpi">
+              <div className="qt-label">夏普比率</div>
+              <div className="qt-value">{formatNumber(pm.sharpe_ratio, 2)}</div>
               <div className="sub">胜率 {formatPercent(pm.win_rate * 100)}</div>
             </div>
-            <div className="stat">
-              <div className="stat-label">回测运行</div>
-              <div className="stat-value" style={{ fontSize: 16 }}>{result.run_id ?? runId ?? '--'}</div>
+            <div className="qt-kpi">
+              <div className="qt-label">回测运行</div>
+              <div className="qt-value" style={{ fontSize: 16 }}>{result.run_id ?? runId ?? '--'}</div>
               <div className="sub">
                 手续费 {((result.execution_assumptions?.commission_rate ?? 0) * 100).toFixed(2)}% · 滑点{' '}
                 {((result.execution_assumptions?.slippage_rate ?? 0) * 100).toFixed(2)}%
@@ -463,75 +462,75 @@ export default function MlBacktestPage() {
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 净值曲线（策略 vs 基准）
               </h6>
             </div>
-            <div className="panel-body">{returnsOption ? <EChart option={returnsOption} height={340} /> : <Loading text="暂无净值数据" />}</div>
+            <div className="qt-panel-body">{returnsOption ? <EChart option={returnsOption} height={340} /> : <Loading text="暂无净值数据" />}</div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     回撤曲线
                   </h6>
                 </div>
-                <div className="panel-body">{drawdownOption ? <EChart option={drawdownOption} height={280} /> : <div className="empty-state">暂无数据</div>}</div>
+                <div className="qt-panel-body">{drawdownOption ? <EChart option={drawdownOption} height={280} /> : <div className="empty-state">暂无数据</div>}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     月度收益
                   </h6>
                 </div>
-                <div className="panel-body">{monthlyOption ? <EChart option={monthlyOption} height={280} /> : <div className="empty-state">暂无数据</div>}</div>
+                <div className="qt-panel-body">{monthlyOption ? <EChart option={monthlyOption} height={280} /> : <div className="empty-state">暂无数据</div>}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     行业分布
                   </h6>
                 </div>
-                <div className="panel-body">{industryOption ? <EChart option={industryOption} height={300} /> : <div className="empty-state">暂无数据</div>}</div>
+                <div className="qt-panel-body">{industryOption ? <EChart option={industryOption} height={300} /> : <div className="empty-state">暂无数据</div>}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     收益分布
                   </h6>
                 </div>
-                <div className="panel-body">{distOption ? <EChart option={distOption} height={300} /> : <div className="empty-state">暂无数据</div>}</div>
+                <div className="qt-panel-body">{distOption ? <EChart option={distOption} height={300} /> : <div className="empty-state">暂无数据</div>}</div>
               </div>
             </div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-xl-7">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-xl-7">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     持仓明细
-                    <span className="chip">{result.positions.length} 只</span>
+                    <span className="qt-chip">{result.positions.length} 只</span>
                   </h6>
                 </div>
-                <div className="panel-body tight table-container" style={{ maxHeight: 360 }}>
-                  <table className="data-table">
+                <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 360 }}>
+                  <table className="qt-table">
                     <thead>
                       <tr>
                         <th>代码</th>
@@ -560,16 +559,16 @@ export default function MlBacktestPage() {
                 </div>
               </div>
             </div>
-            <div className="col-xl-5">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-5">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     风险指标
                   </h6>
                 </div>
-                <div className="panel-body tight table-container">
-                  <table className="data-table kv-table">
+                <div className="qt-panel-body tight qt-table-wrap">
+                  <table className="qt-table kv-table">
                     <tbody>
                       {(
                         [
@@ -596,6 +595,6 @@ export default function MlBacktestPage() {
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

@@ -4,10 +4,12 @@ import { runBacktest, runBacktestOptimize } from '../api/analysis'
 import type { OptimizeResult } from '../api/analysis'
 import { fetchTickerSearch, type TickerSearchItem } from '../api/market'
 import type { BacktestResultData, StrategyType } from '../api/types'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { useDebouncedValue } from '../utils/hooks'
 import EquityCurve from '../charts/EquityCurve'
 import { formatNumber, formatPercent, pctClass, toLocalDate } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Receipt } from 'lucide-react'
 
 interface StrategyMeta {
   type: StrategyType
@@ -202,9 +204,9 @@ function StockSearchInput({
 
   if (value) {
     return (
-      <div className="d-flex align-items-center gap-2">
-        <span className="chip">{name ? `${name} · ${value}` : value}</span>
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClear}>
+      <div className="qt-flex qt-items-center gap-2">
+        <span className="qt-chip">{name ? `${name} · ${value}` : value}</span>
+        <button type="button" className="qt-btn qt-btn-sm" onClick={onClear}>
           更换
         </button>
       </div>
@@ -215,7 +217,7 @@ function StockSearchInput({
     <div ref={boxRef} style={{ position: 'relative' }}>
       <input
         type="text"
-        className="form-control"
+        className="qt-input"
         value={query}
         placeholder="代码或名称，如 600519 / 贵州茅台"
         autoComplete="off"
@@ -267,8 +269,8 @@ function StockSearchInput({
 
 
 const STATUS_META: Record<Status, { label: string; className: string }> = {
-  idle: { label: '等待回测', className: 'chip' },
-  running: { label: '回测中...', className: 'chip' },
+  idle: { label: '等待回测', className: 'qt-chip' },
+  running: { label: '回测中...', className: 'qt-chip' },
   done: { label: '回测完成', className: 'delta down' },
   failed: { label: '回测失败', className: 'delta up' },
 }
@@ -376,21 +378,19 @@ export default function BacktestPage() {
   const perf = result?.performance
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>回测验证</h2>
-          <p className="desc">单股票策略回测：均线 / MACD / KDJ / RSI / 布林带</p>
-        </div>
+    <PageShell
+      title="回测验证"
+      subtitle="单股票策略回测：均线 / MACD / KDJ / RSI / 布林带"
+      actions={<>
         <span className={STATUS_META[status].className}>{STATUS_META[status].label}</span>
-      </div>
-
-      <div className="panel">
-        <div className="panel-body">
+      </>}
+    >
+      <div className="qt-panel">
+        <div className="qt-panel-body">
           <form onSubmit={handleSubmit}>
-            <div className="row g-3">
-              <div className="col-xl-3 col-md-6">
-                <label className="form-label">股票 *</label>
+            <div className="qt-grid qt-gap">
+              <div className="qt-col-12 qt-col-xl-3 qt-col-md-6">
+                <label className="qt-label">股票 *</label>
                 <StockSearchInput
                   value={tsCode}
                   name={stockName}
@@ -401,10 +401,10 @@ export default function BacktestPage() {
                   }}
                 />
               </div>
-              <div className="col-xl-3 col-md-6">
-                <label className="form-label">策略类型 *</label>
+              <div className="qt-col-12 qt-col-xl-3 qt-col-md-6">
+                <label className="qt-label">策略类型 *</label>
                 <select
-                  className="form-select"
+                  className="qt-select"
                   value={strategyType}
                   onChange={(e) => setStrategyType(e.target.value as '' | StrategyType)}
                 >
@@ -416,30 +416,30 @@ export default function BacktestPage() {
                   ))}
                 </select>
               </div>
-              <div className="col-xl-3 col-md-6">
-                <label className="form-label">开始日期</label>
-                <input type="date" className="form-control" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              <div className="qt-col-12 qt-col-xl-3 qt-col-md-6">
+                <label className="qt-label">开始日期</label>
+                <input type="date" className="qt-input" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </div>
-              <div className="col-xl-3 col-md-6">
-                <label className="form-label">结束日期</label>
-                <input type="date" className="form-control" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              <div className="qt-col-12 qt-col-xl-3 qt-col-md-6">
+                <label className="qt-label">结束日期</label>
+                <input type="date" className="qt-input" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
               </div>
-              <div className="col-xl-3 col-md-6">
-                <label className="form-label">初始资金（元）</label>
+              <div className="qt-col-12 qt-col-xl-3 qt-col-md-6">
+                <label className="qt-label">初始资金（元）</label>
                 <input
                   type="number"
-                  className="form-control"
+                  className="qt-input"
                   value={initialCapital}
                   min={10000}
                   step={1000}
                   onChange={(e) => setInitialCapital(e.target.value)}
                 />
               </div>
-              <div className="col-xl-3 col-md-6">
-                <label className="form-label">手续费率（%）</label>
+              <div className="qt-col-12 qt-col-xl-3 qt-col-md-6">
+                <label className="qt-label">手续费率（%）</label>
                 <input
                   type="number"
-                  className="form-control"
+                  className="qt-input"
                   value={commissionRate}
                   min={0}
                   max={1}
@@ -451,16 +451,16 @@ export default function BacktestPage() {
 
             {strategyMeta && (
               <>
-                <div className="alert-note mt-3">策略说明：{strategyMeta.description}</div>
-                <div className="row g-3 mt-1">
+                <div className="qt-alert-note mt-3">策略说明：{strategyMeta.description}</div>
+                <div className="qt-grid qt-gap mt-1">
                   {strategyMeta.params.map((p) => (
-                    <div className="col-xl-3 col-md-6" key={p.key}>
-                      <label className="form-label">
+                    <div className="qt-col-12 qt-col-xl-3 qt-col-md-6" key={p.key}>
+                      <label className="qt-label">
                         {p.label}（{p.min} ~ {p.max}）
                       </label>
                       <input
                         type="number"
-                        className="form-control"
+                        className="qt-input"
                         value={params[p.key] ?? p.defaultValue}
                         min={p.min}
                         max={p.max}
@@ -479,11 +479,11 @@ export default function BacktestPage() {
               </div>
             )}
 
-            <div className="mt-3 d-flex gap-2">
-              <button type="submit" className="btn btn-primary" disabled={status === 'running'}>
+            <div className="mt-3 qt-flex gap-2">
+              <button type="submit" className="qt-btn primary" disabled={status === 'running'}>
                 {status === 'running' ? '回测中…' : '🚀 开始回测'}
               </button>
-              <button type="button" className="btn btn-outline-secondary" onClick={handleReset}>
+              <button type="button" className="qt-btn" onClick={handleReset}>
                 重置
               </button>
             </div>
@@ -498,27 +498,27 @@ export default function BacktestPage() {
 
       {perf && result && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-label">累计收益</div>
-              <div className={`stat-value ${pctClass(perf.total_return * 100)}`}>{formatPercent(perf.total_return * 100)}</div>
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-label">累计收益</div>
+              <div className={`qt-value ${pctClass(perf.total_return * 100)}`}>{formatPercent(perf.total_return * 100)}</div>
               <div className="sub">年化 {formatPercent(perf.annual_return * 100)}</div>
             </div>
-            <div className="stat">
-              <div className="stat-label">夏普比率</div>
-              <div className="stat-value">{formatNumber(perf.sharpe_ratio, 2)}</div>
+            <div className="qt-kpi">
+              <div className="qt-label">夏普比率</div>
+              <div className="qt-value">{formatNumber(perf.sharpe_ratio, 2)}</div>
               <div className="sub">最大回撤 {formatPercent(-Math.abs(perf.max_drawdown) * 100)}</div>
             </div>
-            <div className="stat">
-              <div className="stat-label">胜率</div>
-              <div className="stat-value">{formatPercent(perf.win_rate * 100)}</div>
+            <div className="qt-kpi">
+              <div className="qt-label">胜率</div>
+              <div className="qt-value">{formatPercent(perf.win_rate * 100)}</div>
               <div className="sub">
                 {perf.winning_trades} / {perf.total_trades} 笔盈利 · 平均持仓 {formatNumber(perf.avg_holding_days, 1)} 天
               </div>
             </div>
-            <div className="stat">
-              <div className="stat-label">期末资金</div>
-              <div className="stat-value">¥{formatNumber(perf.final_capital, 2)}</div>
+            <div className="qt-kpi">
+              <div className="qt-label">期末资金</div>
+              <div className="qt-value">¥{formatNumber(perf.final_capital, 2)}</div>
               <div className="sub">
                 成本 ¥{formatNumber(perf.total_commission, 2)} · 基准{' '}
                 <span className={pctClass(perf.benchmark_return * 100)}>{formatPercent(perf.benchmark_return * 100)}</span>
@@ -527,56 +527,56 @@ export default function BacktestPage() {
           </div>
 
           {result.daily_values && result.daily_values.length > 0 && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   资金曲线
-                  <span className="chip">{result.daily_values.length} 个交易日</span>
+                  <span className="qt-chip">{result.daily_values.length} 个交易日</span>
                 </h6>
               </div>
-              <div className="panel-body">
+              <div className="qt-panel-body">
                 <EquityCurve dailyValues={result.daily_values} />
               </div>
             </div>
           )}
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 回测配置
-                <span className="chip">{STRATEGIES.find((s) => s.type === result.config.strategy_type)?.label ?? result.config.strategy_type}</span>
+                <span className="qt-chip">{STRATEGIES.find((s) => s.type === result.config.strategy_type)?.label ?? result.config.strategy_type}</span>
               </h6>
             </div>
-            <div className="panel-body d-flex gap-2 flex-wrap">
-              <span className="chip">
+            <div className="qt-panel-body qt-flex gap-2 flex-wrap">
+              <span className="qt-chip">
                 股票 · {stockName ? `${stockName} ` : ''}
                 {result.config.ts_code}
               </span>
-              <span className="chip">
+              <span className="qt-chip">
                 期间 · {result.config.start_date} ~ {result.config.end_date}
               </span>
-              <span className="chip">初始资金 · ¥{formatNumber(result.config.initial_capital, 0)}</span>
-              <span className="chip">波动率 · {formatPercent(perf.volatility * 100)}</span>
+              <span className="qt-chip">初始资金 · ¥{formatNumber(result.config.initial_capital, 0)}</span>
+              <span className="qt-chip">波动率 · {formatPercent(perf.volatility * 100)}</span>
               {Object.entries(result.config.params ?? {}).map(([k, v]) => (
-                <span className="chip" key={k}>
+                <span className="qt-chip" key={k}>
                   {k} = {v}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 交易记录
-                <span className="chip">最近 20 笔 · 展示前 10 笔</span>
+                <span className="qt-chip">最近 20 笔 · 展示前 10 笔</span>
               </h6>
             </div>
-            <div className="panel-body tight table-container" style={{ maxHeight: 420 }}>
-              <table className="data-table">
+            <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 420 }}>
+              <table className="qt-table">
                 <thead>
                   <tr>
                     <th>日期</th>
@@ -592,7 +592,7 @@ export default function BacktestPage() {
                     <tr key={`${trade.date}-${trade.action}-${index}`}>
                       <td>{trade.date}</td>
                       <td>
-                        <span className={`badge ${trade.action === 'buy' ? 'text-bg-danger' : 'text-bg-success'}`}>
+                        <span className={`qt-chip ${trade.action === 'buy' ? 'err' : 'ok'}`}>
                           {trade.action === 'buy' ? '买入' : '卖出'}
                         </span>
                       </td>
@@ -606,7 +606,7 @@ export default function BacktestPage() {
                   ))}
                 </tbody>
               </table>
-              {result.trades.length === 0 && <EmptyState icon="🧾" text="回测期间没有产生交易" />}
+              {result.trades.length === 0 && <EmptyState icon={Receipt} title="回测期间没有产生交易" />}
             </div>
           </div>
 
@@ -615,7 +615,7 @@ export default function BacktestPage() {
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }
 
@@ -666,27 +666,27 @@ function OptimizePanel({
   const unsupported = strategyType !== '' && !OPTIMIZEABLE.includes(strategyType)
 
   return (
-    <div className="panel">
-      <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h6 className="panel-title">
+    <div className="qt-panel">
+      <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           参数寻优（当前股票 / 策略 / 日期区间）
         </h6>
-        <div className="d-flex align-items-center gap-2">
-          <div className="seg">
-            <button type="button" className={`seg-item ${mode === 'walk_forward' ? 'active' : ''}`} onClick={() => setMode('walk_forward')}>
+        <div className="qt-flex qt-items-center gap-2">
+          <div className="qt-seg">
+            <button type="button" className={`qt-seg-item ${mode === 'walk_forward' ? 'active' : ''}`} onClick={() => setMode('walk_forward')}>
               滚动样本外
             </button>
-            <button type="button" className={`seg-item ${mode === 'grid' ? 'active' : ''}`} onClick={() => setMode('grid')}>
+            <button type="button" className={`qt-seg-item ${mode === 'grid' ? 'active' : ''}`} onClick={() => setMode('grid')}>
               网格搜索
             </button>
           </div>
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy || unsupported} onClick={run}>
+          <button type="button" className="qt-btn primary qt-btn-sm" disabled={busy || unsupported} onClick={run}>
             {busy ? '寻优中…' : '开始寻优'}
           </button>
         </div>
       </div>
-      <div className="panel-body tight">
+      <div className="qt-panel-body tight">
         <div className="hint mb-2" style={{ fontSize: 12, color: 'var(--text-faint)' }}>
           {unsupported
             ? '该策略的轨道值来自预存技术因子，无可调参数，暂不支持寻优（支持：均线交叉 / KDJ / RSI）。'
@@ -712,13 +712,13 @@ function GridResult({ result }: { result: OptimizeResult }) {
   return (
     <>
       {result.best && (
-        <div className="alert-note py-1 mb-2" style={{ fontSize: 12.5 }}>
+        <div className="qt-alert-note py-1 mb-2" style={{ fontSize: 12.5 }}>
           最优（按 {result.metric}）：{fmtParams(result.best.params)} · 收益{' '}
           {formatPercent((result.best.total_return ?? 0) * 100)} · 夏普 {formatNumber(result.best.sharpe_ratio ?? 0, 2)} · 交易{' '}
           {result.best.total_trades} 笔
         </div>
       )}
-      <table className="data-table">
+      <table className="qt-table">
         <thead>
           <tr>
             <th>排名</th>
@@ -744,7 +744,7 @@ function GridResult({ result }: { result: OptimizeResult }) {
           ))}
         </tbody>
       </table>
-      {result.note && <div className="text-faint mt-2" style={{ fontSize: 11.5 }}>{result.note}</div>}
+      {result.note && <div className="qt-text-faint mt-2" style={{ fontSize: 11.5 }}>{result.note}</div>}
     </>
   )
 }
@@ -754,24 +754,24 @@ function WalkForwardResult({ result }: { result: OptimizeResult }) {
   if (!s) return null
   return (
     <>
-      <div className="d-flex gap-2 flex-wrap mb-2">
-        <span className="chip">窗口数 · {s.n_windows}</span>
-        <span className="chip">OOS 正收益窗口 · {s.oos_hit_rate != null ? formatPercent(s.oos_hit_rate * 100) : '--'}</span>
-        <span className={`chip`}>OOS 链式收益 · {s.oos_chained_return != null ? formatPercent(s.oos_chained_return * 100) : '--'}</span>
-        <span className="chip">OOS 均值 · {s.oos_mean_return != null ? formatPercent(s.oos_mean_return * 100) : '--'}</span>
-        <span className="chip">IS 平均{result.metric === 'sharpe_ratio' ? '夏普' : '收益'} · {s.is_mean_metric != null ? formatNumber(s.is_mean_metric, 2) : '--'}</span>
+      <div className="qt-flex gap-2 flex-wrap mb-2">
+        <span className="qt-chip">窗口数 · {s.n_windows}</span>
+        <span className="qt-chip">OOS 正收益窗口 · {s.oos_hit_rate != null ? formatPercent(s.oos_hit_rate * 100) : '--'}</span>
+        <span className={`qt-chip`}>OOS 链式收益 · {s.oos_chained_return != null ? formatPercent(s.oos_chained_return * 100) : '--'}</span>
+        <span className="qt-chip">OOS 均值 · {s.oos_mean_return != null ? formatPercent(s.oos_mean_return * 100) : '--'}</span>
+        <span className="qt-chip">IS 平均{result.metric === 'sharpe_ratio' ? '夏普' : '收益'} · {s.is_mean_metric != null ? formatNumber(s.is_mean_metric, 2) : '--'}</span>
       </div>
       {result.param_stability && Object.keys(result.param_stability).length > 0 && (
-        <div className="d-flex gap-2 flex-wrap mb-2" style={{ fontSize: 12 }}>
+        <div className="qt-flex gap-2 flex-wrap mb-2" style={{ fontSize: 12 }}>
           {Object.entries(result.param_stability).map(([k, vals]) => (
-            <span key={k} className="text-faint">
+            <span key={k} className="qt-text-faint">
               {k}：
               {vals.map((v) => `${v.value}×${v.count}`).join(' / ')}
             </span>
           ))}
         </div>
       )}
-      <table className="data-table">
+      <table className="qt-table">
         <thead>
           <tr>
             <th>IS 区间</th>
@@ -804,7 +804,7 @@ function WalkForwardResult({ result }: { result: OptimizeResult }) {
           })}
         </tbody>
       </table>
-      {result.note && <div className="text-faint mt-2" style={{ fontSize: 11.5 }}>{result.note}</div>}
+      {result.note && <div className="qt-text-faint mt-2" style={{ fontSize: 11.5 }}>{result.note}</div>}
     </>
   )
 }

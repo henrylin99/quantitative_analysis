@@ -1,49 +1,32 @@
 /*
  * 新版设计 token（语义色体系，见 tailwind.config.ts 映射）。
  *
- * 只服务于新页面（src/pages/market/* 等 tailwind 语义类页面），
- * 与既有 Bootstrap 体系（theme.css）共存：
+ * 与 styles/theme.css 的 --qt-* 同源：这里只做「HSL 三元组别名」，
+ * 供 Tailwind 的 hsl(var(--x) / <alpha-value>) 使用，避免两套色值并存。
  * - preflight 已关闭，不会重置旧页面样式
- * - 变量挂在 :root（暗色默认）与 [data-theme="light"]，随 ThemeContext 自动切换
- * - 品牌色沿用本项目靛蓝 #6366f1（hsl 239 84% 67%），而非参考项目的电光蓝
+ * - 变量跟随 ThemeContext 的 data-theme 与 DensityContext 的 data-density 自动切换
  */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* 与 theme.css 的表面层次同族（色相 218 系），新旧两套页面并排时是一张设计 */
-  --ts-canvas: 218 24% 6%;
-  --ts-surface: 218 22% 10%;
-  --ts-elevated: 218 20% 14%;
-  --ts-border: 218 18% 26%;
-  --ts-fg-primary: 215 25% 96%;
-  --ts-fg-secondary: 217 16% 74%;
-  --ts-fg-muted: 217 12% 56%;
-  --ts-accent: 239 84% 67%; /* 与 theme.css --accent 同值 */
-  --ts-bull: 4 87% 60%; /* A 股口径：红涨 */
-  --ts-bear: 152 67% 45%; /* 绿跌 */
-  --ts-warning: 32 95% 50%;
-  --ts-danger: 0 72% 51%;
-}
-
-[data-theme='light'] {
-  --ts-canvas: 220 24% 97%;
-  --ts-surface: 0 0% 100%;
-  --ts-elevated: 218 22% 94%;
-  --ts-border: 220 16% 87%;
-  --ts-fg-primary: 220 30% 12%;
-  --ts-fg-secondary: 220 12% 36%;
-  --ts-fg-muted: 220 10% 46%;
-  --ts-accent: 239 84% 60%; /* 与 theme.css --accent 同值 */
-  --ts-bull: 4 74% 52%;
-  --ts-bear: 152 69% 38%;
-  --ts-warning: 32 95% 44%;
-  --ts-danger: 0 72% 48%;
+  --ts-canvas: var(--qt-canvas);
+  --ts-surface: var(--qt-surface);
+  --ts-elevated: var(--qt-raised);
+  --ts-border: var(--qt-line);
+  --ts-fg-primary: var(--qt-fg);
+  --ts-fg-secondary: var(--qt-fg-2);
+  --ts-fg-muted: var(--qt-fg-3);
+  --ts-accent: var(--qt-accent);
+  --ts-bull: var(--qt-up); /* A 股口径：红涨 */
+  --ts-bear: var(--qt-down); /* 绿跌 */
+  --ts-warning: var(--qt-warn);
+  --ts-danger: var(--qt-up);
 }
 
 @layer base {
-  /* 新页面挂 .app-root，内部细滚动条 + 边框分层；不污染旧页面 */
+  /* 新页面挂 .app-root：内部细滚动条 + 边框分层；不污染旧页面 */
   .app-root {
     @apply bg-canvas text-fg-primary font-sans text-base;
   }
@@ -53,8 +36,8 @@
   }
 
   .app-root ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
   }
   .app-root ::-webkit-scrollbar-thumb {
     @apply rounded-full bg-line;

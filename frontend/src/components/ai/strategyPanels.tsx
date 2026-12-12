@@ -44,7 +44,7 @@ export function equivalentDsl(s: SavedStrategy): string | null {
 export function DslView({ text }: { text: string }) {
   return (
     <div
-      className="font-monospace"
+      className="qt-mono"
       style={{
         fontSize: 10.5,
         wordBreak: 'break-all',
@@ -64,7 +64,7 @@ export function CompareTable({ rows, warning }: { rows: RunCompareRow[]; warning
   return (
     <div style={{ fontSize: 10.5, overflowX: 'auto' }}>
       {warning && <div style={{ color: '#e0a800', marginBottom: 4 }}>⚠️ {warning}</div>}
-      <table className="table table-sm mb-0" style={{ fontSize: 10.5 }}>
+      <table className="qt-table mb-0" style={{ fontSize: 10.5 }}>
         <thead>
           <tr>
             <th>run</th><th>区间</th><th>总收益</th><th>年化</th><th>夏普</th>
@@ -145,7 +145,7 @@ export const inputStyle: React.CSSProperties = {
   width: '100%',
 }
 
-export const actionBtn = 'btn btn-outline-primary btn-sm'
+export const actionBtn = 'qt-btn qt-btn-sm'
 export const actionBtnStyle: React.CSSProperties = { fontSize: 11, padding: '1px 8px' }
 
 // ---------- 查看：等价 DSL + 配置 JSON ----------
@@ -155,7 +155,7 @@ export function ViewPanel({ strategy, isDsl }: { strategy: SavedStrategy; isDsl:
   const equiv = equivalentDsl(strategy)
   const weights = eng?.weights ?? {}
   return (
-    <div className="mt-2 d-flex flex-column gap-1">
+    <div className="mt-2 qt-flex qt-flex-col gap-1">
       {isDsl ? (
         <>
           <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>DSL 规则：</div>
@@ -265,14 +265,14 @@ export function RerunPanel({
   }
 
   return (
-    <div className="mt-2 p-2 rounded d-flex flex-column gap-2" style={{ background: 'var(--surface-2)', border: '1px dashed var(--border)' }}>
-      <div className="d-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
+    <div className="mt-2 p-2 rounded qt-flex qt-flex-col gap-2" style={{ background: 'var(--surface-2)', border: '1px dashed var(--border)' }}>
+      <div className="qt-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
         <label>top N <input style={{ ...inputStyle, width: 70 }} value={topN} onChange={(e) => setTopN(e.target.value)} /></label>
         <label>开始 <input style={{ ...inputStyle, width: 95 }} placeholder="YYYYMMDD" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
         <label>结束 <input style={{ ...inputStyle, width: 95 }} placeholder="YYYYMMDD" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
       </div>
       {!isDsl && (
-        <div className="d-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
+        <div className="qt-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
           {(eng?.factor_list ?? []).map((f) => (
             <label key={f}>{f}{' '}
               <input style={{ ...inputStyle, width: 60 }} value={weights[f] ?? '1'}
@@ -287,8 +287,8 @@ export function RerunPanel({
           DSL 规则不变（改规则请用「派生新版本」）；此处仅调整 top N 与回测区间
         </div>
       )}
-      <div className="d-flex gap-2 align-items-center">
-        <button type="button" className="btn btn-primary btn-sm" style={{ fontSize: 11 }} disabled={busy} onClick={submit}>
+      <div className="qt-flex gap-2 align-items-center">
+        <button type="button" className="qt-btn primary qt-btn-sm" style={{ fontSize: 11 }} disabled={busy} onClick={submit}>
           {busy ? '运行中…' : '提交重跑'}
         </button>
         {runId != null && <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>run #{runId} · {status}</span>}
@@ -331,7 +331,7 @@ export function HistoryPanel({ name }: { name: string }) {
   }
 
   return (
-    <div className="mt-2 d-flex flex-column gap-2" style={{ fontSize: 10.5 }}>
+    <div className="mt-2 qt-flex qt-flex-col gap-2" style={{ fontSize: 10.5 }}>
       <div>
         <div style={{ color: 'var(--text-faint)' }}>版本轨迹（{(history?.versions ?? []).length} 个）：</div>
         {(history?.versions ?? []).map((v) => (
@@ -344,7 +344,7 @@ export function HistoryPanel({ name }: { name: string }) {
       </div>
       <div>
         <div style={{ color: 'var(--text-faint)' }}>回测记录（勾选 2~6 个对比）：</div>
-        <table className="table table-sm mb-1" style={{ fontSize: 10.5 }}>
+        <table className="qt-table mb-1" style={{ fontSize: 10.5 }}>
           <thead>
             <tr>
               <th />
@@ -450,18 +450,18 @@ export function ForkPanel({
   }
 
   return (
-    <div className="mt-2 p-2 rounded d-flex flex-column gap-2" style={{ background: 'var(--surface-2)', border: '1px dashed var(--border)' }}>
+    <div className="mt-2 p-2 rounded qt-flex qt-flex-col gap-2" style={{ background: 'var(--surface-2)', border: '1px dashed var(--border)' }}>
       <div style={{ fontSize: 10.5, color: 'var(--text-faint)' }}>
         以 v{strategy.version} 为底稿修改，保存为 v{strategy.version + 1}（版本不可变，历史保留）
       </div>
-      <div className="d-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
+      <div className="qt-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
         <label>版本说明 <input style={{ ...inputStyle, width: 160 }} placeholder="这次改了什么" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <label>top N <input style={{ ...inputStyle, width: 70 }} value={topN} onChange={(e) => setTopN(e.target.value)} /></label>
         <label>开始 <input style={{ ...inputStyle, width: 95 }} placeholder="YYYYMMDD" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
         <label>结束 <input style={{ ...inputStyle, width: 95 }} placeholder="YYYYMMDD" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
       </div>
       {isDsl ? (
-        <div className="d-flex flex-column gap-1" style={{ fontSize: 11 }}>
+        <div className="qt-flex qt-flex-col gap-1" style={{ fontSize: 11 }}>
           <label>filter（布尔，可空）
             <textarea style={{ ...inputStyle, fontFamily: 'monospace' }} rows={2} value={dslFilter} onChange={(e) => setDslFilter(e.target.value)} />
           </label>
@@ -470,7 +470,7 @@ export function ForkPanel({
           </label>
         </div>
       ) : (
-        <div className="d-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
+        <div className="qt-flex gap-2 flex-wrap" style={{ fontSize: 11 }}>
           {(eng?.factor_list ?? []).map((f) => (
             <label key={f}>{f}{' '}
               <input style={{ ...inputStyle, width: 60 }} value={weights[f] ?? '1'}
@@ -480,8 +480,8 @@ export function ForkPanel({
           <span style={{ color: 'var(--text-faint)' }}>（负权重=反向）</span>
         </div>
       )}
-      <div className="d-flex gap-2 align-items-center">
-        <button type="button" className="btn btn-primary btn-sm" style={{ fontSize: 11 }} disabled={busy} onClick={submit}>
+      <div className="qt-flex gap-2 align-items-center">
+        <button type="button" className="qt-btn primary qt-btn-sm" style={{ fontSize: 11 }} disabled={busy} onClick={submit}>
           {busy ? '保存中…' : `保存为 v${strategy.version + 1}`}
         </button>
         {msg && <span style={{ fontSize: 11, color: '#5bbf7a' }}>{msg}</span>}

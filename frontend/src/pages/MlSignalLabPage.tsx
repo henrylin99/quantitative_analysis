@@ -21,8 +21,9 @@ import {
   type PredictionHistoryRecord,
   type PredictionTrackResult,
 } from '../api/mlFactor'
-import { ErrorState, Loading } from '../components/StateViews'
+import { ErrorState, Loading } from '../components/qt/States'
 import { formatNumber, formatPercent, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
 
 type Status = 'idle' | 'running' | 'done' | 'failed'
 type TabKey = 'predictions' | 'attribution' | 'models' | 'chip'
@@ -40,19 +41,16 @@ export default function MlSignalLabPage() {
   const { palette } = useTheme()
   const [activeTab, setActiveTab] = useState<TabKey>('predictions')
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>信号实验室</h2>
-          <p className="desc">预测信号滚动跟踪 · 组合因子暴露归因 · 模型训练快照对比 · 筹码截面信号</p>
-        </div>
-      </div>
-      <div className="seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
+    <PageShell
+      title="信号实验室"
+      subtitle="预测信号滚动跟踪 · 组合因子暴露归因 · 模型训练快照对比 · 筹码截面信号"
+    >
+      <div className="qt-seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
         {TABS.map((tab) => (
           <button
             key={tab.key}
             type="button"
-            className={`seg-item ${activeTab === tab.key ? 'active' : ''}`}
+            className={`qt-seg-item ${activeTab === tab.key ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.key)}
           >
             {tab.label}
@@ -63,7 +61,7 @@ export default function MlSignalLabPage() {
       {activeTab === 'attribution' && <AttributionTab palette={palette} />}
       {activeTab === 'models' && <ModelsTab />}
       {activeTab === 'chip' && <ChipTab />}
-    </div>
+    </PageShell>
   )
 }
 
@@ -163,12 +161,12 @@ function PredictionsTab({ palette }: { palette: Palette }) {
 
   return (
     <div>
-      <div className="panel mb-3">
-        <div className="panel-body d-flex gap-2 align-items-center">
-          <div className="flex-fill text-faint" style={{ fontSize: 12 }}>
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-body qt-flex gap-2 qt-items-center">
+          <div className="qt-flex-1 qt-text-faint" style={{ fontSize: 12 }}>
             全部模型的沉淀预测：逐日预测 IC、top-N 前向实现收益、信号 horizon 衰减、多模型一致性（无日期时后端自动取全部预测）。
           </div>
-          <button type="button" className="btn btn-primary" disabled={status === 'running'} onClick={submit}>
+          <button type="button" className="qt-btn primary" disabled={status === 'running'} onClick={submit}>
             {status === 'running' ? '跟踪中…' : '运行预测跟踪'}
           </button>
         </div>
@@ -178,13 +176,13 @@ function PredictionsTab({ palette }: { palette: Palette }) {
       {status === 'running' && <Loading text="预测跟踪运行中..." />}
 
       {result && status === 'done' && (
-        <div className="row g-3">
-          <div className="col-12 d-flex gap-2 flex-wrap">
+        <div className="qt-grid qt-gap">
+          <div className="qt-col-12 qt-flex gap-2 flex-wrap">
             {result.model_ids.map((mid) => (
               <button
                 key={mid}
                 type="button"
-                className={`btn btn-sm ${selected === mid ? 'btn-primary' : 'btn-outline-secondary'}`}
+                className={`qt-btn qt-btn-sm ${selected === mid ? 'primary' : ''}`}
                 onClick={() => setSelected(mid)}
               >
                 {mid}
@@ -194,64 +192,64 @@ function PredictionsTab({ palette }: { palette: Palette }) {
 
           {model && !model.error && (
             <>
-              <div className="col-12">
-                <div className="stat-grid">
-                  <div className="stat">
-                    <div className="stat-value">{model.summary.n_dates}</div>
-                    <div className="stat-label">预测交易日</div>
+              <div className="qt-col-12">
+                <div className="qt-kpistrip wrap">
+                  <div className="qt-kpi">
+                    <div className="qt-value">{model.summary.n_dates}</div>
+                    <div className="qt-label">预测交易日</div>
                   </div>
-                  <div className="stat">
-                    <div className="stat-value">
+                  <div className="qt-kpi">
+                    <div className="qt-value">
                       {model.summary.spread_mean != null ? fmtPct(model.summary.spread_mean) : '--'}
                     </div>
-                    <div className="stat-label">top−bottom 日均价差</div>
+                    <div className="qt-label">top−bottom 日均价差</div>
                   </div>
-                  <div className="stat">
-                    <div className="stat-value">
+                  <div className="qt-kpi">
+                    <div className="qt-value">
                       {model.summary.spread_win_rate != null ? fmtPct(model.summary.spread_win_rate) : '--'}
                     </div>
-                    <div className="stat-label">价差胜率</div>
+                    <div className="qt-label">价差胜率</div>
                   </div>
-                  <div className="stat">
-                    <div className="stat-value">
+                  <div className="qt-kpi">
+                    <div className="qt-value">
                       {model.summary.top_excess_ir != null ? formatNumber(model.summary.top_excess_ir, 2) : '--'}
                     </div>
-                    <div className="stat-label">超额信息比</div>
+                    <div className="qt-label">超额信息比</div>
                   </div>
                 </div>
               </div>
-              <div className="col-xl-6">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-xl-6">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       {selected} 逐日预测 IC
                     </h6>
                   </div>
-                  <div className="panel-body">{icOption ? <EChart option={icOption} height={300} /> : null}</div>
+                  <div className="qt-panel-body">{icOption ? <EChart option={icOption} height={300} /> : null}</div>
                 </div>
               </div>
-              <div className="col-xl-6">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-xl-6">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       top-N 实现收益 vs 基准（{model.summary.base_horizon}d 前向）
                     </h6>
                   </div>
-                  <div className="panel-body">{topOption ? <EChart option={topOption} height={300} /> : null}</div>
+                  <div className="qt-panel-body">{topOption ? <EChart option={topOption} height={300} /> : null}</div>
                 </div>
               </div>
-              <div className="col-xl-5">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-xl-5">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       IC 衰减（horizon）
                     </h6>
                   </div>
-                  <div className="panel-body tight table-container" style={{ maxHeight: 240 }}>
-                    <table className="data-table">
+                  <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 240 }}>
+                    <table className="qt-table">
                       <thead>
                         <tr>
                           <th>Horizon</th>
@@ -278,20 +276,20 @@ function PredictionsTab({ palette }: { palette: Palette }) {
                   </div>
                 </div>
               </div>
-              <div className="col-xl-7">
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-xl-7">
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       多模型一致性（同日预测截面秩相关）
                     </h6>
                   </div>
-                  <div className="panel-body">{consistencyOption ? <EChart option={consistencyOption} height={280} /> : <div className="text-faint">仅一个模型，无一致性曲线</div>}</div>
+                  <div className="qt-panel-body">{consistencyOption ? <EChart option={consistencyOption} height={280} /> : <div className="qt-text-faint">仅一个模型，无一致性曲线</div>}</div>
                 </div>
               </div>
             </>
           )}
-          {model?.error && <div className="col-12 text-faint">{model.error}</div>}
+          {model?.error && <div className="qt-col-12 qt-text-faint">{model.error}</div>}
         </div>
       )}
 
@@ -338,26 +336,26 @@ function PredictionHistoryPanel() {
   }
 
   return (
-    <div className="panel mt-3">
-      <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h6 className="panel-title">
+    <div className="qt-panel mt-3">
+      <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           跟踪历史沉淀（每日随预警扫描自动归档）
         </h6>
-        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={() => load(true)}>
+        <button type="button" className="qt-btn qt-btn-sm" disabled={busy} onClick={() => load(true)}>
           {busy ? '归档中…' : '立即归档一次'}
         </button>
       </div>
-      <div className="panel-body tight">
+      <div className="qt-panel-body tight">
         {error && <ErrorState message={error} />}
         {!error && records == null && <Loading text="历史归档加载中..." />}
         {!error && records && records.length === 0 && (
-          <div className="text-faint" style={{ fontSize: 12 }}>
+          <div className="qt-text-faint" style={{ fontSize: 12 }}>
             暂无归档记录。首个交易日 18:30 后自动生成；也可点"立即归档一次"。
           </div>
         )}
         {!error && records && records.length > 0 && (
-          <table className="data-table">
+          <table className="qt-table">
             <thead>
               <tr>
                 <th>归档日期</th>
@@ -378,7 +376,7 @@ function PredictionHistoryPanel() {
                   <tr key={r.track_date}>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {r.track_date}
-                      {r.pred_end ? <span className="text-faint">（预测至 {r.pred_end}）</span> : null}
+                      {r.pred_end ? <span className="qt-text-faint">（预测至 {r.pred_end}）</span> : null}
                     </td>
                     {modelIds.map((mid) => {
                       const ic = baseIc(r, mid)
@@ -470,12 +468,12 @@ function AttributionTab({ palette }: { palette: Palette }) {
 
   return (
     <div>
-      <div className="panel mb-3">
-        <div className="panel-body">
-          <div className="row g-2 align-items-end">
-            <div className="col-md-4">
-              <label className="form-label">组合</label>
-              <select className="form-select" value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)}>
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-body">
+          <div className="qt-grid qt-gap-sm qt-items-end">
+            <div className="qt-col-12 qt-col-md-4">
+              <label className="qt-label">组合</label>
+              <select className="qt-select" value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)}>
                 {portfolios.length === 0 && <option value="">（无组合）</option>}
                 {portfolios.map((p) => (
                   <option key={p.portfolio_id} value={p.portfolio_id}>
@@ -485,12 +483,12 @@ function AttributionTab({ palette }: { palette: Palette }) {
                 ))}
               </select>
             </div>
-            <div className="col-md-3">
-              <button type="button" className="btn btn-primary w-100" disabled={status === 'running'} onClick={submit}>
+            <div className="qt-col-12 qt-col-md-3">
+              <button type="button" className="qt-btn primary qt-w-full" disabled={status === 'running'} onClick={submit}>
                 {status === 'running' ? '归因中…' : '运行风格归因'}
               </button>
             </div>
-            <div className="col-12 text-faint" style={{ fontSize: 12 }}>
+            <div className="qt-col-12 qt-text-faint" style={{ fontSize: 12 }}>
               组合日收益对因子收益率（逐日截面 Fama-MacBeth 回归）做多元回归：风格画像 + 各因子贡献的年化收益；因子集默认取体检 accepted 白名单。
             </div>
           </div>
@@ -501,50 +499,50 @@ function AttributionTab({ palette }: { palette: Palette }) {
       {status === 'running' && <Loading text="组合归因运行中..." />}
 
       {result && status === 'done' && (
-        <div className="row g-3">
-          <div className="col-12">
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="stat-value">{fmtPct(result.portfolio_summary.annualized_return)}</div>
-                <div className="stat-label">组合年化收益</div>
+        <div className="qt-grid qt-gap">
+          <div className="qt-col-12">
+            <div className="qt-kpistrip wrap">
+              <div className="qt-kpi">
+                <div className="qt-value">{fmtPct(result.portfolio_summary.annualized_return)}</div>
+                <div className="qt-label">组合年化收益</div>
               </div>
-              <div className="stat">
-                <div className="stat-value">{fmtPct(result.alpha_annualized)}</div>
-                <div className="stat-label">年化 Alpha（残差）</div>
+              <div className="qt-kpi">
+                <div className="qt-value">{fmtPct(result.alpha_annualized)}</div>
+                <div className="qt-label">年化 Alpha（残差）</div>
               </div>
-              <div className="stat">
-                <div className="stat-value">
+              <div className="qt-kpi">
+                <div className="qt-value">
                   {result.r_squared != null ? formatNumber(result.r_squared, 3) : '--'}
                 </div>
-                <div className="stat-label">R²（因子解释度）</div>
+                <div className="qt-label">R²（因子解释度）</div>
               </div>
-              <div className="stat">
-                <div className="stat-value">{result.n_positions}</div>
-                <div className="stat-label">持仓数</div>
+              <div className="qt-kpi">
+                <div className="qt-value">{result.n_positions}</div>
+                <div className="qt-label">持仓数</div>
               </div>
             </div>
           </div>
-          <div className="col-xl-7">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12 qt-col-xl-7">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   风格贡献（年化）
                 </h6>
               </div>
-              <div className="panel-body">{contribOption ? <EChart option={contribOption} height={320} /> : null}</div>
+              <div className="qt-panel-body">{contribOption ? <EChart option={contribOption} height={320} /> : null}</div>
             </div>
           </div>
-          <div className="col-xl-5">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12 qt-col-xl-5">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   因子暴露明细
                 </h6>
               </div>
-              <div className="panel-body tight table-container" style={{ maxHeight: 340 }}>
-                <table className="data-table">
+              <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 340 }}>
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>因子</th>
@@ -669,25 +667,25 @@ function ModelsTab() {
 
   return (
     <div>
-      <div className="panel mb-3">
-        <div className="panel-body">
-          <div className="d-flex gap-3 flex-wrap align-items-center">
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-body">
+          <div className="qt-flex gap-3 flex-wrap qt-items-center">
             {models.map((m) => (
-              <label key={m.model_id} className="d-flex gap-1 align-items-center" style={{ fontSize: 13 }}>
+              <label key={m.model_id} className="qt-flex gap-1 qt-items-center" style={{ fontSize: 13 }}>
                 <input
                   type="checkbox"
                   checked={selectedIds.includes(m.model_id)}
                   onChange={() => toggle(m.model_id)}
                 />
                 <code>{m.model_id}</code>
-                {m.model_name ? <span className="text-faint">{m.model_name}</span> : null}
+                {m.model_name ? <span className="qt-text-faint">{m.model_name}</span> : null}
               </label>
             ))}
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy || selectedIds.length === 0} onClick={runCompare}>
+            <button type="button" className="qt-btn primary qt-btn-sm" disabled={busy || selectedIds.length === 0} onClick={runCompare}>
               {busy ? '对比中…' : '对比最新训练快照'}
             </button>
           </div>
-          <div className="text-faint mt-2" style={{ fontSize: 12 }}>
+          <div className="qt-text-faint mt-2" style={{ fontSize: 12 }}>
             每次训练成功后自动保存快照（超参 + 因子集 + 数据窗口 + 指标）；勾选模型后按各自最新快照并排对比。
             下方为当前选中首个模型的快照轨迹（点击其它模型名称切换查看）。
           </div>
@@ -697,15 +695,15 @@ function ModelsTab() {
       {error && <ErrorState message={error} />}
 
       {compareRows.length > 0 && (
-        <div className="panel mb-3">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel mb-3">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               A/B 对比（最新快照）
             </h6>
           </div>
-          <div className="panel-body tight table-container">
-            <table className="data-table">
+          <div className="qt-panel-body tight qt-table-wrap">
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>模型</th>
@@ -725,11 +723,11 @@ function ModelsTab() {
                   <tr key={row.model_id}>
                     <td>
                       <code>{row.model_id}</code>
-                      {row.error ? <span className="text-faint">（{row.error}）</span> : null}
+                      {row.error ? <span className="qt-text-faint">（{row.error}）</span> : null}
                     </td>
                     <td>{row.model_type ?? '--'}</td>
-                    <td className="text-faint">{row.trained_at ?? '--'}</td>
-                    <td className="text-faint" style={{ fontSize: 12 }}>
+                    <td className="qt-text-faint">{row.trained_at ?? '--'}</td>
+                    <td className="qt-text-faint" style={{ fontSize: 12 }}>
                       {row.train_window?.[0] ?? '?'} ~ {row.train_window?.[1] ?? '?'}
                     </td>
                     <td className="num">{row.n_factors}</td>
@@ -747,15 +745,15 @@ function ModelsTab() {
       )}
 
       {compareRows.length > 0 && (
-        <div className="panel mb-3">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel mb-3">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               特征重要性 Top 10（最新快照）
             </h6>
           </div>
-          <div className="panel-body tight table-container">
-            <table className="data-table">
+          <div className="qt-panel-body tight qt-table-wrap">
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>模型</th>
@@ -767,12 +765,12 @@ function ModelsTab() {
               <tbody>
                 {compareRows.flatMap((row) => {
                   const items = topImportance(row.metrics?.feature_importance)
-                  if (items.length === 0) return [<tr key={row.model_id}><td colSpan={4} className="text-faint">{row.model_id}：无特征重要性数据</td></tr>]
+                  if (items.length === 0) return [<tr key={row.model_id}><td colSpan={4} className="qt-text-faint">{row.model_id}：无特征重要性数据</td></tr>]
                   const max = items[0][1] || 1
                   return items.map(([feat, imp], i) => (
                     <tr key={`${row.model_id}-${feat}`}>
                       {i === 0 ? <td rowSpan={items.length} style={{ verticalAlign: "top" }}><code>{row.model_id}</code></td> : null}
-                      <td className="text-faint" style={{ fontSize: 12 }}>{feat}</td>
+                      <td className="qt-text-faint" style={{ fontSize: 12 }}>{feat}</td>
                       <td className="num">{formatNumber(imp, 4)}</td>
                       <td>
                         <div style={{ height: 8, background: palette.violet, width: `${(imp / max) * 100}%`, borderRadius: 2 }} />
@@ -787,15 +785,15 @@ function ModelsTab() {
       )}
 
       {snapshots.length > 0 && (
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               {snapshots[0].model_id} 训练快照轨迹（{snapshots.length} 次）
             </h6>
           </div>
-          <div className="panel-body tight table-container" style={{ maxHeight: 420 }}>
-            <table className="data-table">
+          <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 420 }}>
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>#</th>
@@ -813,18 +811,18 @@ function ModelsTab() {
                     <td>
                       <code>{s.snapshot_id}</code>
                     </td>
-                    <td className="text-faint">{s.created_at}</td>
-                    <td className="text-faint" style={{ fontSize: 12 }}>
+                    <td className="qt-text-faint">{s.created_at}</td>
+                    <td className="qt-text-faint" style={{ fontSize: 12 }}>
                       {s.train_start_date ?? '?'} ~ {s.train_end_date ?? '?'}
                     </td>
                     <td className="num">{(s.factor_list ?? []).length}</td>
-                    <td className="text-faint" style={{ fontSize: 11, maxWidth: 220 }}>
+                    <td className="qt-text-faint" style={{ fontSize: 11, maxWidth: 220 }}>
                       {(s.factor_list ?? []).join(', ')}
                     </td>
-                    <td className="text-faint" style={{ fontSize: 11, maxWidth: 200 }}>
+                    <td className="qt-text-faint" style={{ fontSize: 11, maxWidth: 200 }}>
                       {JSON.stringify(s.model_params ?? {})}
                     </td>
-                    <td className="text-faint" style={{ fontSize: 11, maxWidth: 200 }}>
+                    <td className="qt-text-faint" style={{ fontSize: 11, maxWidth: 200 }}>
                       {JSON.stringify(compactMetrics(s.metrics ?? {}))}
                     </td>
                   </tr>
@@ -886,20 +884,20 @@ function ChipTab() {
     desc: string,
     tone: string,
   ) => (
-    <div className="panel">
-      <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h6 className="panel-title">
+    <div className="qt-panel">
+      <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+        <h6 className="qt-panel-title">
           <span className="kicker" style={{ background: tone }} />
           {title}
-          <span className="chip ms-2">{result[key].length}</span>
+          <span className="qt-chip ms-2">{result[key].length}</span>
         </h6>
-        <span className="text-faint" style={{ fontSize: 11.5, maxWidth: 640 }}>{desc}</span>
+        <span className="qt-text-faint" style={{ fontSize: 11.5, maxWidth: 640 }}>{desc}</span>
       </div>
-      <div className="panel-body tight table-container" style={{ maxHeight: 380 }}>
+      <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 380 }}>
         {result[key].length === 0 ? (
-          <div className="text-faint">今日无该类信号</div>
+          <div className="qt-text-faint">今日无该类信号</div>
         ) : (
-          <table className="data-table">
+          <table className="qt-table">
             <thead>
               <tr>
                 <th>股票</th>
@@ -943,34 +941,34 @@ function ChipTab() {
 
   return (
     <div>
-      <div className="stat-grid mb-3">
-        <div className="stat">
-          <div className="stat-value">{stats.scan_date}</div>
-          <div className="stat-label">扫描截面</div>
+      <div className="qt-kpistrip wrap mb-3">
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.scan_date}</div>
+          <div className="qt-label">扫描截面</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{stats.universe}</div>
-          <div className="stat-label">覆盖股票数</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.universe}</div>
+          <div className="qt-label">覆盖股票数</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{stats.counts.squeeze}</div>
-          <div className="stat-label">挤压蓄势</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.counts.squeeze}</div>
+          <div className="qt-label">挤压蓄势</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{stats.counts.resonance}</div>
-          <div className="stat-label">多头共振</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.counts.resonance}</div>
+          <div className="qt-label">多头共振</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{stats.counts.divergence}</div>
-          <div className="stat-label">背离预警</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.counts.divergence}</div>
+          <div className="qt-label">背离预警</div>
         </div>
-        <div className="stat d-flex align-items-center">
-          <button type="button" className="btn btn-outline-secondary btn-sm" disabled={refreshing} onClick={() => load(true)}>
+        <div className="qt-kpi qt-flex qt-items-center">
+          <button type="button" className="qt-btn qt-btn-sm" disabled={refreshing} onClick={() => load(true)}>
             {refreshing ? '刷新中…' : '重新扫描'}
           </button>
         </div>
       </div>
-      <div className="d-flex flex-column gap-3">
+      <div className="qt-flex qt-flex-col gap-3">
         {mkPanel('squeeze', '筹码挤压蓄势', result.definitions.squeeze ?? '', 'var(--accent, #4f8ef7)')}
         {mkPanel('resonance', '资金×筹码多头共振', result.definitions.resonance ?? '', '#22c55e')}
         {mkPanel('divergence', '量价资金背离预警', result.definitions.divergence ?? '', '#e8684a')}
@@ -1077,23 +1075,23 @@ function ChipBacktestPanel() {
     )
 
   return (
-    <div className="panel mt-3">
-      <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h6 className="panel-title">
+    <div className="qt-panel mt-3">
+      <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+        <h6 className="qt-panel-title">
           <span className="kicker" style={{ background: '#a855f7' }} />
           信号有效性回测（近 12 个月）
         </h6>
-        <div className="d-flex align-items-center gap-2">
-          <span className="text-faint" style={{ fontSize: 11.5 }}>
+        <div className="qt-flex qt-items-center gap-2">
+          <span className="qt-text-faint" style={{ fontSize: 11.5 }}>
             {data.meta.start} ~ {data.meta.end} · {data.meta.n_days} 个截面 ·
             T+1 开盘入场、T+1+H 开盘出场 · 超额基准为全市场等权
           </span>
-          <div className="seg">
+          <div className="qt-seg">
             {HORIZONS.map((h) => (
               <button
                 key={h}
                 type="button"
-                className={`seg-item ${horizon === h ? 'active' : ''}`}
+                className={`qt-seg-item ${horizon === h ? 'active' : ''}`}
                 onClick={() => setHorizon(h)}
               >
                 {h}日
@@ -1102,14 +1100,14 @@ function ChipBacktestPanel() {
           </div>
           <button
             type="button"
-            className={`btn btn-sm ${Object.keys(applied ?? {}).length > 0 ? 'btn-primary' : 'btn-outline-secondary'}`}
+            className={`qt-btn qt-btn-sm ${Object.keys(applied ?? {}).length > 0 ? 'primary' : ''}`}
             onClick={() => setShowAdv((s) => !s)}
           >
             阈值{Object.keys(applied ?? {}).length > 0 ? '·已自定义' : ''}
           </button>
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm"
+            className="qt-btn qt-btn-sm"
             disabled={refreshing}
             onClick={() => load(true, applied)}
           >
@@ -1118,11 +1116,11 @@ function ChipBacktestPanel() {
         </div>
       </div>
       {showAdv && (
-        <div className="panel-body tight" style={{ borderBottom: `1px solid ${palette.border}` }}>
-          <div className="d-flex gap-2 flex-wrap align-items-center">
+        <div className="qt-panel-body tight" style={{ borderBottom: `1px solid ${palette.border}` }}>
+          <div className="qt-flex gap-2 flex-wrap qt-items-center">
             {THRESHOLD_FIELDS.map((f) => (
-              <label key={f.key} className="d-flex gap-1 align-items-center" style={{ fontSize: 12 }}>
-                <span className="text-faint">{f.label}</span>
+              <label key={f.key} className="qt-flex gap-1 qt-items-center" style={{ fontSize: 12 }}>
+                <span className="qt-text-faint">{f.label}</span>
                 <input
                   type="number"
                   step={f.step}
@@ -1135,7 +1133,7 @@ function ChipBacktestPanel() {
             ))}
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="qt-btn primary qt-btn-sm"
               disabled={refreshing}
               onClick={() => {
                 const cleaned: ChipSignalThresholds = {}
@@ -1151,7 +1149,7 @@ function ChipBacktestPanel() {
             </button>
             <button
               type="button"
-              className="btn btn-outline-secondary btn-sm"
+              className="qt-btn qt-btn-sm"
               disabled={refreshing}
               onClick={() => {
                 setDraft({})
@@ -1162,14 +1160,14 @@ function ChipBacktestPanel() {
               恢复默认
             </button>
           </div>
-          <div className="text-faint mt-1" style={{ fontSize: 11 }}>
+          <div className="qt-text-faint mt-1" style={{ fontSize: 11 }}>
             留空 = 用当前默认阈值（占位数字）。阈值覆盖仅影响回测结果，用于寻找更优参数；确认有效后再同步到
             signal_defs.py 默认值，线上扫描口径不受影响。
           </div>
         </div>
       )}
-      <div className="panel-body tight">
-        <table className="data-table">
+      <div className="qt-panel-body tight">
+        <table className="qt-table">
           <thead>
             <tr>
               <th>信号</th>
@@ -1225,7 +1223,7 @@ function ChipBacktestPanel() {
           </tbody>
         </table>
         {!data.meta.has_moneyflow && (
-          <div className="text-faint mt-2">⚠️ 无资金流数据，共振/背离信号无法计算</div>
+          <div className="qt-text-faint mt-2">⚠️ 无资金流数据，共振/背离信号无法计算</div>
         )}
         {chartOption && <EChart option={chartOption} height={320} />}
       </div>

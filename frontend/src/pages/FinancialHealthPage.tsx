@@ -9,8 +9,10 @@ import {
   type AnomalyForwardData,
   type FinancialAnomalyData,
 } from '../api/trial'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatNumber, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { CircleCheck, Heart, PieChart } from 'lucide-react'
 
 /** 总分 badge 六档配色（0 灰 → 5 红） */
 const SCORE_COLORS = ['#94a3b8', '#38bdf8', '#34d399', '#fbbf24', '#fb923c', '#ef4444']
@@ -61,65 +63,63 @@ export default function FinancialHealthPage() {
   ]
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>财务健康度评分卡</h2>
-          <p className="desc">
-            五条财务规则 0-5 分 · 交易日 <code>{data?.summary.trade_date ?? '--'}</code>
-          </p>
-        </div>
-      </div>
-
+    <PageShell
+      title="财务健康"
+      subtitle={
+        <>
+          五条财务规则 0-5 分 · 交易日 <code>{data?.summary.trade_date ?? '--'}</code>
+        </>
+      }
+    >
       {loading && <Loading text="全市场财务体检中..." />}
       {error && <ErrorState message={error} onRetry={load} />}
 
       {data && !loading && !error && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.summary.stock_count, 0)}</div>
-              <div className="stat-label">覆盖股票</div>
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.summary.stock_count, 0)}</div>
+              <div className="qt-label">覆盖股票</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.summary.avg_score, 2)}</div>
-              <div className="stat-label">平均得分</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.summary.avg_score, 2)}</div>
+              <div className="qt-label">平均得分</div>
               <div className="sub">
                 最高 {data.summary.max_score} · 最低 {data.summary.min_score}
               </div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{data.summary.full_score_count}</div>
-              <div className="stat-label">满分股票</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{data.summary.full_score_count}</div>
+              <div className="qt-label">满分股票</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{data.summary.qualified_count}</div>
-              <div className="stat-label">3 分及以上</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{data.summary.qualified_count}</div>
+              <div className="qt-label">3 分及以上</div>
             </div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-lg-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-lg-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     评分分布
                   </h6>
                 </div>
-                <div className="panel-body">{pieOption ? <EChart option={pieOption} height={400} /> : <EmptyState icon="📊" text="暂无数据" />}</div>
+                <div className="qt-panel-body">{pieOption ? <EChart option={pieOption} height={400} /> : <EmptyState icon={PieChart} title="暂无数据" />}</div>
               </div>
             </div>
-            <div className="col-lg-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-lg-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     评分规则
                   </h6>
                 </div>
-                <div className="panel-body tight table-container">
-                  <table className="data-table">
+                <div className="qt-panel-body tight qt-table-wrap">
+                  <table className="qt-table">
                     <thead>
                       <tr>
                         <th>项目</th>
@@ -144,16 +144,16 @@ export default function FinancialHealthPage() {
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 全市场财务健康度排名
-                <span className="chip">TOP {data.scored_rows.length}</span>
+                <span className="qt-chip">TOP {data.scored_rows.length}</span>
               </h6>
             </div>
-            <div className="panel-body tight table-container" style={{ maxHeight: 560 }}>
-              <table className="data-table">
+            <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 560 }}>
+              <table className="qt-table">
                 <thead>
                   <tr>
                     <th>排名</th>
@@ -179,7 +179,7 @@ export default function FinancialHealthPage() {
                       <td>{r.industry}</td>
                       <td className="num">
                         <span
-                          className="badge"
+                          className="qt-chip"
                           style={{ background: SCORE_COLORS[r.health_score] ?? '#94a3b8', color: '#fff' }}
                         >
                           {r.health_score}
@@ -205,7 +205,7 @@ export default function FinancialHealthPage() {
                   {data.scored_rows.length === 0 && (
                     <tr>
                       <td colSpan={10}>
-                        <EmptyState icon="❤️" text="暂无评分数据" />
+                        <EmptyState icon={Heart} title="暂无评分数据" />
                       </td>
                     </tr>
                   )}
@@ -217,7 +217,7 @@ export default function FinancialHealthPage() {
           <AnomalyPanel />
         </>
       )}
-    </div>
+    </PageShell>
   )
 }
 
@@ -241,21 +241,21 @@ function AnomalyPanel() {
   const pitZof = (code: string) => pitZ[code]
 
   return (
-    <div className="panel mt-3">
-      <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h6 className="panel-title">
+    <div className="qt-panel mt-3">
+      <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           财务异动名单（{anomalies.report_year} 年报）
         </h6>
-        <span className="text-faint" style={{ fontSize: 12 }}>
+        <span className="qt-text-faint" style={{ fontSize: 12 }}>
           覆盖 {anomalies.universe} 只 · 命中 {anomalies.total_flagged} 只
           {Object.entries(anomalies.counts).map(([k, v]) => (
             <span key={k} className="ms-2">{anomalies.flag_labels[k] ?? k} {v}</span>
           ))}
         </span>
       </div>
-      <div className="panel-body tight table-container" style={{ maxHeight: 480 }}>
-        <table className="data-table">
+      <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 480 }}>
+        <table className="qt-table">
           <thead>
             <tr>
               <th>股票</th>
@@ -277,7 +277,7 @@ function AnomalyPanel() {
                   <span className="ms-1" style={{ fontWeight: 600 }}>{r.name ?? ''}</span>
                 </td>
                 <td className="num">
-                  <span className={`badge ${r.n_flags >= 3 ? 'text-bg-danger' : r.n_flags === 2 ? 'text-bg-warning' : 'text-bg-secondary'}`}>
+                  <span className={`qt-chip ${r.n_flags >= 3 ? 'err' : r.n_flags === 2 ? 'warn' : ''}`}>
                     {r.n_flags}
                   </span>
                 </td>
@@ -302,7 +302,7 @@ function AnomalyPanel() {
               </tr>
             ))}
             {anomalies.rows.length === 0 && (
-              <tr><td colSpan={pitZActive ? 9 : 8}><EmptyState icon="✅" text="无异动" /></td></tr>
+              <tr><td colSpan={pitZActive ? 9 : 8}><EmptyState icon={CircleCheck} title="无异动" /></td></tr>
             )}
           </tbody>
         </table>
@@ -329,11 +329,11 @@ function AnomalyForwardBlock() {
 
   if (!data && !loading && !error) {
     return (
-      <div className="panel-body d-flex align-items-center justify-content-between gap-2" style={{ borderTop: '1px solid rgba(128,128,128,0.15)' }}>
-        <span className="text-faint" style={{ fontSize: 12 }}>
+      <div className="qt-panel-body qt-flex qt-items-center qt-justify-between gap-2" style={{ borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+        <span className="qt-text-faint" style={{ fontSize: 12 }}>
           异动名单披露后表现：按实际披露日（f_ann_date）次一交易日开盘入场，统计 5/10/20/60 日持有收益 vs 全市场等权（首次计算约 30s，服务端缓存 1 小时）
         </span>
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={run}>
+        <button type="button" className="qt-btn qt-btn-sm" onClick={run}>
           计算披露后收益
         </button>
       </div>
@@ -341,16 +341,16 @@ function AnomalyForwardBlock() {
   }
 
   return (
-    <div className="panel-body" style={{ borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+    <div className="qt-panel-body" style={{ borderTop: '1px solid rgba(128,128,128,0.15)' }}>
       {loading && <Loading text="披露后前向收益计算中（约 30s）..." />}
       {error && (
-        <div className="d-flex align-items-center gap-2">
-          <span className="text-danger" style={{ fontSize: 12 }}>{error}</span>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={run}>重试</button>
+        <div className="qt-flex qt-items-center gap-2">
+          <span className="qt-text-danger" style={{ fontSize: 12 }}>{error}</span>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={run}>重试</button>
         </div>
       )}
       {data && (
-        <table className="data-table">
+        <table className="qt-table">
           <thead>
             <tr>
               <th>组别</th>
@@ -385,7 +385,7 @@ function AnomalyForwardBlock() {
           </tbody>
         </table>
       )}
-      {data && <div className="text-faint mt-2" style={{ fontSize: 11.5 }}>{data.note}</div>}
+      {data && <div className="qt-text-faint mt-2" style={{ fontSize: 11.5 }}>{data.note}</div>}
     </div>
   )
 }

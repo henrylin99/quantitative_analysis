@@ -33,10 +33,10 @@ function regime(stats) {
 
 function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
@@ -75,8 +75,8 @@ export default function BetaTab({ mk = "us" }) {
   const ranking = data?.ranking || [];
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="card neg" style={{ fontSize: 13 }}>贝塔数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载贝塔/系统性风险数据中…</div>;
+  if (err) return <div className="tv-card tv-neg" style={{ fontSize: 13 }}>贝塔数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载贝塔/系统性风险数据中…</div>;
 
   const mostAgg = ranking.filter((r) => r.beta != null).sort((a, b) => b.beta - a.beta).slice(0, 5);
   const mostDef = ranking.filter((r) => r.beta != null).sort((a, b) => a.beta - b.beta).slice(0, 5);
@@ -96,7 +96,7 @@ export default function BetaTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         贝塔与系统性风险（{data.n_stocks} 只标的，{data.n_days} 个交易日）。回答「<b>该标的有多少风险是市场带来的、多少是自身的</b>」。
         β&gt;1 放大市场、&lt;1 弱于市场；R² = 市场可解释的<b>方差占比</b>（= corr²）。
         核心恒等：<b>Var(r<sub>s</sub>) = β²·Var(r<sub>m</sub>) + Var(ε)</b>。
@@ -106,10 +106,10 @@ export default function BetaTab({ mk = "us" }) {
         <div style={{ fontSize: 26, fontWeight: 700 }} className={reg.tone}>
           {symInfo ? `${symInfo.symbol} · ${reg.label}` : reg.label}
         </div>
-        <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
+        <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
       </div>
 
-      <div className="stats" style={{ flexWrap: "wrap" }}>
+      <div className="tv-stats" style={{ flexWrap: "wrap" }}>
         <Stat label="市场年化波动" value={volAnnual(data.mkt_vol)} sub="等权市场 σ_m ×√252" />
         <Stat label="全池中位 β" value={data.median_beta != null ? data.median_beta.toFixed(3) : "—"} sub="长期市场敏感度中位数" />
         <Stat label="进攻型数量" value={data.n_aggressive} tone="pos" sub="β ≥ 1.10" />
@@ -117,7 +117,7 @@ export default function BetaTab({ mk = "us" }) {
       </div>
 
       {symInfo && (
-        <div className="stats" style={{ flexWrap: "wrap" }}>
+        <div className="tv-stats" style={{ flexWrap: "wrap" }}>
           <Stat label="β（市场敏感度）" value={signed(symInfo.beta, 3)} tone={betaTone(symInfo.beta)} sub="全历史 OLS 斜率" />
           <Stat label="α（日均超额）" value={pct1(symInfo.alpha)} sub="截距，日均" />
           <Stat label="R²（市场解释占比）" value={pct0(symInfo.r2)} tone={symInfo.r2 >= 0.5 ? "pos" : ""} sub="= corr²" />
@@ -128,7 +128,7 @@ export default function BetaTab({ mk = "us" }) {
         </div>
       )}
 
-      <div className="card">
+      <div className="tv-card">
         <h3>
           滚动 β · 窗口
           <select value={windowW} onChange={(e) => setWindowW(+e.target.value)} style={{ marginLeft: 8 }}>
@@ -142,24 +142,24 @@ export default function BetaTab({ mk = "us" }) {
               { data: betaLine, color: "#ef5350", lineWidth: 2 },
               { data: betaBase, color: "#888", lineWidth: 1 },
             ]} height={200} />
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
               持续 &gt;1 放大市场、&lt;1 弱于市场；β 的漂移反映业务/杠杆/行业敏感度的变化。
             </div>
           </>
-        ) : <div className="muted" style={{ fontSize: 12 }}>选择标的查看其市场敏感度演变。</div>}
+        ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择标的查看其市场敏感度演变。</div>}
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>滚动 R²（窗口 {windowW} 日，市场解释的方差占比）</h3>
         {symInfo ? (
           <LineChart data={r2Line} color="#42a5f5" height={180} />
-        ) : <div className="muted" style={{ fontSize: 12 }}>选择标的。</div>}
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择标的。</div>}
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           1.0 = 完全跟随市场、0 = 完全自身驱动。R² 升高 = 越来越「跟着大盘走」（避险/联动期常见）。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>
           归一化价格 ·
           <select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={{ marginLeft: 8 }}>
@@ -173,18 +173,18 @@ export default function BetaTab({ mk = "us" }) {
               { data: stockLine, color: "#ef5350", lineWidth: 2 },
               { data: mktLine, color: "#4f93e7", lineWidth: 1.5 },
             ]} height={220} />
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
               两者起点都归一为 1。红线斜率高于蓝 = 跑赢市场、低于 = 跑输。
               β 度量的是日收益的同步性而非累计涨跌——高 β 名字不一定累计涨更多，只是放大市场起伏。
             </div>
           </>
-        ) : <div className="muted" style={{ fontSize: 12 }}>选择标的。</div>}
+        ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择标的。</div>}
       </div>
 
       {symInfo && (
-        <div className="card">
+        <div className="tv-card">
           <h3>方差分解 · Var(r<sub>s</sub>) = β²·Var(r<sub>m</sub>) + Var(ε)</h3>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+          <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
             该标的日收益总方差中，<b style={{ color: "#42a5f5" }}>市场可解释 {sysPct != null ? sysPct.toFixed(1) : "—"}%</b>（= R²），
             <b style={{ color: "#ef5350" }}>特质风险 {sysPct != null ? (100 - sysPct).toFixed(1) : "—"}%</b>。
             特质部分可通过分散化消除，系统部分不能。
@@ -200,33 +200,33 @@ export default function BetaTab({ mk = "us" }) {
         </div>
       )}
 
-      <div className="card">
+      <div className="tv-card">
         <h3>最高 / 最低 β Top 5（点击切换标的）</h3>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
           <div>
-            <div className="pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 最高 β（最进攻）</div>
+            <div className="tv-pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 最高 β（最进攻）</div>
             {mostAgg.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                 onClick={() => setSymbol(r.symbol)}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>R² {pct0(r.r2)}</span></span>
-                <span className="pos">{signed(r.beta, 3)}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>R² {pct0(r.r2)}</span></span>
+                <span className="tv-pos">{signed(r.beta, 3)}</span>
               </div>
             ))}
           </div>
           <div>
-            <div className="neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 最低 β（最防御）</div>
+            <div className="tv-neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 最低 β（最防御）</div>
             {mostDef.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                 onClick={() => setSymbol(r.symbol)}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>R² {pct0(r.r2)}</span></span>
-                <span className="neg">{signed(r.beta, 3)}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>R² {pct0(r.r2)}</span></span>
+                <span className="tv-neg">{signed(r.beta, 3)}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全池 β 排名 · 按 β 降序（rank 1 = 最高 β / 最进攻）</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -245,15 +245,15 @@ export default function BetaTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td className={betaTone(r.beta)}>{signed(r.beta, 3)}</td>
-                  <td className="muted">{pct1(r.alpha)}</td>
-                  <td className="muted">{r.corr != null ? r.corr.toFixed(3) : "—"}</td>
+                  <td className="tv-muted">{pct1(r.alpha)}</td>
+                  <td className="tv-muted">{r.corr != null ? r.corr.toFixed(3) : "—"}</td>
                   <td className={r.r2 >= 0.5 ? "pos" : ""}>{pct0(r.r2)}</td>
-                  <td className="muted">{volAnnual(r.sys_vol)}</td>
-                  <td className="muted">{volAnnual(r.idio_vol)}</td>
+                  <td className="tv-muted">{volAnnual(r.sys_vol)}</td>
+                  <td className="tv-muted">{volAnnual(r.idio_vol)}</td>
                   <td>{volAnnual(r.tot_vol)}</td>
                 </tr>
               ))}

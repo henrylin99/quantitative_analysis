@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import EChart from '../charts/EChart'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchMlAnalysisData, generateMlReport, type MlAnalysisData } from '../api/mlFactor'
-import { Loading } from '../components/StateViews'
+import { Loading } from '../components/qt/States'
 import { formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
 
 export default function MlAnalysisPage() {
   const { palette } = useTheme()
@@ -125,135 +126,133 @@ export default function MlAnalysisPage() {
   const p = data?.portfolioPerformance
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>多因子分析报告</h2>
-          <p className="desc">模型性能 · 因子有效性 · 组合表现 · 风险分布</p>
-        </div>
-        <div className="d-flex gap-2">
-          <button type="button" className="btn btn-outline-primary btn-sm" disabled={genBusy} onClick={handleGenerate}>
+    <PageShell
+      title="多因子分析报告"
+      subtitle="模型性能 · 因子有效性 · 组合表现 · 风险分布"
+      actions={<>
+<div className="qt-flex gap-2">
+          <button type="button" className="qt-btn accent qt-btn-sm" disabled={genBusy} onClick={handleGenerate}>
             {genBusy ? '生成中…' : '生成报告'}
           </button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleExport}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={handleExport}>
             导出
           </button>
         </div>
-      </div>
-
-      {msg && <div className="alert-note mb-3">{msg}</div>}
+</>}
+    >
+      {msg && <div className="qt-alert-note mb-3">{msg}</div>}
       {loading && <Loading text="聚合分析数据（模型较多时较慢）..." />}
 
       {data && !loading && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-value">{data.modelPerformance?.total_models ?? 0}</div>
-              <div className="stat-label">模型总数</div>
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-value">{data.modelPerformance?.total_models ?? 0}</div>
+              <div className="qt-label">模型总数</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.modelPerformance?.best_r2 ?? null, 3)}</div>
-              <div className="stat-label">最高模型 R²</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.modelPerformance?.best_r2 ?? null, 3)}</div>
+              <div className="qt-label">最高模型 R²</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{data.factorEffectiveness?.active_factors ?? 0}</div>
-              <div className="stat-label">活跃因子数</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{data.factorEffectiveness?.active_factors ?? 0}</div>
+              <div className="qt-label">活跃因子数</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{data.portfolioPerformance?.portfolio_count ?? 0}</div>
-              <div className="stat-label">投资组合数</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{data.portfolioPerformance?.portfolio_count ?? 0}</div>
+              <div className="qt-label">投资组合数</div>
             </div>
           </div>
 
           {(p?.annual_return != null || p?.sharpe_ratio != null) && (
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="stat-value">{formatNumber(p?.annual_return ?? null, 2)}%</div>
-                <div className="stat-label">年化收益率</div>
+            <div className="qt-kpistrip wrap">
+              <div className="qt-kpi">
+                <div className="qt-value">{formatNumber(p?.annual_return ?? null, 2)}%</div>
+                <div className="qt-label">年化收益率</div>
               </div>
-              <div className="stat">
-                <div className="stat-value">{p?.max_drawdown != null ? formatNumber(p.max_drawdown, 2) + '%' : '—'}</div>
-                <div className="stat-label">最大回撤</div>
+              <div className="qt-kpi">
+                <div className="qt-value">{p?.max_drawdown != null ? formatNumber(p.max_drawdown, 2) + '%' : '—'}</div>
+                <div className="qt-label">最大回撤</div>
               </div>
-              <div className="stat">
-                <div className="stat-value">{p?.sharpe_ratio != null ? formatNumber(p.sharpe_ratio, 2) : '—'}</div>
-                <div className="stat-label">夏普比率</div>
+              <div className="qt-kpi">
+                <div className="qt-value">{p?.sharpe_ratio != null ? formatNumber(p.sharpe_ratio, 2) : '—'}</div>
+                <div className="qt-label">夏普比率</div>
               </div>
-              <div className="stat">
-                <div className="stat-value">{p?.win_rate != null ? formatNumber(p.win_rate, 1) + '%' : '—'}</div>
-                <div className="stat-label">胜率</div>
+              <div className="qt-kpi">
+                <div className="qt-value">{p?.win_rate != null ? formatNumber(p.win_rate, 1) + '%' : '—'}</div>
+                <div className="qt-label">胜率</div>
               </div>
             </div>
           )}
 
-          <div className="row g-3">
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     模型性能趋势
                   </h6>
                 </div>
-                <div className="panel-body">
+                <div className="qt-panel-body">
                   {modelPerfOption ? <EChart option={modelPerfOption} height={300} /> : <EmptyChart />}
                 </div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     模型类型对比
                   </h6>
                 </div>
-                <div className="panel-body">{comparisonOption ? <EChart option={comparisonOption} height={300} /> : <EmptyChart />}</div>
+                <div className="qt-panel-body">{comparisonOption ? <EChart option={comparisonOption} height={300} /> : <EmptyChart />}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     因子重要性 TOP15
                   </h6>
                 </div>
-                <div className="panel-body">{importanceOption ? <EChart option={importanceOption} height={320} /> : <EmptyChart />}</div>
+                <div className="qt-panel-body">{importanceOption ? <EChart option={importanceOption} height={320} /> : <EmptyChart />}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     组合收益趋势
                   </h6>
                 </div>
-                <div className="panel-body">{portfolioOption ? <EChart option={portfolioOption} height={320} /> : <EmptyChart />}</div>
+                <div className="qt-panel-body">{portfolioOption ? <EChart option={portfolioOption} height={320} /> : <EmptyChart />}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     行业/板块权重分布
                   </h6>
                 </div>
-                <div className="panel-body">{riskOption ? <EChart option={riskOption} height={320} /> : <EmptyChart />}</div>
+                <div className="qt-panel-body">{riskOption ? <EChart option={riskOption} height={320} /> : <EmptyChart />}</div>
               </div>
             </div>
-            <div className="col-xl-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-xl-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     因子统计
                   </h6>
                 </div>
-                <div className="panel-body tight table-container" style={{ maxHeight: 320 }}>
-                  <table className="data-table">
+                <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 320 }}>
+                  <table className="qt-table">
                     <thead>
                       <tr>
                         <th>因子</th>
@@ -286,7 +285,7 @@ export default function MlAnalysisPage() {
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }
 

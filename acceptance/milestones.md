@@ -251,3 +251,167 @@
 - 历史代码里仍有 14 处 `.query.get()`（assistant_service / models/* 等，PR #31 之前的
   代码），不属本轮范围，另案。
 
+
+---
+
+## M5：前端高密度终端重设计
+
+**覆盖模块：** frontend_design（新增 marker `module_frontend_design`）
+**设计文档：** `docs/plans/2026-12-12-frontend-terminal-redesign-design.md`
+**基线：** commit `d7f3145`（上一轮 token 统一后的版本，用 git worktree 实测，非估算）
+
+### 结构性门禁
+- [x] `pytest -m module_frontend_design -q` 全绿（4 个合约文件 / 13 条断言）
+  - `test_frontend_design_tokens_contract.py`：token 暗/浅各定义一次、无渐变、圆角 ≤ 8px、`tokens.ts` 与 CSS 色值一致（通道容差 ≤3）
+  - `test_frontend_shell_nav_contract.py`：导航 6 组 62 入口、入口↔路由双向无遗漏、隐藏组常量已清除、命令面板复用同一份导航
+  - `test_frontend_page_template_contract.py`：6 个代表页必须使用 `components/qt`，不得残留 `className="panel"` / `row g-3` / `col-md-`
+  - `test_frontend_legacy_isolation_contract.py`：旧版 Jinja 站点（`app/templates`、`app/static/css`）不混入 `--qt-*` / `data-density` / `PageShell` 等新体系标识
+- [x] `cd frontend && npx tsc --noEmit -p tsconfig.json` 无输出（strict + noUnusedLocals）
+- [x] `cd frontend && npm run build` 通过
+- [x] `pytest tests/ui -q` 全绿（既有 111 条合约不回归）
+- [x] 全量 `pytest -q` 不新增失败
+
+### 数值软目标（基线 → 实测，视口 1440×900，dense 档）
+
+| 指标 | 基线(d7f3145) | 实测 | 结论 |
+|---|---|---|---|
+| 股票列表 首屏可见数据行 | 14 | **31** | ✅ +121%（目标 ≥100%） |
+| 股票列表 表格行高 | 45px | **24px** | ✅ ≤26px |
+| 指挥台 首屏可见数据行 | 0（首页无表格） | **35** | ✅ ≥24 |
+| 指挥台 文档高 / 视口 | 1.24 | **1.02** | ✅ 首屏收进一屏 |
+| 市场看板 表格行高 | 30px | **24px** | ✅ −20% |
+| 市场看板 可见数据行 | 30 | 30 | ➖ 数据量决定，非布局限制 |
+| 个股详情 首屏可见数据行 | — | **22**（60 行历史数据，冻结首列） | ✅ |
+| K 线工作台 / 选股筛选 | — | 工作台型，无列表型首屏 | ➖ 模板不同 |
+| 页面限宽 | 1400px | **取消**（铺满） | ✅ |
+| 侧栏一级分组 | 11 组 61 项（8 项隐藏） | **6 组 62 项** | ✅ 入口零丢失 |
+| 命令面板可达路由 | 无 | **62/62 + 股票搜索** | ✅ |
+| 渐变（linear/radial-gradient） | 9 处 | **0 处** | ✅ 颜色只给数据 |
+| 圆角上限 | 12px | **8px**（面板 6px） | ✅ |
+| 截图回归控制台报错 | — | **0**（6 页 × 深/浅 桌面 = 12 张 + 移动 2 张） | ✅ |
+| 交互回归 | — | 密度切换 24↔30px、⌘B 侧栏 200→44px、⌘K 命中 62/62 路由、收藏写入 | ✅ |
+
+### 口径说明
+- 基线用 `git worktree add /tmp/qa_base d7f3145` 起独立 Vite（:5198）实测，
+  与新版同视口、同浏览器、同一后端数据，避免估算误差。
+- 可见数据行按「表格 `tbody tr` 且 top < viewport」统计；基线首页无表格故为 0。
+- 「旧页面继承密度」通过**旧类名 token 化**实现（`.panel`/`.data-table`/`.stat` 等
+  改为消费 `--qt-*` 与 `--qt-row-h`），因此 56 个未迁移页面同步降密度；
+  遗留的 `.page-head`/`.text-faint`/`.side-group-label` 已按新 token 补回。
+- 已知未修（非本轮范围）：`bg-accent/12` 等 Tailwind 非标准透明度档位原本就不会生成
+  样式（已改为任意值写法）；`/api/us-stock/stocks?limit=500` 返回 500 致美股热力图无数据；
+  `test_run_daily_guardian_skips_when_empty` 为改动前既有失败。
+---
+
+## M6：前端 P3 全量页面迁移（61 页 → 高密度终端模板）
+
+**覆盖模块：** frontend_pages（新增 marker `module_frontend_pages`）
+**设计文档：** `docs/plans/2026-12-12-frontend-terminal-redesign-design.md` §11 P3 / §12 验收
+**范围：** 51 个 TSX 页 + 10 个 JS 页（`pages/us/*.jsx` 7 个、`pages/hk/*.jsx` 3 个）
+
+### 结构性门禁
+- [x] `pytest -m module_frontend_pages -q` 全绿（114 条）
+  - `test_tsx_pages_drop_bootstrap_classes`：51 个 TSX 页不得再出现 Bootstrap / 旧版类（`row` / `col-*` / `d-flex` / `btn*` / `form-*` / `panel*` / `stat*` / `chip` / `badge` / `seg*` / `nav-*` / `pagination*` / `progress*` / `modal*` / `text-bg-*` / `text-muted` / `h-100` / `w-100` / `flex-*` / `align-items-*` / `justify-content-*`）
+  - `test_tsx_pages_use_terminal_template`：51 个 TSX 页必须 `import ... components/qt` 且使用 `<PageShell>`
+  - `test_jsx_pages_drop_bootstrap_classes`：10 个 JS 页不得再吃 Bootstrap 类（其 `.us-tv` 自有作用域类不计入）
+  - `test_us_tv_stylesheet_consumes_theme_tokens`：`pages/us/us-tv.css` 零硬编码 hex，且必须消费 `--qt-*` token
+- [x] 新增 marker `module_frontend_pages` 已同步登记进 `.github/workflows/test.yml` 的 module-gates 矩阵（`tests/test_ci_module_gate_matrix_contract.py` 全绿）
+- [x] `cd frontend && npx tsc --noEmit -p tsconfig.json` 无输出（strict + noUnusedLocals）
+- [x] `cd frontend && npm run build` 通过
+- [x] `pytest -m module_frontend_design -q` 全绿（15 条）
+- [x] `pytest tests/ui -q` 全绿（240 条）
+- [x] 全量 `pytest -q`：1379 passed / 1 skipped / 1 failed（`test_run_daily_guardian_skips_when_empty` 为改动前既有失败）
+- [x] 浏览器回归：62 条路由逐条访问（`.tmp/design/p3_smoke.mjs`），无渲染异常、无前端控制台报错、无横向溢出
+
+### 本轮做了什么
+- **类名 token 化**：`frontend/src/pages` 全部页面由 Bootstrap / 旧版类迁到 `qt-*` 词汇，
+  新增工具类层（`qt-grid` + `qt-col-*`、`qt-flex`/`qt-items-*`/`qt-justify-*`、`qt-btn` 尺寸与分组、
+  `qt-input`/`qt-select`/`qt-label`/`qt-check`/`qt-range`、`qt-chip`/`qt-seg`/`qt-tabs`/`qt-pagination`、
+  `qt-modal` 家族、`qt-progress`/`qt-progress-bar`、`qt-table`/`qt-table-wrap`、`qt-panel` 家族、
+  `qt-kpi`/`qt-kpistrip`、`qt-list-item`）写进 `frontend/src/styles/theme.css`，全部消费 `--qt-*` token。
+- **页面骨架**：51 个 TSX 页统一 `<PageShell title subtitle actions>` + `components/qt` 面板 / 表格 / 状态组件；
+  原 `page-head` / `PageHeader` 头部块拆解为 title / subtitle / actions 三段，不再重复标题。
+- **状态组件**：`components/qt/States.tsx`（EmptyState / ErrorState / TableSkeleton / Loading / DegradedBanner）直传 LucideIcon，
+  40 个页面的空态 / 错误态 / 加载态全部改用该组件，`text=` 改为 `title=`、`icon="emoji"` 改为 `icon={<LucideIcon />}`；
+  旧 `components/StateViews.tsx`（emoji 映射表）已无引用，随之删除；加载指示器改用 `.qt-spinner`（不再依赖 Bootstrap `.spinner-border`）。
+- **美股口径**：`pages/us/us-tv.css` 由 13 处硬编码 hex（含整段深色底）改为消费 `--qt-*`，
+  涨跌色单独用 `--qt-us-up` / `--qt-us-down`（与 A 股红涨绿跌相反）。
+
+### 数值软目标（实测，视口 1440×900，dense 档；脚本 `.tmp/design/p3_measure.mjs`）
+
+| 指标 | 迁移前 | 实测 | 结论 |
+|---|---|---|---|
+| 接入 PageShell 的 TSX 页 | 6 / 51 | **51 / 51** | ✅ 全量 |
+| 仍含 Bootstrap / 旧版类的页 | 39 / 51 | **0 / 51** | ✅ |
+| 残留硬编码 hex 的 us-tv.css | 13 处 | **0 处** | ✅ |
+| 表格行高（连板天梯 / 基金列表 / 模型管理） | 29 / 33 / 24px | **24 / 24 / 24px** | ✅ ≤26px |
+| 表格表头高 | 27 / 30 / 26px | **26 / 26 / 26px** | ✅ ≤28px |
+| 首屏可见数据行（连板天梯 / 基金列表 / 研报中心） | 15 / 15 / 18 | **17 / 15 / 20** | ✅ 密度提升 |
+| 页面左右内边距 | 限宽 1400px | **12px（铺满 1440）** | ✅ ≤16px、无横向溢出 |
+| 渐变（theme.css / us-tv.css） | 9 处 | **0 处** | ✅ 颜色只给数据 |
+| 圆角上限 | 12px | **8px**（面板 6px） | ✅ |
+| 截图回归控制台报错 | — | **0**（14 条路由 × 深/浅 + 62 路由逐条巡检） | ✅ |
+
+### 口径说明
+- 行高 / 表头高用 `getBoundingClientRect` 实测；迁移期 Bootstrap 的 `py-*` 带 `!important`，
+  故在 `.qt-page table` 作用域内强制清零纵向内边距，保证与 `qt-table` 同一 dense 口径。
+- 62 路由巡检中的 500 / 404 均为**后端接口**既有故障（如 `/api/trial/heatmap`、`/api/us-stock/stocks`），
+  与前端渲染无关；前端侧零 console error、零 React 异常。
+- `BoardAnalysisPage` 改为「内容组件 + `shell` 开关」：`ConceptAnalysisPage` / `IndustryAnalysisPage` 各自提供 PageShell，避免双标题。
+- 本轮**未提交、未 push**（等待授权）；设计文档仍在被 gitignore 的 `docs/` 下，不入库。
+
+
+## M7：前端 P4 收口（摘除 Bootstrap + 清理迁移期遗留）
+
+### 结构性门禁
+
+新增 `tests/ui/test_frontend_bootstrap_removal_contract.py`（marker `module_frontend_design`，8 条用例；marker 已在 CI module-gates 矩阵内）：
+
+| # | 断言 |
+|---|---|
+| 1 | `frontend/src/main.tsx` 不再 import bootstrap |
+| 2 | `frontend/package.json` 与 `package-lock.json` 不再依赖 bootstrap 包 |
+| 3 | 前端源码（TSX/JSX）className 不含 Bootstrap 专有类名 |
+| 4 | 前端源码 className 不含 theme.css 迁移期保留的旧类名 |
+| 5 | `theme.css` 不再定义任何旧类名选择器 |
+| 6 | `theme.css` 不再引用 `--bs-*` 变量 |
+| 7 | `theme.css` 不再有迁移期 `!important`（仅保留 `prefers-reduced-motion` 无障碍降级块） |
+| 8 | `us-tv.css` 不再使用 `.card/.chip/.stat/.stats/.spinner/.muted/.pos/.neg` 全局同名类 |
+
+配套更新 `tests/ui/test_frontend_design_tokens_contract.py`：主按钮断言由 `.btn-primary` 改为 `.qt-btn.primary`（旧 Bootstrap 规则已删除）。
+同时微调新合约的 CSS 解析：剥离块注释后再抽选择器，避免把注释里的示例类名误判为真实定义。
+
+### 本轮做了什么
+
+1. **摘除 Bootstrap 依赖**：`main.tsx` 去掉样式 import；`package.json` / `package-lock.json` 移除 npm 依赖；`theme.css` 删除 10 处 `--bs-*` 桥接变量与整段旧类名规则。
+2. **组件层收口（P3 只迁了 `pages/`，这次补齐 `components/`）**：`DataInitPanel` / `SettingsDialog` / `StockPicker` / `SyncButton` / `ai/StrategyCard` / `ai/strategyPanels` 六个文件改用 `qt-btn`（含 `.primary` / `.qt-btn-sm`）、`qt-chip`、`qt-input`、`qt-panel*`、`qt-flex` / `qt-flex-col`、`qt-table`、`qt-mono`。
+3. **页面级语义类**：`text-danger` → `qt-text-danger`、`text-warning` → `qt-text-warn`、`small` → `qt-text-small`、`bg-warning text-dark` → `qt-chip warn`、`text-bg-secondary/info` → `qt-chip idle/accent`。
+4. **旧类名 token 化**：`text-up/down/faint` → `qt-text-*`、`alert-note/alert-error(-msg)` → `qt-alert-*`、`side-group-label/side-panel` → `qt-side-*`、`hero` → `qt-hero`、`pos/neg` → `qt-pos/qt-neg`。
+5. **美股终端作用域去全局化**：`us-tv.css` 与 27 个 us/hk JS 页/组件的 `card/chip/stat/stats/spinner/muted/pos/neg` 统一改 `tv-*` 前缀，不再蹭全局同名类。
+6. **迁移期遗留清理**：`theme.css` 删除 329 行旧类名段（含 `.btn*` / `.panel*` / `.data-table` / `.pagination` / `.progress*` / `.nav-*` / `.form-*` / `.page-head*` 等已无引用的规则）；清掉为压过 Bootstrap `py-*` 而加的两条 `!important`；新增 `qt-text-danger / qt-text-warn / qt-text-small / qt-mono` 四个语义类。
+7. **补回 Bootstrap reboot 提供的全局 reset**：移除依赖后 `box-sizing: border-box` 消失，表格行高由 24px 变 25px；在 `theme.css` 基础段补 `*, *::before, *::after { box-sizing: border-box }`，密度口径回到原值。
+
+### 数值软目标（实测，视口 1440×900，dense 档）
+
+| 指标 | P4 前 | 实测 | 结论 |
+|---|---|---|---|
+| Bootstrap 样式引入 / npm 依赖 | 1 处 / 1 个 | **0 / 0** | ✅ |
+| `theme.css` 中 `--bs-*` 变量 | 10 处 | **0 处** | ✅ |
+| `theme.css` 旧类名规则 | 约 120 条 | **0 条** | ✅ |
+| `theme.css` 行数 | 2549 | **2222**（-327） | ✅ |
+| 源码 Bootstrap 专有类 | 41 类 | **0 类** | ✅ |
+| 源码旧版类名 | 48 类 | **0 类** | ✅ |
+| 迁移期 `!important` | 3 处 | **0 处**（无障碍块 4 处保留） | ✅ |
+| 表格行高 / 表头高 | 24 / 26px | **24 / 26px** | ✅ ≤26 / ≤28 |
+| 页面内边距 | 10px 12px 32px | **10px 12px 32px** | ✅ 无横向溢出 |
+| `pytest tests/ui` | 240 passed | **248 passed** | ✅ |
+| marker 门禁（design + pages） | 129 passed | **137 passed** | ✅ |
+| 全量 `pytest -q` | 1379 passed | **1387 passed** | ✅ 无新增失败 |
+| `tsc --noEmit` / `npm run build` | 通过 | **通过** | ✅ |
+| 62 路由巡检 | — | **0 React 异常 / 0 前端 console error** | ✅ |
+
+### 口径说明
+- 巡检中的 500 / 404 仍是**后端接口**既有故障（`/api/trial/heatmap`、`/api/us-stock/stocks`、`/api/us-stock/stocks/AAPL/history`），与前端渲染无关。
+- 唯一既有失败项 `tests/services/test_strategy_guardian_service.py::test_run_daily_guardian_skips_when_empty` 改动前即失败，与前端无关。
+- `theme.css` 行数下降来自删除无引用的旧类名规则；`docs/` 目录被 gitignore，设计文档与本文件里的前端计划文档不入库。
+- 本轮仍**未提交、未 push**（等待授权）。

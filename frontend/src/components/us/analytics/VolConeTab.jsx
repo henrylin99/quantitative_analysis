@@ -84,8 +84,8 @@ export default function VolConeTab({ mk = "us" }) {
   const vd = useMemo(() => regime(si), [si]);
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="spinner">波动率锥数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载波动率锥数据中…</div>;
+  if (err) return <div className="tv-spinner">波动率锥数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载波动率锥数据中…</div>;
 
   const cone = si?.cone || [];
   const ref = cone.find((c) => c.window === 20) || null;
@@ -110,7 +110,7 @@ export default function VolConeTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         波动率锥（{data.n_names} 只标的，{data.n_days} 个交易日）。对 8 个回看窗口（10…252 日）各算实现波动率，
         用<b>每个窗口自身全历史</b>的分位带做锥，叠<b>当前</b>值与历史分位——期权式的波动率贵/便宜期限结构。
         区别于「波动率体制」——那页是<b>单窗口</b>的<b>市场</b>动荡时序；本页是<b>多窗口</b>的<b>个股</b>快照。
@@ -120,7 +120,7 @@ export default function VolConeTab({ mk = "us" }) {
       <RegimeBanner label={si ? `${si.symbol} · ${vd.label}` : vd.label} tone={vd.tone} desc={vd.desc} />
 
       {/* 锥快照表（头条）：逐窗口一行，横条并排呈锥形 */}
-      <div className="card" style={{ marginBottom: 12 }}>
+      <div className="tv-card" style={{ marginBottom: 12 }}>
         <h3 style={{ marginBottom: 6 }}>{si ? si.symbol : ""} 实现波动率锥 · 当前值 vs 各窗口自身历史分位</h3>
         <table className="data" style={{ width: "100%" }}>
           <thead><tr>
@@ -137,12 +137,12 @@ export default function VolConeTab({ mk = "us" }) {
                 <td className={pctTone(r.pctile)} style={{ fontVariantNumeric: "tabular-nums" }}>{vol1(r.current)}</td>
                 <td><ConeBar row={r} /></td>
                 <td className={pctTone(r.pctile)} style={{ fontVariantNumeric: "tabular-nums" }}>{pct0(r.pctile)}</td>
-                <td className="muted">{r.n}</td>
+                <td className="tv-muted">{r.n}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           灰块 = 历史 25%–75% 分位、竖灰线 = 中位数、彩色竖条 = 当前值（红=历史高位/绿=历史低位）。
           期限越长分布越窄 → 横条由宽到窄即「锥」。
         </div>
@@ -165,13 +165,13 @@ export default function VolConeTab({ mk = "us" }) {
               { data: band(tsRow?.p25), color: "rgba(102,187,106,0.30)", lineWidth: 1 },
               { data: band(tsRow?.p10), color: "rgba(102,187,106,0.45)", lineWidth: 1 },
             ]} height={220} />
-          ) : <div className="muted" style={{ fontSize: 12 }}>无波动率时序。</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 12 }}>无波动率时序。</div>}
         </ChartCard>
 
         {si && ref && (
-          <div className="card" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="tv-card" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
             <b style={{ fontSize: 16 }}>{si.symbol}</b>
-            <span className="muted">{si.name}</span>
+            <span className="tv-muted">{si.name}</span>
             <Stat label="20日当前波动" value={vol1(ref.current)} tone={pctTone(ref.pctile)} />
             <Stat label="历史分位" value={pct0(ref.pctile)} sub="20日窗口" />
             <Stat label="历史最低" value={vol1(ref.p_min)} sub="20日窗口" />
@@ -183,27 +183,27 @@ export default function VolConeTab({ mk = "us" }) {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12, margin: "12px 0" }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>历史高位波动 Top 5（20日分位最高）</h3>
           {top.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name} · {vol1(r.current_vol)}</span></span>
-              <span className="neg">分位 {pct0(r.pctile)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name} · {vol1(r.current_vol)}</span></span>
+              <span className="tv-neg">分位 {pct0(r.pctile)}</span>
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>历史低位波动 Bottom 5（20日分位最低）</h3>
           {bottom.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name} · {vol1(r.current_vol)}</span></span>
-              <span className="pos">分位 {pct0(r.pctile)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name} · {vol1(r.current_vol)}</span></span>
+              <span className="tv-pos">分位 {pct0(r.pctile)}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全市场波动率锥排名 · 按 20 日历史分位降序（rank 1 = 当前最处于历史高位）</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -219,13 +219,13 @@ export default function VolConeTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td className={pctTone(r.pctile)}>{vol1(r.current_vol)}</td>
                   <td className={pctTone(r.pctile)}>{pct0(r.pctile)}</td>
                   <td className={r.slope != null && r.slope > 0 ? "neg" : r.slope != null && r.slope < 0 ? "" : "muted"}>{signedPct1(r.slope)}</td>
-                  <td className="muted">{r.n}</td>
+                  <td className="tv-muted">{r.n}</td>
                 </tr>
               ))}
             </tbody>

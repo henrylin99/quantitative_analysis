@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import EChart from '../charts/EChart'
 import StockPicker from '../components/StockPicker'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchThermometer, fetchValuation, type ThermometerResult, type ValuationResult } from '../api/insights'
 import { formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Thermometer, TrendingUp } from 'lucide-react'
 
 const METRICS = [
   { key: 'pe_ttm', label: 'PE(TTM)' },
@@ -140,34 +142,30 @@ export default function ValuationPage() {
     v == null ? '' : v >= 80 ? 'text-up' : v <= 20 ? 'text-down' : ''
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>估值分位</h2>
-          <p className="desc">单票估值历史分位 + 全市场估值温度计（daily_basic 2024 年起）</p>
-        </div>
-      </div>
-
+    <PageShell
+      title="估值分位"
+      subtitle="单票估值历史分位 + 全市场估值温度计（daily_basic 2024 年起）"
+    >
       {/* 市场温度计 */}
-      <div className="panel mb-3">
-        <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <h6 className="panel-title">
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             市场估值温度计
           </h6>
           {thermo && !thermo.error && (
-            <span className="text-faint" style={{ fontSize: 12 }}>
+            <span className="qt-text-faint" style={{ fontSize: 12 }}>
               {thermo.latest.date} · 中位PE {formatNumber(thermo.latest.pe, 2)} · 扩张分位 {formatNumber(thermo.latest.pe_pct, 1)}%
             </span>
           )}
         </div>
-        <div className="panel-body">
+        <div className="qt-panel-body">
           {tError ? (
             <ErrorState message={tError} onRetry={() => window.location.reload()} />
           ) : !thermo ? (
             <Loading />
           ) : thermo.error ? (
-            <EmptyState icon="🌡️" text={thermo.error} />
+            <EmptyState icon={Thermometer} title={thermo.error} />
           ) : (
             <EChart option={thermoOption!} height={360} />
           )}
@@ -175,8 +173,8 @@ export default function ValuationPage() {
       </div>
 
       {/* 单票估值 */}
-      <div className="panel">
-        <div className="panel-head">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
           <div style={{ minWidth: 260 }}>
             <StockPicker
               value={picking ? '' : tsCode}
@@ -189,12 +187,12 @@ export default function ValuationPage() {
               onClear={() => setPicking(true)}
             />
           </div>
-          <div className="seg" role="group">
+          <div className="qt-seg" role="group">
             {METRICS.map((m) => (
               <button
                 key={m.key}
                 type="button"
-                className={`seg-item ${metric === m.key ? 'active' : ''}`}
+                className={`qt-seg-item ${metric === m.key ? 'active' : ''}`}
                 onClick={() => setMetric(m.key)}
               >
                 {m.label}
@@ -202,27 +200,27 @@ export default function ValuationPage() {
             ))}
           </div>
         </div>
-        <div className="panel-body">
+        <div className="qt-panel-body">
           {vError ? (
             <ErrorState message={vError} onRetry={() => setTsCode(tsCode)} />
           ) : vLoading ? (
             <Loading />
           ) : !valuation || valuation.error ? (
-            <EmptyState icon="📈" text={valuation?.error ?? '选择股票查看估值历史'} />
+            <EmptyState icon={TrendingUp} title={valuation?.error ?? '选择股票查看估值历史'} />
           ) : (
             <>
-              <div className="stat-grid mb-3">
+              <div className="qt-kpistrip wrap mb-3">
                 {METRICS.map((m) => (
-                  <div className="stat" key={m.key}>
-                    <div className={`stat-value ${pctColor(valuation.percentiles[m.key])}`} style={{ fontSize: 20 }}>
+                  <div className="qt-kpi" key={m.key}>
+                    <div className={`qt-value ${pctColor(valuation.percentiles[m.key])}`} style={{ fontSize: 20 }}>
                       {formatNumber(valuation.percentiles[m.key], 1)}%
                     </div>
-                    <div className="stat-label">{m.label} 历史分位</div>
+                    <div className="qt-label">{m.label} 历史分位</div>
                     <div className="sub">当前 {formatNumber(valuation.current[m.key], 2) ?? '--'}</div>
                   </div>
                 ))}
               </div>
-              <div className="text-faint mb-2" style={{ fontSize: 12 }}>
+              <div className="qt-text-faint mb-2" style={{ fontSize: 12 }}>
                 {valuation.name ?? valuation.ts_code} · {valuation.start_date} ~ {valuation.end_date} · 分位按全历史（2024 起）
               </div>
               <EChart option={stockOption!} height={380} />
@@ -230,6 +228,6 @@ export default function ValuationPage() {
           )}
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }

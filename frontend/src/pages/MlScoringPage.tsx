@@ -6,8 +6,10 @@ import {
   scoreMlBased,
   type ScoreTopStock,
 } from '../api/mlFactor'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Star } from 'lucide-react'
 
 const FACTOR_LIST = ['momentum_5d', 'money_flow_strength', 'momentum_20d']
 const WEIGHTS = { momentum_5d: 0.4, money_flow_strength: 0.3, momentum_20d: 0.3 }
@@ -73,31 +75,27 @@ export default function MlScoringPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>股票评分</h2>
-          <p className="desc">因子加权打分 / 多模型集成打分 · Top-N 排名</p>
-        </div>
-      </div>
-
-      <div className="panel">
-        <div className="panel-body">
-          <div className="row g-3 align-items-end">
-            <div className="col-lg-3 col-md-6">
-              <label className="form-label">交易日期</label>
-              <input type="date" className="form-control" value={tradeDate} onChange={(e) => setTradeDate(e.target.value)} />
+    <PageShell
+      title="股票评分"
+      subtitle="因子加权打分 / 多模型集成打分 · Top-N 排名"
+    >
+      <div className="qt-panel">
+        <div className="qt-panel-body">
+          <div className="qt-grid qt-gap qt-items-end">
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <label className="qt-label">交易日期</label>
+              <input type="date" className="qt-input" value={tradeDate} onChange={(e) => setTradeDate(e.target.value)} />
             </div>
-            <div className="col-lg-3 col-md-6">
-              <label className="form-label">评分方法</label>
-              <select className="form-select" value={method} onChange={(e) => setMethod(e.target.value as 'factor_based' | 'ml_based')}>
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <label className="qt-label">评分方法</label>
+              <select className="qt-select" value={method} onChange={(e) => setMethod(e.target.value as 'factor_based' | 'ml_based')}>
                 <option value="factor_based">因子加权打分</option>
                 <option value="ml_based">ML 模型集成打分</option>
               </select>
             </div>
-            <div className="col-lg-3 col-md-6">
-              <label className="form-label">显示数量</label>
-              <select className="form-select" value={topN} onChange={(e) => setTopN(Number(e.target.value))}>
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <label className="qt-label">显示数量</label>
+              <select className="qt-select" value={topN} onChange={(e) => setTopN(Number(e.target.value))}>
                 {[50, 100, 200, 500].map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -105,8 +103,8 @@ export default function MlScoringPage() {
                 ))}
               </select>
             </div>
-            <div className="col-lg-3 col-md-6">
-              <button type="button" className="btn btn-primary w-100" disabled={loading} onClick={runScoring}>
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <button type="button" className="qt-btn primary qt-w-full" disabled={loading} onClick={runScoring}>
                 {loading ? '计算中…' : '⭐ 计算评分'}
               </button>
             </div>
@@ -124,17 +122,17 @@ export default function MlScoringPage() {
       {error && <ErrorState message={error} onRetry={runScoring} />}
 
       {rows && !loading && !error && (
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               评分结果
-              <span className="chip">Top {rows.length}{total != null ? ` · 共评分 ${total} 只` : ''}</span>
-              {usedFallback && <span className="alert-note py-1">预设因子当日无数据，已回退为全部可用因子等权</span>}
+              <span className="qt-chip">Top {rows.length}{total != null ? ` · 共评分 ${total} 只` : ''}</span>
+              {usedFallback && <span className="qt-alert-note py-1">预设因子当日无数据，已回退为全部可用因子等权</span>}
             </h6>
           </div>
-          <div className="panel-body tight table-container" style={{ maxHeight: 620 }}>
-            <table className="data-table">
+          <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 620 }}>
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>排名</th>
@@ -154,7 +152,7 @@ export default function MlScoringPage() {
                   return (
                     <tr key={r.ts_code}>
                       <td>
-                        <span className={`badge ${i < 10 ? 'text-bg-success' : i < 50 ? 'text-bg-primary' : i < 100 ? 'text-bg-warning' : 'text-bg-secondary'}`}>
+                        <span className={`qt-chip ${i < 10 ? 'ok' : i < 50 ? 'accent' : i < 100 ? 'warn' : ''}`}>
                           {r.rank ?? i + 1}
                         </span>
                       </td>
@@ -164,8 +162,8 @@ export default function MlScoringPage() {
                       <td style={{ fontWeight: 600 }}>{r.name ?? r.symbol ?? '--'}</td>
                       <td className="num">{formatNumber(score, 3)}</td>
                       <td>
-                        <div className="progress" style={{ height: 6 }}>
-                          <div className="progress-bar" style={{ width: `${Math.max(2, Math.min(100, (score ?? 0) * 20))}%` }} />
+                        <div className="qt-progress" style={{ height: 6 }}>
+                          <div className="qt-progress-bar" style={{ width: `${Math.max(2, Math.min(100, (score ?? 0) * 20))}%` }} />
                         </div>
                       </td>
                       <td className="num">{r.percentile_rank != null ? `${formatNumber(r.percentile_rank, 1)}%` : '--'}</td>
@@ -180,7 +178,7 @@ export default function MlScoringPage() {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={9}>
-                      <EmptyState icon="⭐" text="没有评分结果" />
+                      <EmptyState icon={Star} title="没有评分结果" />
                     </td>
                   </tr>
                 )}
@@ -191,8 +189,8 @@ export default function MlScoringPage() {
       )}
 
       {!rows && !loading && !error && (
-        <EmptyState icon="⭐" text="选择日期与评分方法，点击「计算评分」" />
+        <EmptyState icon={Star} title="选择日期与评分方法，点击「计算评分」" />
       )}
-    </div>
+    </PageShell>
   )
 }

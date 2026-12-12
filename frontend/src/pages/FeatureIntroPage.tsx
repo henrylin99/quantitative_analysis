@@ -1,3 +1,5 @@
+import { PageShell } from '../components/qt/PageShell'
+
 const fieldGroups = [
   {
     icon: '🪪',
@@ -58,8 +60,8 @@ const tips = [
 
 export default function FeatureIntroPage() {
   return (
-    <div>
-      <div className="hero">
+    <PageShell title="功能介绍">
+      <div className="qt-hero">
         <h1>「大宽表」是什么？</h1>
         <p>
           想象一张巨大的 Excel 表格：每一行是「一只股票 × 一个交易日」，每一列是一项指标。
@@ -67,33 +69,33 @@ export default function FeatureIntroPage() {
         </p>
       </div>
 
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat-value">1 行</div>
-          <div className="stat-label">= 一只股票 × 一天</div>
+      <div className="qt-kpistrip wrap">
+        <div className="qt-kpi">
+          <div className="qt-value">1 行</div>
+          <div className="qt-label">= 一只股票 × 一天</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">≈5500</div>
-          <div className="stat-label">只 A 股</div>
+        <div className="qt-kpi">
+          <div className="qt-value">≈5500</div>
+          <div className="qt-label">只 A 股</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">100+</div>
-          <div className="stat-label">项指标列</div>
+        <div className="qt-kpi">
+          <div className="qt-value">100+</div>
+          <div className="qt-label">项指标列</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">每日</div>
-          <div className="stat-label">收盘后更新</div>
+        <div className="qt-kpi">
+          <div className="qt-value">每日</div>
+          <div className="qt-label">收盘后更新</div>
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             表里都有什么？
           </h6>
         </div>
-        <div className="panel-body">
+        <div className="qt-panel-body">
           <div className="tile-grid">
             {fieldGroups.map((g) => (
               <div className="tile" key={g.title}>
@@ -107,14 +109,14 @@ export default function FeatureIntroPage() {
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             这张表怎么帮你？
           </h6>
         </div>
-        <div className="panel-body">
+        <div className="qt-panel-body">
           <div className="tile-grid">
             {usages.map((u) => (
               <div className="tile" key={u.title}>
@@ -127,24 +129,24 @@ export default function FeatureIntroPage() {
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             使用小提示
           </h6>
         </div>
-        <div className="panel-body d-flex flex-column gap-2">
+        <div className="qt-panel-body qt-flex qt-flex-col gap-2">
           {tips.map((t) => (
-            <div className="alert-note" key={t}>
+            <div className="qt-alert-note" key={t}>
               💡 {t}
             </div>
           ))}
-          <div className="alert-note" style={{ opacity: 0.85 }}>
+          <div className="qt-alert-note" style={{ opacity: 0.85 }}>
             📚 更完整的字段说明见仓库文档 <code>docs/宽表数据字典.md</code>。市场有风险，投资需谨慎；本系统仅用于数据研究与学习交流。
           </div>
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }

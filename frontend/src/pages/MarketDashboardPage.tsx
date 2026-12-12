@@ -1,10 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, RefreshCw, TrendingUp } from 'lucide-react'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { fetchDashboard, fetchIndices, type BoardRow } from '../api/market'
-import { StockLink } from '../components/stock/StockLink'
-import { Card, Delta, KpiCell, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
-import { cn } from '../lib/cn'
+import { DataTable, PageShell, Panel, type DataTableColumn } from '../components/qt'
 
 function yi(amountYuan: number | null | undefined): string {
   if (amountYuan === null || amountYuan === undefined) return '--'
@@ -19,30 +17,54 @@ const INDEX_NAMES: Record<string, string> = {
   '000300.SH': '沪深300',
 }
 
-function BoardTable({ rows, metric }: { rows: BoardRow[]; metric: 'pct' | 'amount' }) {
-  return (
-    <table className="w-full border-collapse text-xs">
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.ts_code} className="border-t border-line/60 first:border-t-0 hover:bg-elevated/60">
-            <td className="max-w-[10rem] truncate px-3 py-1.5">
-              <StockLink code={row.ts_code} name={row.name} className="max-w-full" />
-            </td>
-            <td className="num px-2 py-1.5 text-right text-fg-secondary">{row.price ?? '--'}</td>
-            <td className="px-3 py-1.5 text-right">
-              {metric === 'pct' ? (
-                <Delta value={row.pct_chg} />
-              ) : (
-                <span className="num text-fg-secondary">{yi(row.amount_yuan)}</span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
+function tone(value: number | null | undefined): 'up' | 'down' | 'neutral' {
+  if (value == null || value === 0) return 'neutral'
+  return value > 0 ? 'up' : 'down'
 }
 
+const boardColumns: DataTableColumn<BoardRow>[] = [
+  {
+    key: 'code',
+    header: '代码',
+    sticky: true,
+    render: (row) => (
+      <Link to={`/stock/${row.ts_code}`} style={{ color: 'hsl(var(--qt-accent))' }}>
+        {row.ts_code}
+      </Link>
+    ),
+  },
+  { key: 'name', header: '名称', render: (row) => row.name ?? '--' },
+  {
+    key: 'price',
+    header: '现价',
+    numeric: true,
+    render: (row) => (row.price == null ? '--' : row.price.toFixed(2)),
+  },
+  {
+    key: 'pct',
+    header: '涨跌幅',
+    numeric: true,
+    render: (row) => {
+      const value = row.pct_chg
+      if (value == null) return '--'
+      const t = tone(value)
+      return (
+        <span className={'qt-delta' + t}>
+          {t === 'up' ? '▲' : t === 'down' ? '▼' : ''}
+          {Math.abs(value).toFixed(2)}%
+        </span>
+      )
+    },
+  },
+  {
+    key: 'amount',
+    header: '成交额',
+    numeric: true,
+    render: (row) => yi(row.amount_yuan),
+  },
+]
+
+/** 市场看板：宽度条 + 涨跌分布 + 三榜 */
 export default function MarketDashboardPage() {
   const dashboardQuery = useQuery({
     queryKey: ['market', 'dashboard'],
@@ -58,161 +80,166 @@ export default function MarketDashboardPage() {
   const data = dashboardQuery.data
   const indices = indexQuery.data?.indices ?? []
   const breadth = data?.breadth
-  const maxDist = Math.max(1, ...(data?.distribution ?? []).map((d) => d.count))
+  const maxDist = Math.max(1, ...(data?.distribution ?? []).map((item) => item.count))
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="市场看板（数据来源--同花顺）"
-        subtitle={
-          data?.source === 'local_parquet'
-            ? `实时源不可用 · 展示本地数据 ${data.as_of ?? ''}`
-            : data?.server_ts
-              ? `扶摇实时快照 · ${new Date(data.server_ts).toLocaleTimeString('zh-CN', { hour12: false })}`
-              : '扶摇实时快照 · 30s 自动刷新'
-        }
-        right={
-          <>
-            {data?.degraded ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-warning/25 bg-warning/12 px-2 py-0.5 text-2xs text-warning">
-                <AlertTriangle size={11} /> 降级模式
-              </span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => dashboardQuery.refetch()}
-              className="inline-flex items-center gap-1.5 rounded-btn border border-line px-2.5 py-1 text-xs text-fg-secondary transition-colors hover:bg-elevated hover:text-fg-primary"
-            >
-              <RefreshCw size={12} className={dashboardQuery.isFetching ? 'animate-spin' : ''} /> 刷新
-            </button>
-          </>
-        }
-      />
+    <PageShell
+      title="市场看板"
+      subtitle={
+        data?.source === 'local_parquet'
+          ? `实时源不可用 · 展示本地数据 ${data.as_of ?? ''}`
+          : data?.server_ts
+            ? `扶摇实时快照 · ${new Date(data.server_ts).toLocaleTimeString('zh-CN', { hour12: false })}`
+            : '扶摇实时快照 · 30s 自动刷新'
+      }
+      actions={
+        <>
+          {data?.degraded ? (
+            <span className="qt-chip warn">
+              <AlertTriangle size={11} /> 降级模式
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="qt-btn"
+            onClick={() => {
+              dashboardQuery.refetch()
+              indexQuery.refetch()
+            }}
+          >
+            <RefreshCw size={12} className={dashboardQuery.isFetching ? 'animate-spin' : ''} /> 刷新
+          </button>
+        </>
+      }
+      kpis={[
+        { label: '上涨', value: breadth?.up ?? '--', tone: 'up' },
+        { label: '下跌', value: breadth?.down ?? '--', tone: 'down' },
+        { label: '平盘', value: breadth?.flat ?? '--' },
+        { label: '涨停', value: breadth?.limit_up ?? '--', tone: 'up' },
+        { label: '跌停', value: breadth?.limit_down ?? '--', tone: 'down' },
+        { label: '总成交', value: yi(data?.total_amount_yuan) },
+      ]}
+      status={
+        <>
+          <span>
+            指数 <b>{indices.length}</b> 条
+          </span>
+          <span>
+            覆盖 <b>{breadth?.total ?? '--'}</b> 只
+          </span>
+          <span>数据源 {data?.source === 'fuyao' ? '扶摇实时' : data?.source === 'local_parquet' ? '本地 Parquet' : '待就绪'}</span>
+        </>
+      }
+    >
+      {dashboardQuery.isError ? (
+        <div className="qt-chip warn" style={{ alignSelf: 'flex-start' }}>
+          <AlertTriangle size={11} /> 看板加载失败：{(dashboardQuery.error as Error)?.message ?? '未知错误'}
+          <button type="button" className="qt-btn" style={{ height: 20 }} onClick={() => dashboardQuery.refetch()}>
+            重试
+          </button>
+        </div>
+      ) : null}
 
-      <div className="space-y-1.5 p-1.5">
-        {/* 指数 ticker 行 */}
-        <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4">
-          {(indices.length
-            ? indices
-            : [null, null, null, null]
-          ).map((quote, i) => (
-            <Card key={quote?.ts_code ?? `idx-${i}`} className="px-3 py-2">
-              {quote ? (
-                <>
-                  <div className="text-xs text-fg-muted">{INDEX_NAMES[quote.ts_code] ?? quote.ts_code}</div>
-                  <div className="mt-0.5 flex items-baseline justify-between">
-                    <span className="num text-base font-semibold">{quote.last_price?.toFixed(2) ?? '--'}</span>
-                    <Delta value={quote.pct_chg} />
+      <div className="qt-grid">
+        <Panel title="指数" className="col-span-12 xl:col-span-4" tight>
+          <div style={{ padding: '4px 0' }}>
+            {(indices.length ? indices : [null, null, null, null]).map((quote, index) => (
+              <div
+                key={quote?.ts_code ?? `idx-${index}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 8,
+                  padding: '5px 10px',
+                  borderBottom: '1px solid hsl(var(--qt-line) / .4)',
+                }}
+              >
+                <span style={{ fontSize: 12, color: 'hsl(var(--qt-fg-2))' }}>
+                  {quote ? INDEX_NAMES[quote.ts_code] ?? quote.ts_code : '—'}
+                </span>
+                {quote ? (
+                  <>
+                    <span className="num" style={{ marginLeft: 'auto', fontSize: 13 }}>
+                      {quote.last_price?.toFixed(2) ?? '--'}
+                    </span>
+                    <span className={'qt-delta' + tone(quote.pct_chg)}>
+                      {quote.pct_chg == null
+                        ? '--'
+                        : `${quote.pct_chg > 0 ? '▲' : quote.pct_chg < 0 ? '▼' : ''}${Math.abs(quote.pct_chg).toFixed(2)}%`}
+                    </span>
+                  </>
+                ) : (
+                  <span className="num" style={{ marginLeft: 'auto' }}>
+                    --
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title="涨跌分布" hint="涨幅区间 · 家数" className="col-span-12 xl:col-span-8">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '2px 16px' }}>
+            {(data?.distribution ?? []).map((bucket) => {
+              const negative = bucket.bucket.startsWith('<') || bucket.bucket.startsWith('-')
+              return (
+                <div key={bucket.bucket} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="num" style={{ width: 64, fontSize: 11, color: 'hsl(var(--qt-fg-3))' }}>
+                    {bucket.bucket}
+                  </span>
+                  <div style={{ height: 10, flex: 1, background: 'hsl(var(--qt-raised))', borderRadius: 2, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${(bucket.count / maxDist) * 100}%`,
+                        background: negative ? 'hsl(var(--qt-down) / .8)' : 'hsl(var(--qt-up) / .8)',
+                      }}
+                    />
                   </div>
-                </>
-              ) : (
-                <div className="h-10 animate-pulse rounded-sm bg-elevated" />
-              )}
-            </Card>
-          ))}
-        </div>
-
-        {dashboardQuery.isError ? (
-          <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs text-danger">
-            看板加载失败：{(dashboardQuery.error as Error)?.message ?? '未知错误'}
-            <button type="button" className="ml-2 underline" onClick={() => dashboardQuery.refetch()}>
-              重试
-            </button>
-          </Card>
-        ) : null}
-
-        {/* 市场宽度 KPI 行 */}
-        <div className="grid grid-cols-3 gap-1.5 md:grid-cols-6">
-          {breadth ? (
-            <>
-              <KpiCell label="上涨" value={breadth.up} tone="bull" sub={`${((breadth.up / (breadth.total || 1)) * 100).toFixed(1)}%`} />
-              <KpiCell label="下跌" value={breadth.down} tone="bear" sub={`${((breadth.down / (breadth.total || 1)) * 100).toFixed(1)}%`} />
-              <KpiCell label="平盘" value={breadth.flat} />
-              <KpiCell label="涨停(近)" value={breadth.limit_up} tone="bull" />
-              <KpiCell label="跌停(近)" value={breadth.limit_down} tone="bear" />
-              <KpiCell label="总成交" value={yi(data?.total_amount_yuan)} />
-            </>
-          ) : (
-            Array.from({ length: 6 }).map((_, i) => <KpiCell key={i} label="—" value="—" />)
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-[1fr_16rem]">
-          {/* 左列：分布 + 榜单 */}
-          <div className="space-y-1.5">
-            <Card>
-              <SectionTitle icon={<Activity size={13} />} title="涨跌分布" hint="涨幅区间 · 家数" />
-              <div className="space-y-1 px-3 pb-3">
-                {(data?.distribution ?? []).map((bucket) => {
-                  const negative = bucket.bucket.startsWith('<') || bucket.bucket.startsWith('-')
-                  return (
-                    <div key={bucket.bucket} className="flex items-center gap-2">
-                      <span className="num w-20 shrink-0 text-2xs text-fg-muted">{bucket.bucket}</span>
-                      <div className="h-3 flex-1 overflow-hidden rounded-sm bg-elevated/60">
-                        <div
-                          className={cn('h-full rounded-sm', negative ? 'bg-bear/70' : 'bg-bull/70')}
-                          style={{ width: `${(bucket.count / maxDist) * 100}%` }}
-                        />
-                      </div>
-                      <span className="num w-10 shrink-0 text-right text-2xs">{bucket.count}</span>
-                    </div>
-                  )
-                })}
-                {dashboardQuery.isLoading ? <SkeletonRows rows={5} /> : null}
-              </div>
-            </Card>
-
-            <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-3">
-              <Card>
-                <SectionTitle icon={<ArrowUpRight size={13} />} title="涨幅榜" />
-                {dashboardQuery.isLoading ? (
-                  <SkeletonRows rows={6} />
-                ) : (
-                  <BoardTable rows={data?.top_gainers ?? []} metric="pct" />
-                )}
-              </Card>
-              <Card>
-                <SectionTitle icon={<ArrowDownRight size={13} />} title="跌幅榜" />
-                {dashboardQuery.isLoading ? (
-                  <SkeletonRows rows={6} />
-                ) : (
-                  <BoardTable rows={data?.top_losers ?? []} metric="pct" />
-                )}
-              </Card>
-              <Card>
-                <SectionTitle icon={<TrendingUp size={13} />} title="成交额榜" />
-                {dashboardQuery.isLoading ? (
-                  <SkeletonRows rows={6} />
-                ) : (
-                  <BoardTable rows={data?.top_amount ?? []} metric="amount" />
-                )}
-              </Card>
-            </div>
+                  <span className="num" style={{ width: 34, textAlign: 'right', fontSize: 11 }}>
+                    {bucket.count}
+                  </span>
+                </div>
+              )
+            })}
           </div>
+        </Panel>
 
-          {/* 右列 aside：窄屏随主列排布，桌面端吸顶跟随，避免底部留大片空白 */}
-          <div className="space-y-1.5 xl:sticky xl:top-4 xl:self-start">
-            <Card>
-              <SectionTitle title="龙虎榜" hint="最近发布" />
-              <div className="px-3 pb-3 text-xs leading-6 text-fg-secondary">
-                <p>机构/游资席位龙虎榜与盘前竞价风向标。</p>
-                <Link to="/market/dragon-tiger" className="text-accent hover:underline">
-                  → 前往龙虎榜页查看
-                </Link>
-              </div>
-            </Card>
-            <Card>
-              <SectionTitle title="数据源状态" />
-              <div className="px-3 pb-3 text-xs leading-6 text-fg-secondary">
-                <p>tushare / 扶摇 / TickFlow 的配置与健康探测。</p>
-                <Link to="/datasources" className="text-accent hover:underline">
-                  → 数据源中心
-                </Link>
-              </div>
-            </Card>
-          </div>
-        </div>
+        <Panel title="涨幅榜" className="col-span-12 lg:col-span-4" tight>
+          <DataTable columns={boardColumns} rows={data?.top_gainers ?? []} rowKey={(row) => row.ts_code} empty="暂无数据" />
+        </Panel>
+        <Panel title="跌幅榜" className="col-span-12 lg:col-span-4" tight>
+          <DataTable columns={boardColumns} rows={data?.top_losers ?? []} rowKey={(row) => row.ts_code} empty="暂无数据" />
+        </Panel>
+        <Panel title="成交额榜" className="col-span-12 lg:col-span-4" tight>
+          <DataTable columns={boardColumns} rows={data?.top_amount ?? []} rowKey={(row) => row.ts_code} empty="暂无数据" />
+        </Panel>
+
+        <Panel title="龙虎榜" className="col-span-12 lg:col-span-4">
+          <p style={{ fontSize: 12, color: 'hsl(var(--qt-fg-2))', margin: '0 0 6px' }}>
+            机构 / 游资席位龙虎榜与盘前竞价风向标。
+          </p>
+          <Link to="/market/dragon-tiger" style={{ fontSize: 11.5, color: 'hsl(var(--qt-accent))' }}>
+            → 前往龙虎榜页
+          </Link>
+        </Panel>
+        <Panel title="数据源状态" className="col-span-12 lg:col-span-4">
+          <p style={{ fontSize: 12, color: 'hsl(var(--qt-fg-2))', margin: '0 0 6px' }}>
+            tushare / 扶摇 / TickFlow 的配置与健康探测。
+          </p>
+          <Link to="/datasources" style={{ fontSize: 11.5, color: 'hsl(var(--qt-accent))' }}>
+            → 数据源中心
+          </Link>
+        </Panel>
+        <Panel title="板块热力" className="col-span-12 lg:col-span-4">
+          <p style={{ fontSize: 12, color: 'hsl(var(--qt-fg-2))', margin: '0 0 6px' }}>
+            行业 / 概念市值与涨跌分布，点击可下钻个股。
+          </p>
+          <Link to="/market/concepts" style={{ fontSize: 11.5, color: 'hsl(var(--qt-accent))' }}>
+            → 概念分析
+          </Link>
+        </Panel>
       </div>
-    </div>
+    </PageShell>
   )
 }

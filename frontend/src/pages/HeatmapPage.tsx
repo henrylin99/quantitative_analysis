@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import EChart from '../charts/EChart'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchHeatmap, type HeatmapSector, type HeatmapStock } from '../api/trial'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatNumber, formatPercent, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Flame } from 'lucide-react'
 
 type SortMode = 'pct' | 'mv'
 
@@ -94,25 +96,20 @@ export default function HeatmapPage() {
   const selectedSector = data?.sectors.find((s) => s.name === selected)
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>板块热力图</h2>
-          <p className="desc">
-            行业市值与涨跌幅分布 · 交易日 <code>{data?.trade_date ?? '--'}</code>
-          </p>
-        </div>
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <div className="seg" role="group">
-            <button type="button" className={`seg-item ${sortMode === 'pct' ? 'active' : ''}`} onClick={() => setSortMode('pct')}>
+    <PageShell
+      title="板块热力图"
+      actions={<>
+<div className="qt-flex qt-items-center gap-2 flex-wrap">
+          <div className="qt-seg" role="group">
+            <button type="button" className={`qt-seg-item ${sortMode === 'pct' ? 'active' : ''}`} onClick={() => setSortMode('pct')}>
               涨跌幅排序
             </button>
-            <button type="button" className={`seg-item ${sortMode === 'mv' ? 'active' : ''}`} onClick={() => setSortMode('mv')}>
+            <button type="button" className={`qt-seg-item ${sortMode === 'mv' ? 'active' : ''}`} onClick={() => setSortMode('mv')}>
               市值排序
             </button>
           </div>
           <div
-            className="d-flex align-items-center gap-1"
+            className="qt-flex qt-items-center gap-1"
             style={{ fontSize: 11.5, color: 'var(--text-faint)' }}
             aria-hidden
           >
@@ -129,15 +126,15 @@ export default function HeatmapPage() {
             涨
           </div>
         </div>
-      </div>
-
+</>}
+    >
       {loading && <Loading text="读取大宽表并聚合行业..." />}
       {error && <ErrorState message={error} onRetry={load} />}
 
       {data && !loading && !error && (
         <>
-          <div className="panel">
-            <div className="panel-body">
+          <div className="qt-panel">
+            <div className="qt-panel-body">
               {option ? (
                 <EChart
                   option={option}
@@ -148,28 +145,28 @@ export default function HeatmapPage() {
                   }}
                 />
               ) : (
-                <EmptyState icon="🔥" text="暂无板块数据" />
+                <EmptyState icon={Flame} title="暂无板块数据" />
               )}
             </div>
           </div>
 
           {selected && selectedSector && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   {selected}
-                  <span className="chip">{detailStocks.length} 只</span>
+                  <span className="qt-chip">{detailStocks.length} 只</span>
                   <span className={`delta ${selectedSector.avg_pct_chg >= 0 ? 'up' : 'down'}`}>
                     加权 {formatPercent(selectedSector.avg_pct_chg)}
                   </span>
                 </h6>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setSelected(null)}>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setSelected(null)}>
                   关闭 ×
                 </button>
               </div>
-              <div className="panel-body tight table-container" style={{ maxHeight: 480 }}>
-                <table className="data-table">
+              <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 480 }}>
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>名称</th>
@@ -201,6 +198,6 @@ export default function HeatmapPage() {
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

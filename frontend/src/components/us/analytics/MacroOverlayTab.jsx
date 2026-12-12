@@ -76,12 +76,12 @@ export default function MacroOverlayTab() {
     }).slice(0, 20);
   }, [rows, sortBy]);
 
-  if (err) return <div className="spinner">宏观数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载宏观数据中…</div>;
+  if (err) return <div className="tv-spinner">宏观数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载宏观数据中…</div>;
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         宏观背景（VIX / 标普500 / 美元指数 / 美债10Y）+ 全池个股对宏观因子的敏感度
         （β，重叠 {data.sensitivity?.n_days ?? 0} 个交易日）。
         <b> β_VIX</b> 几乎全为负（恐慌时下跌，越负越敏感）；<b>β_SPX</b> 为市场贝塔
@@ -109,7 +109,7 @@ export default function MacroOverlayTab() {
       </div>
 
       {/* 市场中位 β + 分类计数 */}
-      <div className="stats" style={{ marginTop: 12 }}>
+      <div className="tv-stats" style={{ marginTop: 12 }}>
         <Stat label="市场中位 β_VIX" value={fmtBeta(med.vix)} tone="neg" sub="波动敏感度" />
         <Stat label="市场中位 β_SPX" value={fmtBeta(med.spx)} sub="市场贝塔" />
         <Stat label="市场中位 β_DXY" value={fmtBeta(med.dxy)} sub="美元敏感度" />
@@ -121,7 +121,7 @@ export default function MacroOverlayTab() {
       </div>
 
       {/* 敏感度排名表 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>
           宏观敏感度排名 Top 20 ·
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ marginLeft: 8 }}>
@@ -133,7 +133,7 @@ export default function MacroOverlayTab() {
             <thead><tr><th>#</th><th>标的</th><th>分类</th><th>β_VIX</th><th>β_SPX</th><th>β_DXY</th></tr></thead>
             <tbody>
               {ranked.length === 0 && (
-                <tr><td colSpan={6} className="muted" style={{ textAlign: "center", padding: 16 }}>
+                <tr><td colSpan={6} className="tv-muted" style={{ textAlign: "center", padding: 16 }}>
                   无敏感度数据（宏观与个股重叠交易日不足）。
                 </td></tr>
               )}
@@ -142,9 +142,9 @@ export default function MacroOverlayTab() {
                 return (
                   <tr key={r.symbol}>
                     <td>{i + 1}</td>
-                    <td><b>{r.symbol}</b> <span className="muted">{r.name}</span></td>
+                    <td><b>{r.symbol}</b> <span className="tv-muted">{r.name}</span></td>
                     <td className={c.tone}>{c.label}</td>
-                    <td className="neg">{fmtBeta(r.beta_vix)}</td>
+                    <td className="tv-neg">{fmtBeta(r.beta_vix)}</td>
                     <td className={Number(r.beta_spx) > 1 ? "neg" : Number(r.beta_spx) < 0.7 ? "pos" : ""}>{fmtBeta(r.beta_spx)}</td>
                     <td className={Number(r.beta_dxy) > 0 ? "pos" : "neg"}>{fmtBeta(r.beta_dxy)}</td>
                   </tr>
@@ -153,7 +153,7 @@ export default function MacroOverlayTab() {
             </tbody>
           </table>
         </div>
-        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 6 }}>
           按所选 β 降序取前 20（β_VIX 按 |β| 排）。分类口径：进攻高弹性 = 高市场贝塔叠加强负波动敏感；
           防御 = 低市场贝塔；逆周期 = 市场贝塔非正。β 值基于日收益率回归，重叠不足 40 交易日的标的为 —。
         </div>

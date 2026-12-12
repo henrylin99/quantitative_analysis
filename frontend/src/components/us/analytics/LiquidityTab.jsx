@@ -27,10 +27,10 @@ function regime(stats) {
 
 function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
@@ -42,7 +42,7 @@ function CsTable({ title, tone, rows }) {
       <div className={tone} style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{title}</div>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
         <thead>
-          <tr className="muted">
+          <tr className="tv-muted">
             <th style={{ textAlign: "left", padding: "2px 4px" }}>标的</th>
             <th style={{ textAlign: "right", padding: "2px 4px" }}>冲击/$1B</th>
             <th style={{ textAlign: "right", padding: "2px 4px" }}>日均成交</th>
@@ -85,8 +85,8 @@ export default function LiquidityTab({ mk = "us" }) {
     vol: zScoreLine(toLine(data.mkt_vol_series)),
   } : null), [data]);
 
-  if (err) return <div className="card neg" style={{ fontSize: 13 }}>流动性数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载流动性数据中…</div>;
+  if (err) return <div className="tv-card tv-neg" style={{ fontSize: 13 }}>流动性数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载流动性数据中…</div>;
 
   const illiqLine = toLine(data.market_illiq_series);
   const band = (key) => (data.illiq_pcts?.[key] == null ? []
@@ -100,7 +100,7 @@ export default function LiquidityTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         流动性 / 交易成本（{data.n_names} 只标的，{data.n_days} 个交易日，滚动 {data.window} 日）。
         回答「<b>现在交易贵不贵、谁最难进出</b>」。Amihud = mean(|r| ÷ 美元成交额)，
         单位 = 每 $1B 成交的价格冲击（收益率）；值越大交易越贵。市场口径取截面中位数（对薄票长尾稳健）。
@@ -108,10 +108,10 @@ export default function LiquidityTab({ mk = "us" }) {
 
       <div className={`card ${reg.tone}`} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <div style={{ fontSize: 26, fontWeight: 700 }} className={reg.tone}>{reg.label}</div>
-        <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
+        <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
       </div>
 
-      <div className="stats" style={{ flexWrap: "wrap" }}>
+      <div className="tv-stats" style={{ flexWrap: "wrap" }}>
         <Stat label="市场非流动性" value={`${il3(data.market_illiq)} / $1B`}
           tone={ilP != null ? (ilP >= 0.67 ? "neg" : ilP < 0.33 ? "pos" : "") : ""}
           sub={`全历史 ${pct0(data.market_illiq_pctile)} 分位`} />
@@ -126,7 +126,7 @@ export default function LiquidityTab({ mk = "us" }) {
           sub={best ? `${il3(best.illiq)} / $1B · ${dvol(best.dvol)}/日` : ""} />
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>市场非流动性（Amihud，截面中位数）· 全历史分位带</h3>
         <LineChart series={[
           { data: illiqLine, color: "#ef5350", lineWidth: 2 },
@@ -134,40 +134,40 @@ export default function LiquidityTab({ mk = "us" }) {
           { data: band("p50"), color: "rgba(154,166,178,0.4)", lineWidth: 1 },
           { data: band("p25"), color: "rgba(102,187,106,0.4)", lineWidth: 1 },
         ]} height={210} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           红线=市场非流动性；灰=全历史中位、绿=25% 分位（宽裕）、暗红=75% 分位（紧张）。
           飙升 = 交易成本恶化（危机/恐慌）。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>流动性-波动 nexus（标准化叠加）</h3>
         {nexusLine && nexusLine.illiq.length > 1 ? (
           <LineChart series={[
             { data: nexusLine.illiq, color: "#ef5350", lineWidth: 2 },
             { data: nexusLine.vol, color: "#ab47bc", lineWidth: 1.5 },
           ]} height={210} />
-        ) : <div className="muted" style={{ fontSize: 11 }}>数据不足</div>}
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        ) : <div className="tv-muted" style={{ fontSize: 11 }}>数据不足</div>}
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           两条线均标准化为均值 0/标准差 1。红=非流动性、紫=波动率。同向上行 = 流动性-波动耦合
           （corr_illiq_vol 正）——最需要流动性时，冲击与波动齐升。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>截面：最差 vs 最好流动性标的（全历史均值）</h3>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginTop: 4 }}>
           <CsTable title="▲ 最差流动性（冲击最高，交易最贵）" tone="neg" rows={data.most_illiquid} />
           <CsTable title="▼ 最好流动性（冲击最低，交易最便宜）" tone="pos" rows={data.most_liquid} />
         </div>
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           左=非流动性最高（小盘/薄量）；右=非流动性最低（大盘/厚量）。冲击随美元成交额递减——规模与流动性同向。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <b>口径说明</b>
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           Amihud = |收益| ÷ 美元成交额 的滚动均值（逐票滚动 {data.window} 日、截面取中位数），
           数值 ×1e9 缩放。流动性-波动相关性 {signed(data.corr_illiq_vol, 3)}：越接近 +1，
           「波动来时交易越贵」越显著（与有效下注数的负相关互为表里）。

@@ -152,20 +152,20 @@ export default function UsHeatmapPage() {
           <button className={sortBy === "cap" ? "active" : ""} onClick={() => setSortBy("cap")}>按市值</button>
           <button className={sortBy === "pct" ? "active" : ""} onClick={() => setSortBy("pct")}>按涨跌幅</button>
         </div>
-        <span className="muted">配色</span>
+        <span className="tv-muted">配色</span>
         <div className="group">
           {COLOR_MODES.map((m) => (
             <button key={m.key} className={colorBy === m.key ? "active" : ""} onClick={() => setColorBy(m.key)}>{m.label}</button>
           ))}
         </div>
         {stats && (
-          <span className="muted" style={{ marginLeft: "auto" }}>
-            全市场 <span className="pos">↑{stats.adv}</span> · <span className="neg">↓{stats.dec}</span> · 均值 <b className={stats.avg >= 0 ? "pos" : "neg"}>{fmtPct(stats.avg)}</b>
+          <span className="tv-muted" style={{ marginLeft: "auto" }}>
+            全市场 <span className="tv-pos">↑{stats.adv}</span> · <span className="tv-neg">↓{stats.dec}</span> · 均值 <b className={stats.avg >= 0 ? "pos" : "neg"}>{fmtPct(stats.avg)}</b>
           </span>
         )}
       </div>
 
-      <div className="card" style={{ padding: 10 }}>
+      <div className="tv-card" style={{ padding: 10 }}>
         <div ref={wrapRef} style={{ position: "relative", width: "100%", height: size.h || 480 }}>
           {rects.map((r) => {
             const area = r.width * r.height;
@@ -183,21 +183,21 @@ export default function UsHeatmapPage() {
               </div>
             );
           })}
-          {!rects.length && <div className="spinner">…</div>}
+          {!rects.length && <div className="tv-spinner">…</div>}
         </div>
 
         <div className="heatmap-legend">
-          <span className="muted">{legend.left}</span>
+          <span className="tv-muted">{legend.left}</span>
           <span style={{ width: 130, height: 10, background: legend.grad, borderRadius: 3, display: "inline-block", verticalAlign: "middle", margin: "0 8px" }} />
-          <span className="muted">{legend.right}</span>
-          <span className="muted" style={{ marginLeft: 12 }}>块大小 = {sortBy === "cap" ? "市值" : "|涨跌|"} · 颜色 = {COLOR_MODES.find((m) => m.key === colorBy)?.label} · 点击进个股详情</span>
+          <span className="tv-muted">{legend.right}</span>
+          <span className="tv-muted" style={{ marginLeft: 12 }}>块大小 = {sortBy === "cap" ? "市值" : "|涨跌|"} · 颜色 = {COLOR_MODES.find((m) => m.key === colorBy)?.label} · 点击进个股详情</span>
         </div>
       </div>
 
       {b && (
-        <div className="card" style={{ padding: 14, marginTop: 12 }}>
+        <div className="tv-card" style={{ padding: 14, marginTop: 12 }}>
           <h3 style={{ margin: "0 0 12px", fontSize: 14 }}>
-            市场宽度 <span className="muted">Advance/Decline · 上涨/下跌成交量 · 宽度信号(参与度≥70% 且 成交量确认)</span>
+            市场宽度 <span className="tv-muted">Advance/Decline · 上涨/下跌成交量 · 宽度信号(参与度≥70% 且 成交量确认)</span>
           </h3>
 
           {/* advance/decline stacked bar */}
@@ -207,37 +207,37 @@ export default function UsHeatmapPage() {
               <span style={{ width: `${(1 - b.advPct - b.decPct) * 100}%`, background: "#4a525a" }} />
               <span style={{ width: `${b.decPct * 100}%`, background: "#ef5350" }} />
             </div>
-            <span className="muted">涨跌比 <b style={{ color: "#e0e6ed" }} data-bread-adr={b.adRatio === Infinity ? "inf" : b.adRatio.toFixed(2)}>{b.adRatio === Infinity ? "∞" : b.adRatio.toFixed(2)} : 1</b></span>
+            <span className="tv-muted">涨跌比 <b style={{ color: "#e0e6ed" }} data-bread-adr={b.adRatio === Infinity ? "inf" : b.adRatio.toFixed(2)}>{b.adRatio === Infinity ? "∞" : b.adRatio.toFixed(2)} : 1</b></span>
           </div>
           <div style={{ display: "flex", gap: 22, flexWrap: "wrap", fontSize: 13, marginBottom: 14 }}>
-            <span data-bread-adv={b.advancing}><span className="pos">▲ {b.advancing}</span> ({(b.advPct * 100).toFixed(0)}%)</span>
-            <span data-bread-dec={b.declining}><span className="neg">▼ {b.declining}</span> ({(b.decPct * 100).toFixed(0)}%)</span>
-            <span className="muted">平盘 {b.unchanged}</span>
-            <span className="muted">均值 <b style={{ color: b.meanPct >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(b.meanPct)}</b></span>
-            <span className="muted">中位 <b style={{ color: b.medianPct >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(b.medianPct)}</b></span>
+            <span data-bread-adv={b.advancing}><span className="tv-pos">▲ {b.advancing}</span> ({(b.advPct * 100).toFixed(0)}%)</span>
+            <span data-bread-dec={b.declining}><span className="tv-neg">▼ {b.declining}</span> ({(b.decPct * 100).toFixed(0)}%)</span>
+            <span className="tv-muted">平盘 {b.unchanged}</span>
+            <span className="tv-muted">均值 <b style={{ color: b.meanPct >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(b.meanPct)}</b></span>
+            <span className="tv-muted">中位 <b style={{ color: b.medianPct >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(b.medianPct)}</b></span>
           </div>
 
           {/* up/down volume bar */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-            <span className="muted" style={{ width: 76 }}>上涨成交量</span>
+            <span className="tv-muted" style={{ width: 76 }}>上涨成交量</span>
             <div style={{ flex: 1, height: 12, borderRadius: 4, overflow: "hidden", display: "flex", background: "#1e2429" }}>
               <span style={{ width: `${b.upVolPct * 100}%`, background: "#26a69a" }} />
               <span style={{ width: `${(1 - b.upVolPct) * 100}%`, background: "#ef5350" }} />
             </div>
-            <b className="pos" data-bread-upvol={(b.upVolPct * 100).toFixed(0)}>{(b.upVolPct * 100).toFixed(0)}%</b>
+            <b className="tv-pos" data-bread-upvol={(b.upVolPct * 100).toFixed(0)}>{(b.upVolPct * 100).toFixed(0)}%</b>
           </div>
 
           <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
             <span>宽度信号 <b className={b.signal === "bull" ? "pos" : b.signal === "bear" ? "neg" : "muted"} data-bread-sig={b.signal}>{b.signal === "bull" ? "看涨宽度强" : b.signal === "bear" ? "看跌宽度强" : "中性 / 分歧"}</b></span>
-            <span className="muted">领涨 {b.topGainer?.symbol} <span className="pos">{fmtPct(b.topGainer?.pct)}</span> · 领跌 {b.topLoser?.symbol} <span className="neg">{fmtPct(b.topLoser?.pct)}</span></span>
+            <span className="tv-muted">领涨 {b.topGainer?.symbol} <span className="tv-pos">{fmtPct(b.topGainer?.pct)}</span> · 领跌 {b.topLoser?.symbol} <span className="tv-neg">{fmtPct(b.topLoser?.pct)}</span></span>
           </div>
         </div>
       )}
 
       {dist.n > 0 && (
-        <div className="card" style={{ padding: 14, marginTop: 12 }} data-dist-n={dist.n}>
+        <div className="tv-card" style={{ padding: 14, marginTop: 12 }} data-dist-n={dist.n}>
           <h3 style={{ margin: "0 0 10px", fontSize: 14 }}>
-            收益分布 <span className="muted">±1% 分桶直方图 · 形状:σ <b style={{ color: "#e0e6ed" }} data-dist-std={dist.std.toFixed(2)}>{dist.std.toFixed(2)}</b> · 偏度 <b style={{ color: "#e0e6ed" }} data-dist-skew={dist.skew.toFixed(2)}>{dist.skew.toFixed(2)}</b>({skewLabel}) · 超额峰度 <b style={{ color: "#e0e6ed" }} data-dist-kurt={dist.kurt.toFixed(2)}>{dist.kurt.toFixed(2)}</b>({kurtLabel})</span>
+            收益分布 <span className="tv-muted">±1% 分桶直方图 · 形状:σ <b style={{ color: "#e0e6ed" }} data-dist-std={dist.std.toFixed(2)}>{dist.std.toFixed(2)}</b> · 偏度 <b style={{ color: "#e0e6ed" }} data-dist-skew={dist.skew.toFixed(2)}>{dist.skew.toFixed(2)}</b>({skewLabel}) · 超额峰度 <b style={{ color: "#e0e6ed" }} data-dist-kurt={dist.kurt.toFixed(2)}>{dist.kurt.toFixed(2)}</b>({kurtLabel})</span>
           </h3>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 120, padding: "0 4px" }}>
             {dist.bins.map((bin, i) => {
@@ -247,17 +247,17 @@ export default function UsHeatmapPage() {
               return (
                 <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }} title={`${binXLabel(bin)}: ${bin.count} 只 (${(bin.share * 100).toFixed(0)}%)`}>
                   <div data-hist={i} style={{ width: "100%", height: h, background: col, borderRadius: "2px 2px 0 0" }} />
-                  <div className="muted" style={{ fontSize: 9, marginTop: 2 }}>{binXLabel(bin)}</div>
+                  <div className="tv-muted" style={{ fontSize: 9, marginTop: 2 }}>{binXLabel(bin)}</div>
                 </div>
               );
             })}
           </div>
           <div style={{ display: "flex", gap: 22, flexWrap: "wrap", fontSize: 12, marginTop: 10 }}>
-            <span className="muted">均值 <b style={{ color: dist.mean >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(dist.mean)}</b></span>
-            <span className="muted">中位 <b style={{ color: dist.median >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(dist.median)}</b></span>
-            <span className="muted">最集中 <b style={{ color: "#e0e6ed" }}>{peakLabel}</b> ({peak?.count} 只)</span>
+            <span className="tv-muted">均值 <b style={{ color: dist.mean >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(dist.mean)}</b></span>
+            <span className="tv-muted">中位 <b style={{ color: dist.median >= 0 ? "#26a69a" : "#ef5350" }}>{fmtPct(dist.median)}</b></span>
+            <span className="tv-muted">最集中 <b style={{ color: "#e0e6ed" }}>{peakLabel}</b> ({peak?.count} 只)</span>
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{shapeNote}</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>{shapeNote}</div>
         </div>
       )}
     </div>

@@ -15,8 +15,10 @@ import {
   type ModelPrediction,
   type TrainJob,
 } from '../api/mlFactor'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { downloadCsv, formatDateTime, formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Bot } from 'lucide-react'
 
 const MODEL_TYPES = ['linear_regression', 'random_forest', 'xgboost', 'lightgbm', 'neural_network']
 const TARGET_TYPES = [
@@ -29,10 +31,10 @@ const TARGET_TYPES = [
 type Dialog = null | { kind: 'create' } | { kind: 'detail'; model: ModelDetail } | { kind: 'predict'; model: ModelDef } | { kind: 'train'; model: ModelDef; jobId: string }
 
 const STATUS_BADGE: Record<string, string> = {
-  trained: 'text-bg-success',
-  training: 'text-bg-warning',
-  draft: 'text-bg-secondary',
-  failed: 'text-bg-danger',
+  trained: 'ok',
+  training: 'warn',
+  draft: '',
+  failed: 'err',
 }
 
 export default function MlModelsPage() {
@@ -202,16 +204,14 @@ export default function MlModelsPage() {
     [models],
   )
 
-  const rankBadge = (i: number) => (i < 5 ? 'text-bg-success' : i < 20 ? 'text-bg-primary' : i < 50 ? 'text-bg-warning' : 'text-bg-secondary')
+  const rankBadge = (i: number) => (i < 5 ? 'ok' : i < 20 ? 'text-bg-primary' : i < 50 ? 'text-bg-warning' : 'text-bg-secondary')
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>模型管理</h2>
-          <p className="desc">模型定义、异步训练（进度与日志）、预测与导出</p>
-        </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+    <PageShell
+      title="模型管理"
+      subtitle="模型定义、异步训练（进度与日志）、预测与导出"
+      actions={<>
+        <button type="button" className="qt-btn primary qt-btn-sm" onClick={() => {
           setForm({ model_id: '', model_name: '', model_type: 'lightgbm', target_type: 'return_5d' })
           setSelectedFactors(new Set())
           setCreateMsg(null)
@@ -219,43 +219,43 @@ export default function MlModelsPage() {
         }}>
           + 创建新模型
         </button>
+      </>}
+    >
+      <div className="qt-kpistrip wrap">
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.total}</div>
+          <div className="qt-label">总模型数</div>
+        </div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.trained}</div>
+          <div className="qt-label">已训练</div>
+        </div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.training}</div>
+          <div className="qt-label">训练中</div>
+        </div>
+        <div className="qt-kpi">
+          <div className="qt-value">{stats.active}</div>
+          <div className="qt-label">活跃</div>
+        </div>
       </div>
 
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat-value">{stats.total}</div>
-          <div className="stat-label">总模型数</div>
-        </div>
-        <div className="stat">
-          <div className="stat-value">{stats.trained}</div>
-          <div className="stat-label">已训练</div>
-        </div>
-        <div className="stat">
-          <div className="stat-value">{stats.training}</div>
-          <div className="stat-label">训练中</div>
-        </div>
-        <div className="stat">
-          <div className="stat-value">{stats.active}</div>
-          <div className="stat-label">活跃</div>
-        </div>
-      </div>
-
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             模型列表
-            <span className="chip">{models.length} 个</span>
+            <span className="qt-chip">{models.length} 个</span>
           </h6>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={load}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={load}>
             ⟳ 刷新
           </button>
         </div>
-        <div className="panel-body tight table-container">
+        <div className="qt-panel-body tight qt-table-wrap">
           {loading && <Loading text="加载模型..." />}
           {error && <ErrorState message={error} onRetry={load} />}
           {!loading && !error && (
-            <table className="data-table">
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>模型 ID</th>
@@ -278,21 +278,21 @@ export default function MlModelsPage() {
                     <td>{m.model_type}</td>
                     <td>{TARGET_TYPES.find(([v]) => v === m.target_type)?.[1] ?? m.target_type}</td>
                     <td>
-                      <span className={`badge ${STATUS_BADGE[m.status] ?? 'text-bg-secondary'}`}>{m.status}</span>
+                      <span className={`qt-chip ${STATUS_BADGE[m.status] ?? ''}`}>{m.status}</span>
                     </td>
                     <td className="num">{m.accuracy != null ? `${(m.accuracy * 100).toFixed(1)}%` : '--'}</td>
                     <td>{formatDateTime(m.created_at)}</td>
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>
-                      <button type="button" className="btn btn-outline-secondary btn-sm me-1" onClick={() => openDetail(m)}>
+                      <button type="button" className="qt-btn qt-btn-sm me-1" onClick={() => openDetail(m)}>
                         查看
                       </button>
-                      <button type="button" className="btn btn-outline-primary btn-sm me-1" onClick={() => openTrain(m)}>
+                      <button type="button" className="qt-btn accent qt-btn-sm me-1" onClick={() => openTrain(m)}>
                         训练
                       </button>
-                      <button type="button" className="btn btn-outline-primary btn-sm me-1" onClick={() => openPredict(m)}>
+                      <button type="button" className="qt-btn accent qt-btn-sm me-1" onClick={() => openPredict(m)}>
                         预测
                       </button>
-                      <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => handleDelete(m)}>
+                      <button type="button" className="qt-btn danger qt-btn-sm" onClick={() => handleDelete(m)}>
                         删除
                       </button>
                     </td>
@@ -301,7 +301,7 @@ export default function MlModelsPage() {
                 {models.length === 0 && (
                   <tr>
                     <td colSpan={8}>
-                      <EmptyState icon="🤖" text="暂无模型，点击右上角创建" />
+                      <EmptyState icon={Bot} title="暂无模型，点击右上角创建" />
                     </td>
                   </tr>
                 )}
@@ -314,18 +314,18 @@ export default function MlModelsPage() {
       {/* 创建模型 */}
       {dialog?.kind === 'create' && (
         <Modal title="创建新模型" onClose={() => setDialog(null)}>
-          <div className="row g-3">
-            <div className="col-md-6">
-              <label className="form-label">模型 ID</label>
-              <input type="text" className="form-control" value={form.model_id} onChange={(e) => setForm({ ...form, model_id: e.target.value })} />
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-md-6">
+              <label className="qt-label">模型 ID</label>
+              <input type="text" className="qt-input" value={form.model_id} onChange={(e) => setForm({ ...form, model_id: e.target.value })} />
             </div>
-            <div className="col-md-6">
-              <label className="form-label">模型名称</label>
-              <input type="text" className="form-control" value={form.model_name} onChange={(e) => setForm({ ...form, model_name: e.target.value })} />
+            <div className="qt-col-12 qt-col-md-6">
+              <label className="qt-label">模型名称</label>
+              <input type="text" className="qt-input" value={form.model_name} onChange={(e) => setForm({ ...form, model_name: e.target.value })} />
             </div>
-            <div className="col-md-6">
-              <label className="form-label">模型类型</label>
-              <select className="form-select" value={form.model_type} onChange={(e) => setForm({ ...form, model_type: e.target.value })}>
+            <div className="qt-col-12 qt-col-md-6">
+              <label className="qt-label">模型类型</label>
+              <select className="qt-select" value={form.model_type} onChange={(e) => setForm({ ...form, model_type: e.target.value })}>
                 {MODEL_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}
@@ -333,9 +333,9 @@ export default function MlModelsPage() {
                 ))}
               </select>
             </div>
-            <div className="col-md-6">
-              <label className="form-label">预测目标</label>
-              <select className="form-select" value={form.target_type} onChange={(e) => setForm({ ...form, target_type: e.target.value })}>
+            <div className="qt-col-12 qt-col-md-6">
+              <label className="qt-label">预测目标</label>
+              <select className="qt-select" value={form.target_type} onChange={(e) => setForm({ ...form, target_type: e.target.value })}>
                 {TARGET_TYPES.map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
@@ -343,14 +343,14 @@ export default function MlModelsPage() {
                 ))}
               </select>
             </div>
-            <div className="col-12">
-              <label className="form-label">选择因子（已选 {selectedFactors.size}）</label>
+            <div className="qt-col-12">
+              <label className="qt-label">选择因子（已选 {selectedFactors.size}）</label>
               <div className="p-2 rounded" style={{ maxHeight: 220, overflowY: 'auto', background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
                 {factors.map((f) => (
-                  <label key={f.factor_id} className="d-inline-flex align-items-center gap-1 me-3 py-1" style={{ fontSize: 13, cursor: 'pointer' }}>
+                  <label key={f.factor_id} className="qt-inline-flex qt-items-center gap-1 me-3 py-1" style={{ fontSize: 13, cursor: 'pointer' }}>
                     <input
                       type="checkbox"
-                      className="form-check-input mt-0"
+                      className="qt-check mt-0"
                       checked={selectedFactors.has(f.factor_id)}
                       onChange={() =>
                         setSelectedFactors((prev) => {
@@ -367,12 +367,12 @@ export default function MlModelsPage() {
               </div>
             </div>
           </div>
-          {createMsg && <div className="alert-note mt-3">{createMsg}</div>}
-          <div className="modal-footer mt-3 d-flex justify-content-end gap-2">
-            <button type="button" className="btn btn-outline-secondary" onClick={() => setDialog(null)}>
+          {createMsg && <div className="qt-alert-note mt-3">{createMsg}</div>}
+          <div className="qt-modal-footer mt-3 qt-flex qt-justify-end gap-2">
+            <button type="button" className="qt-btn" onClick={() => setDialog(null)}>
               关闭
             </button>
-            <button type="button" className="btn btn-primary" onClick={handleCreate}>
+            <button type="button" className="qt-btn primary" onClick={handleCreate}>
               创建
             </button>
           </div>
@@ -382,7 +382,7 @@ export default function MlModelsPage() {
       {/* 模型详情 */}
       {dialog?.kind === 'detail' && (
         <Modal title={`模型详情 · ${dialog.model.model_name}`} large onClose={() => setDialog(null)}>
-          <div className="row g-3 mb-3">
+          <div className="qt-grid qt-gap mb-3">
             <InfoCell label="模型 ID" value={dialog.model.model_id} />
             <InfoCell label="类型 / 目标" value={`${dialog.model.model_type} · ${dialog.model.target_type}`} />
             <InfoCell label="状态" value={dialog.model.status} />
@@ -390,17 +390,17 @@ export default function MlModelsPage() {
             <InfoCell label="预测总数" value={String(dialog.model.prediction_summary?.total_predictions ?? 0)} />
             <InfoCell label="最近交易日" value={dialog.model.prediction_summary?.latest_trade_date ?? '--'} />
           </div>
-          <div className="side-group-label">因子列表</div>
-          <div className="d-flex gap-1 flex-wrap mb-3">
+          <div className="qt-side-group-label">因子列表</div>
+          <div className="qt-flex gap-1 flex-wrap mb-3">
             {(dialog.model.factor_list ?? []).map((f) => (
-              <span className="chip" key={f}>
+              <span className="qt-chip" key={f}>
                 {f}
               </span>
             ))}
           </div>
-          <div className="side-group-label">最近预测</div>
-          <div className="table-container" style={{ maxHeight: 260 }}>
-            <table className="data-table">
+          <div className="qt-side-group-label">最近预测</div>
+          <div className="qt-table-wrap" style={{ maxHeight: 260 }}>
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>日期</th>
@@ -429,31 +429,31 @@ export default function MlModelsPage() {
       {/* 训练进度 */}
       {dialog?.kind === 'train' && (
         <Modal title={`训练模型 · ${dialog.model.model_name}`} onClose={() => setDialog(null)}>
-          <div className="row g-3 mb-2">
-            <div className="col-md-6">
-              <label className="form-label">开始日期</label>
-              <input type="date" className="form-control" value={trainStart} onChange={(e) => setTrainStart(e.target.value)} />
+          <div className="qt-grid qt-gap mb-2">
+            <div className="qt-col-12 qt-col-md-6">
+              <label className="qt-label">开始日期</label>
+              <input type="date" className="qt-input" value={trainStart} onChange={(e) => setTrainStart(e.target.value)} />
             </div>
-            <div className="col-md-6">
-              <label className="form-label">结束日期</label>
-              <input type="date" className="form-control" value={trainEnd} onChange={(e) => setTrainEnd(e.target.value)} />
+            <div className="qt-col-12 qt-col-md-6">
+              <label className="qt-label">结束日期</label>
+              <input type="date" className="qt-input" value={trainEnd} onChange={(e) => setTrainEnd(e.target.value)} />
             </div>
           </div>
-          <button type="button" className="btn btn-primary mb-3" disabled={!!dialog.jobId} onClick={submitTrain}>
+          <button type="button" className="qt-btn primary mb-3" disabled={!!dialog.jobId} onClick={submitTrain}>
             {dialog.jobId ? '训练已提交' : '开始训练'}
           </button>
           {trainErr && <ErrorState message={trainErr} />}
           {job && (
             <>
-              <div className="d-flex align-items-center gap-2 mb-2">
-                <span className={`badge ${job.status === 'success' ? 'text-bg-success' : job.status === 'failed' ? 'text-bg-danger' : 'text-bg-primary'}`}>
+              <div className="qt-flex qt-items-center gap-2 mb-2">
+                <span className={`qt-chip ${job.status === 'success' ? 'ok' : job.status === 'failed' ? 'err' : 'accent'}`}>
                   {job.status === 'queued' ? '排队中' : job.status === 'running' ? '训练中' : job.status}
                 </span>
-                <span className="chip">{job.progress}%</span>
-                {job.step && <span className="chip">{job.step}</span>}
+                <span className="qt-chip">{job.progress}%</span>
+                {job.step && <span className="qt-chip">{job.step}</span>}
               </div>
-              <div className="progress mb-2" style={{ height: 8 }}>
-                <div className="progress-bar progress-bar-striped progress-bar-animated" style={{ width: `${job.progress}%` }} />
+              <div className="qt-progress mb-2" style={{ height: 8 }}>
+                <div className="qt-progress-bar striped animated" style={{ width: `${job.progress}%` }} />
               </div>
               {job.logs && job.logs.length > 0 && (
                 <pre style={{ maxHeight: 200, overflow: 'auto', fontSize: 11.5, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: 10 }}>
@@ -461,7 +461,7 @@ export default function MlModelsPage() {
                 </pre>
               )}
               {job.status === 'success' && job.result?.metrics && (
-                <div className="row g-2 mt-2">
+                <div className="qt-grid qt-gap-sm mt-2">
                   <InfoCell label="训练样本数" value={String(job.result.metrics.sample_count ?? '--')} />
                   <InfoCell label="验证 R²" value={job.result.metrics.test_r2 != null ? formatNumber(job.result.metrics.test_r2, 4) : '--'} />
                   <InfoCell label="训练 R²" value={job.result.metrics.train_r2 != null ? formatNumber(job.result.metrics.train_r2, 4) : '--'} />
@@ -477,14 +477,14 @@ export default function MlModelsPage() {
       {/* 预测 */}
       {dialog?.kind === 'predict' && (
         <Modal title={`预测 · ${dialog.model.model_name}`} large onClose={() => setDialog(null)}>
-          <div className="row g-3 align-items-end mb-3">
-            <div className="col-md-4">
-              <label className="form-label">预测日期</label>
-              <input type="date" className="form-control" value={predDate} onChange={(e) => setPredDate(e.target.value)} />
+          <div className="qt-grid qt-gap qt-items-end mb-3">
+            <div className="qt-col-12 qt-col-md-4">
+              <label className="qt-label">预测日期</label>
+              <input type="date" className="qt-input" value={predDate} onChange={(e) => setPredDate(e.target.value)} />
             </div>
-            <div className="col-md-4">
-              <label className="form-label">显示数量</label>
-              <select className="form-select" value={predTop} onChange={(e) => setPredTop(Number(e.target.value))}>
+            <div className="qt-col-12 qt-col-md-4">
+              <label className="qt-label">显示数量</label>
+              <select className="qt-select" value={predTop} onChange={(e) => setPredTop(Number(e.target.value))}>
                 {[20, 50, 100, 200].map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -492,8 +492,8 @@ export default function MlModelsPage() {
                 ))}
               </select>
             </div>
-            <div className="col-md-4">
-              <button type="button" className="btn btn-primary w-100" disabled={predBusy} onClick={runPredict}>
+            <div className="qt-col-12 qt-col-md-4">
+              <button type="button" className="qt-btn primary qt-w-full" disabled={predBusy} onClick={runPredict}>
                 {predBusy ? '预测中…' : '开始预测'}
               </button>
             </div>
@@ -501,18 +501,18 @@ export default function MlModelsPage() {
           {predErr && <ErrorState message={predErr} />}
           {predictions && (
             <>
-              <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                <span className="chip">共 {predictions.length} 条</span>
-                <span className="chip">
+              <div className="qt-flex qt-items-center gap-2 mb-2 flex-wrap">
+                <span className="qt-chip">共 {predictions.length} 条</span>
+                <span className="qt-chip">
                   最高预测收益{' '}
                   {predictions.length > 0 ? `${(predictions[0].predicted_return * 100).toFixed(3)}%` : '--'}
                 </span>
-                <button type="button" className="btn btn-outline-primary btn-sm ms-auto" onClick={exportPredictions}>
+                <button type="button" className="qt-btn accent qt-btn-sm ms-auto" onClick={exportPredictions}>
                   导出 CSV ↓
                 </button>
               </div>
-              <div className="table-container" style={{ maxHeight: 380 }}>
-                <table className="data-table">
+              <div className="qt-table-wrap" style={{ maxHeight: 380 }}>
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>排名</th>
@@ -526,7 +526,7 @@ export default function MlModelsPage() {
                     {predictions.map((p, i) => (
                       <tr key={p.ts_code}>
                         <td>
-                          <span className={`badge ${rankBadge(i)}`}>{i + 1}</span>
+                          <span className={`qt-chip ${rankBadge(i)}`}>{i + 1}</span>
                         </td>
                         <td>
                           <code>{p.ts_code}</code>
@@ -545,20 +545,20 @@ export default function MlModelsPage() {
           )}
         </Modal>
       )}
-    </div>
+    </PageShell>
   )
 }
 
 function Modal({ title, children, onClose, large }: { title: string; children: React.ReactNode; onClose: () => void; large?: boolean }) {
   return (
-    <div className="modal d-block" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={onClose}>
-      <div className={`modal-dialog ${large ? 'modal-xl' : ''} modal-dialog-scrollable`} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
-          <div className="modal-header">
-            <h5 className="modal-title">{title}</h5>
-            <button type="button" className="btn-close" onClick={onClose} />
+    <div className="qt-modal" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={onClose}>
+      <div className={`qt-modal-dialog ${large ? 'qt-modal-dialog-wide' : ''} qt-modal-dialog-scrollable`} onClick={(e) => e.stopPropagation()}>
+        <div className="qt-modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
+          <div className="qt-modal-header">
+            <h5 className="qt-modal-title">{title}</h5>
+            <button type="button" className="qt-btn close" onClick={onClose} />
           </div>
-          <div className="modal-body">{children}</div>
+          <div className="qt-modal-body">{children}</div>
         </div>
       </div>
     </div>
@@ -567,12 +567,12 @@ function Modal({ title, children, onClose, large }: { title: string; children: R
 
 function InfoCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="col-md-4 col-6">
-      <div className="stat" style={{ padding: '8px 12px' }}>
-        <div className="stat-value" style={{ fontSize: 15 }}>
+    <div className="qt-col-md-4 qt-col-6">
+      <div className="qt-kpi" style={{ padding: '8px 12px' }}>
+        <div className="qt-value" style={{ fontSize: 15 }}>
           {value}
         </div>
-        <div className="stat-label">{label}</div>
+        <div className="qt-label">{label}</div>
       </div>
     </div>
   )

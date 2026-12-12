@@ -20,10 +20,10 @@ function sharpeVerdict(sh) {
 
 function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
@@ -52,8 +52,8 @@ export default function SharpeTab({ mk = "us" }) {
   const mkt = data?.market;
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="card neg" style={{ fontSize: 13 }}>风险调整收益数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载风险调整收益数据中…</div>;
+  if (err) return <div className="tv-card tv-neg" style={{ fontSize: 13 }}>风险调整收益数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载风险调整收益数据中…</div>;
 
   const top = ranking.slice(0, 5);
   const bottom = ranking.slice(-5).reverse();
@@ -67,7 +67,7 @@ export default function SharpeTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         风险调整收益排名（{data.n_stocks} 只标的，{data.n_days} 个交易日）。回答「<b>承担单位风险换来多少收益</b>」。
         三个互补比率：<b>Sharpe 看总波、Sortino 只惩罚下行、Calmar 看最大回撤</b>（后端为全样本口径，
         window 控制等权市场基准的滚动窗口）。
@@ -83,13 +83,13 @@ export default function SharpeTab({ mk = "us" }) {
         <div style={{ fontSize: 24, fontWeight: 700 }} className={mktVd.tone}>
           等权市场 · {mktVd.label} · Sharpe {signed(mkt?.sharpe)}
         </div>
-        <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>
+        <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>
           等权指数（全池日收益均值复合）的同口径统计，作为个股排名的基准线。
         </div>
       </div>
 
-      <div className="muted" style={{ fontSize: 11, marginTop: 10 }}>等权市场基准</div>
-      <div className="stats" style={{ flexWrap: "wrap" }}>
+      <div className="tv-muted" style={{ fontSize: 11, marginTop: 10 }}>等权市场基准</div>
+      <div className="tv-stats" style={{ flexWrap: "wrap" }}>
         <Stat label="Sharpe" value={signed(mkt?.sharpe)} tone={shTone(mkt?.sharpe)} sub="mean/std·√252" />
         <Stat label="Sortino" value={signed(mkt?.sortino)} tone={shTone(mkt?.sortino)} sub="仅下行风险" />
         <Stat label="Calmar" value={signed(mkt?.calmar)} tone={shTone(mkt?.calmar)} sub="CAGR/|maxDD|" />
@@ -98,24 +98,24 @@ export default function SharpeTab({ mk = "us" }) {
         <Stat label="最大回撤" value={ddpct(mkt?.max_dd)} tone="neg" sub="峰值最大跌幅" />
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>Sharpe 最高 Top 5 / 最低 Bottom 5</h3>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
           <div>
-            <div className="pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 单位风险收益最佳</div>
+            <div className="tv-pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 单位风险收益最佳</div>
             {top.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                   {r.name} · Sortino {signed(r.sortino)} · Calmar {signed(r.calmar)}</span></span>
-                <span className="pos">Sharpe {signed(r.sharpe)}</span>
+                <span className="tv-pos">Sharpe {signed(r.sharpe)}</span>
               </div>
             ))}
           </div>
           <div>
-            <div className="neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 负风险溢价 / 高波动低收益</div>
+            <div className="tv-neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 负风险溢价 / 高波动低收益</div>
             {bottom.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                   {r.name} · 回撤 {ddpct(r.max_dd)} · 波动 {pct1(r.ann_vol)}</span></span>
                 <span className={r.sharpe < 0 ? "neg" : ""}>Sharpe {signed(r.sharpe)}</span>
               </div>
@@ -124,7 +124,7 @@ export default function SharpeTab({ mk = "us" }) {
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全池风险调整收益排名 · 按 Sharpe 降序（rank 1 = 单位风险收益最佳）</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -143,16 +143,16 @@ export default function SharpeTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td className={shTone(r.sharpe)}>{signed(r.sharpe)}</td>
                   <td className={shTone(r.sortino)}>{signed(r.sortino)}</td>
                   <td className={shTone(r.calmar)}>{signed(r.calmar)}</td>
                   <td className={r.cagr >= 0 ? "pos" : "neg"}>{pct1(r.cagr)}</td>
-                  <td className="muted">{pct1(r.ann_vol)}</td>
-                  <td className="neg">{ddpct(r.max_dd)}</td>
-                  <td className="muted">{r.n}</td>
+                  <td className="tv-muted">{pct1(r.ann_vol)}</td>
+                  <td className="tv-neg">{ddpct(r.max_dd)}</td>
+                  <td className="tv-muted">{r.n}</td>
                 </tr>
               ))}
             </tbody>

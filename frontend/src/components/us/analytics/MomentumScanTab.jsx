@@ -118,7 +118,7 @@ export default function MomentumScanTab({ mk = "us" }) {
   return (
     <div>
       <div className="toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-        <span className="muted" style={{ fontSize: 12 }}>筛选:</span>
+        <span className="tv-muted" style={{ fontSize: 12 }}>筛选:</span>
         {PRESETS.map((p) => (
           <button key={p.key} type="button" data-preset={p.key} title={p.title}
             className={preset === p.key ? "active" : ""}
@@ -128,7 +128,7 @@ export default function MomentumScanTab({ mk = "us" }) {
         ))}
         <input placeholder="搜索代码/名称…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 8, width: 170 }} />
         {hasFilter && <button type="button" onClick={() => { setPreset(null); setTierFilter(null); setTriggerFilter(null); setBucketFilter(null); }}>清除</button>}
-        <label className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+        <label className="tv-muted" style={{ fontSize: 12, marginLeft: "auto" }}>
           前
           <select value={String(topN)} onChange={(e) => setTopN(e.target.value === "all" ? null : Number(e.target.value))} style={{ margin: "0 6px" }}>
             <option value="20">20</option>
@@ -140,12 +140,12 @@ export default function MomentumScanTab({ mk = "us" }) {
         </label>
       </div>
 
-      <div className="card" data-momentum-overview>
-        <h3>动量与突破扫描 <span className="muted">截面 {tradeDate || "—"} · 点动量档/触发/因子桶过滤</span></h3>
+      <div className="tv-card" data-momentum-overview>
+        <h3>动量与突破扫描 <span className="tv-muted">截面 {tradeDate || "—"} · 点动量档/触发/因子桶过滤</span></h3>
         <TierTiles tiers={MOMENTUM_TIERS} counts={tierCounts} total={rows.length}
           active={tierFilter} onToggle={setTierFilter} subtitles={MOM_SUBS} />
         <ScoreHistogram scores={augmented.map((r) => r._score)} posEnd />
-        <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>
           中位 5日 {medR5 != null ? (medR5 >= 0 ? "+" : "") + (medR5 * 100).toFixed(1) + "%" : "—"}
           · 中位 20日 {medR20 != null ? (medR20 >= 0 ? "+" : "") + (medR20 * 100).toFixed(1) + "%" : "—"}
           · {triggers.map((f) => (
@@ -154,10 +154,10 @@ export default function MomentumScanTab({ mk = "us" }) {
         </div>
       </div>
 
-      <div className="card" data-momentum-buckets>
-        <h3>突破触发与动量因子分布 <span className="muted">点触发/因子桶过滤</span></h3>
+      <div className="tv-card" data-momentum-buckets>
+        <h3>突破触发与动量因子分布 <span className="tv-muted">点触发/因子桶过滤</span></h3>
         <div style={{ marginBottom: 10 }}>
-          <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>突破/连涨触发</div>
+          <div className="tv-muted" style={{ fontSize: 11, marginBottom: 4 }}>突破/连涨触发</div>
           <ChipFilter
             items={triggers.map((f) => ({ key: f.key, label: f.label, tone: f.tone, count: f.count }))}
             activeKey={triggerFilter}
@@ -168,9 +168,9 @@ export default function MomentumScanTab({ mk = "us" }) {
           active={bucketFilter} onToggle={setBucketFilter} />
       </div>
 
-      <div className="card" data-momentum-table>
+      <div className="tv-card" data-momentum-table>
         <h3>动量排名 · 点行跳个股页{hasFilter ? ` · 已筛 ${filtered.length}/${rows.length}` : ""}</h3>
-        {error ? <div className="muted" style={{ padding: 12 }}>加载失败：{error}</div>
+        {error ? <div className="tv-muted" style={{ padding: 12 }}>加载失败：{error}</div>
           : loaded ? (shown.length ? (
             <div className="scroll" style={{ maxHeight: 460 }}>
               <table className="data">
@@ -188,7 +188,7 @@ export default function MomentumScanTab({ mk = "us" }) {
                   {shown.map((r) => (
                     <tr key={r.symbol} data-row={r.symbol} onClick={() => navigate(`/${mk}/${r.symbol}`)}>
                       <td><span style={{ fontWeight: 700 }}>{r.symbol}</span></td>
-                      <td className="muted" style={{ textAlign: "left" }}>{r.name}</td>
+                      <td className="tv-muted" style={{ textAlign: "left" }}>{r.name}</td>
                       {COLS.filter((c) => !["symbol", "name"].includes(c.key)).map((c) => (
                         <td key={c.key} className={cellCls(c.key, r[c.key])} style={{ textAlign: "right" }}>
                           {c.key === "_flags"
@@ -201,8 +201,8 @@ export default function MomentumScanTab({ mk = "us" }) {
                 </tbody>
               </table>
             </div>
-          ) : <div className="muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
-          : <div className="spinner">加载中…</div>}
+          ) : <div className="tv-muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
+          : <div className="tv-spinner">加载中…</div>}
       </div>
     </div>
   );

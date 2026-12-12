@@ -24,7 +24,7 @@ export function TierTiles({ tiers, counts, total, active, onToggle, subtitles = 
                 <span style={{ fontSize: 15, fontWeight: 600, color: TONE_COLOR[t.tone] }}>{t.label}</span>
                 <span style={{ fontSize: 22, fontWeight: 700, color: TONE_COLOR[t.tone], fontVariantNumeric: "tabular-nums" }}>{cnt}</span>
               </div>
-              <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>
+              <div className="tv-muted" style={{ fontSize: 11, marginTop: 2 }}>
                 {((cnt / n) * 100).toFixed(0)}%{subtitles[t.key] ? ` · ${subtitles[t.key]}` : ""}
               </div>
             </button>
@@ -69,7 +69,7 @@ export function ScoreHistogram({ scores, posEnd = true }) {
           );
         })}
       </div>
-      <div className="muted" style={{ display: "flex", justifyContent: "space-between", fontSize: 10, marginTop: 3 }}>
+      <div className="tv-muted" style={{ display: "flex", justifyContent: "space-between", fontSize: 10, marginTop: 3 }}>
         <span>0 分</span><span>{total} 只计分</span><span>100 分</span>
       </div>
     </div>
@@ -113,7 +113,7 @@ export function BucketGroups({ groups, buckets, counts, active, onToggle }) {
     <>
       {groups.map((g) => (
         <div key={g.group} style={{ marginBottom: 10 }}>
-          <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{g.label}</div>
+          <div className="tv-muted" style={{ fontSize: 11, marginBottom: 4 }}>{g.label}</div>
           <ChipFilter
             items={buckets.filter((b) => b.group === g.group)}
             counts={counts}
@@ -128,7 +128,7 @@ export function BucketGroups({ groups, buckets, counts, active, onToggle }) {
 
 // 行内旗标明细（表格列 / 概览行）。flags: [{label,tone,title}]。
 export function FlagChips({ flags, max = 5 }) {
-  if (!flags || !flags.length) return <span className="muted">—</span>;
+  if (!flags || !flags.length) return <span className="tv-muted">—</span>;
   const shown = flags.slice(0, max);
   return (
     <span style={{ display: "inline-flex", gap: 3, flexWrap: "wrap" }}>
@@ -143,7 +143,7 @@ export function FlagChips({ flags, max = 5 }) {
           {f.label}
         </span>
       ))}
-      {flags.length > max && <span className="muted" style={{ fontSize: 10 }}>+{flags.length - max}</span>}
+      {flags.length > max && <span className="tv-muted" style={{ fontSize: 10 }}>+{flags.length - max}</span>}
     </span>
   );
 }

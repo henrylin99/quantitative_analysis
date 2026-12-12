@@ -10,8 +10,10 @@ import {
   type ActiveSignal,
   type SignalStrategy,
 } from '../api/realtime'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { addDaysLocal, formatDateTime, formatNumber, formatPercent, pctClass, toLocalDate } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Signal } from 'lucide-react'
 
 const TABS = [
   { key: 'generate', label: '信号生成' },
@@ -27,8 +29,8 @@ const FUSE_WINDOWS = [0.5, 1, 2, 4, 8]
 function strengthBar(v: number): React.ReactElement {
   const pct = Math.max(2, Math.min(100, v * 100))
   return (
-    <div className="progress" style={{ height: 6 }}>
-      <div className={`progress-bar ${pct >= 70 ? 'bg-danger' : pct >= 40 ? 'bg-warning' : 'bg-secondary'}`} style={{ width: `${pct}%` }} />
+    <div className="qt-progress" style={{ height: 6 }}>
+      <div className={`qt-progress-bar ${pct >= 70 ? 'bg-danger' : pct >= 40 ? 'bg-warning' : 'bg-secondary'}`} style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -145,50 +147,51 @@ export default function RtSignalsPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>交易信号</h2>
-          <p className="desc">
-            信号生成 / 融合 / 监控 / 回测 · 总信号 {stats?.total_signals ?? '--'} · 覆盖 {stats?.total_stocks ?? '--'} 只
-          </p>
-        </div>
-        <div className="seg" role="group" style={{ flexWrap: 'wrap' }}>
+    <PageShell
+      title="交易信号"
+      subtitle={
+        <>
+          信号生成 / 融合 / 监控 / 回测 · 总信号 {stats?.total_signals ?? '--'} · 覆盖{' '}
+          {stats?.total_stocks ?? '--'} 只
+        </>
+      }
+      actions={<>
+<div className="qt-seg" role="group" style={{ flexWrap: 'wrap' }}>
           {TABS.map((t) => (
-            <button key={t.key} type="button" className={`seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+            <button key={t.key} type="button" className={`qt-seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
               {t.label}
             </button>
           ))}
         </div>
-      </div>
-
+</>}
+    >
       {tab === 'generate' && (
         <>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 生成配置
-                <span className="chip">已选 {selStrategies.size} / {strategies.length} 个策略</span>
+                <span className="qt-chip">已选 {selStrategies.size} / {strategies.length} 个策略</span>
               </h6>
-              <div className="d-flex gap-2">
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setSelStrategies(new Set(strategies.map((s) => s.name)))}>
+              <div className="qt-flex gap-2">
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setSelStrategies(new Set(strategies.map((s) => s.name)))}>
                   全选
                 </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setSelStrategies(new Set())}>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setSelStrategies(new Set())}>
                   清空
                 </button>
               </div>
             </div>
-            <div className="panel-body">
-              <div className="row g-3 align-items-end mb-2">
-                <div className="col-lg-3 col-md-4 col-6">
-                  <label className="form-label">股票代码</label>
-                  <input type="text" className="form-control" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end mb-2">
+                <div className="qt-col-lg-3 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">股票代码</label>
+                  <input type="text" className="qt-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                 </div>
-                <div className="col-lg-2 col-md-3 col-6">
-                  <label className="form-label">周期</label>
-                  <select className="form-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+                <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">周期</label>
+                  <select className="qt-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
                     {['5min', '15min', '30min', '60min'].map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -196,9 +199,9 @@ export default function RtSignalsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-2 col-md-3 col-6">
-                  <label className="form-label">回看天数</label>
-                  <select className="form-select" value={lookback} onChange={(e) => setLookback(Number(e.target.value))}>
+                <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">回看天数</label>
+                  <select className="qt-select" value={lookback} onChange={(e) => setLookback(Number(e.target.value))}>
                     {LOOKBACKS.map((d) => (
                       <option key={d} value={d}>
                         {d} 天
@@ -206,19 +209,19 @@ export default function RtSignalsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-3 col-md-4">
-                  <button type="button" className="btn btn-primary w-100" disabled={genBusy || selStrategies.size === 0} onClick={runGenerate}>
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-4">
+                  <button type="button" className="qt-btn primary qt-w-full" disabled={genBusy || selStrategies.size === 0} onClick={runGenerate}>
                     {genBusy ? '生成中…' : '🚦 生成信号'}
                   </button>
                 </div>
               </div>
-              <div className="row g-2">
+              <div className="qt-grid qt-gap-sm">
                 {strategies.map((s) => (
-                  <div className="col-lg-3 col-md-4 col-6" key={s.name}>
-                    <label className="d-flex align-items-start gap-2 p-2 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12.5 }}>
+                  <div className="qt-col-lg-3 qt-col-md-4 qt-col-6" key={s.name}>
+                    <label className="qt-flex qt-items-start gap-2 p-2 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12.5 }}>
                       <input
                         type="checkbox"
-                        className="form-check-input mt-0"
+                        className="qt-check mt-0"
                         checked={selStrategies.has(s.name)}
                         onChange={() =>
                           setSelStrategies((prev) => {
@@ -243,22 +246,22 @@ export default function RtSignalsPage() {
           {genBusy && <Loading text="基于分钟数据生成信号..." />}
           {genError && <ErrorState message={genError} onRetry={runGenerate} />}
           {genResult && !genBusy && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   生成结果
-                  <span className="chip">{genResult.signals_generated} 个信号</span>
+                  <span className="qt-chip">{genResult.signals_generated} 个信号</span>
                 </h6>
               </div>
-              <div className="panel-body">
-                <div className="row g-2">
+              <div className="qt-panel-body">
+                <div className="qt-grid qt-gap-sm">
                   {(genResult.signals ?? []).map((s, i) => (
-                    <div className="col-xl-3 col-md-4 col-6" key={`${s.strategy_name}-${i}`}>
-                      <div className="stat" style={{ padding: '12px 14px' }}>
-                        <div className="d-flex justify-content-between align-items-center mb-1">
+                    <div className="qt-col-xl-3 qt-col-md-4 qt-col-6" key={`${s.strategy_name}-${i}`}>
+                      <div className="qt-kpi" style={{ padding: '12px 14px' }}>
+                        <div className="qt-flex qt-justify-between qt-items-center mb-1">
                           <b>{s.strategy_name}</b>
-                          <span className={`badge ${s.signal_type === 'BUY' ? 'text-bg-danger' : 'text-bg-success'}`}>
+                          <span className={`qt-chip ${s.signal_type === 'BUY' ? 'err' : 'ok'}`}>
                             {s.signal_type === 'BUY' ? '买入' : '卖出'}
                           </span>
                         </div>
@@ -270,7 +273,7 @@ export default function RtSignalsPage() {
                     </div>
                   ))}
                 </div>
-                {(genResult.signals ?? []).length === 0 && <EmptyState icon="🚦" text="该区间没有产生信号" />}
+                {(genResult.signals ?? []).length === 0 && <EmptyState icon={Signal} title="该区间没有产生信号" />}
               </div>
             </div>
           )}
@@ -279,16 +282,16 @@ export default function RtSignalsPage() {
 
       {tab === 'fuse' && (
         <>
-          <div className="panel">
-            <div className="panel-body">
-              <div className="row g-3 align-items-end">
-                <div className="col-lg-3 col-md-4 col-6">
-                  <label className="form-label">股票代码</label>
-                  <input type="text" className="form-control" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+          <div className="qt-panel">
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end">
+                <div className="qt-col-lg-3 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">股票代码</label>
+                  <input type="text" className="qt-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                 </div>
-                <div className="col-lg-2 col-md-3 col-6">
-                  <label className="form-label">周期</label>
-                  <select className="form-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+                <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">周期</label>
+                  <select className="qt-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
                     {['5min', '15min', '30min', '60min'].map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -296,9 +299,9 @@ export default function RtSignalsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-3 col-md-3 col-6">
-                  <label className="form-label">时间窗口</label>
-                  <select className="form-select" value={fuseWindow} onChange={(e) => setFuseWindow(Number(e.target.value))}>
+                <div className="qt-col-lg-3 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">时间窗口</label>
+                  <select className="qt-select" value={fuseWindow} onChange={(e) => setFuseWindow(Number(e.target.value))}>
                     {FUSE_WINDOWS.map((w) => (
                       <option key={w} value={w}>
                         {w} 小时
@@ -306,8 +309,8 @@ export default function RtSignalsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-3 col-md-4">
-                  <button type="button" className="btn btn-primary w-100" disabled={fuseBusy} onClick={runFuse}>
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-4">
+                  <button type="button" className="qt-btn primary qt-w-full" disabled={fuseBusy} onClick={runFuse}>
                     {fuseBusy ? '融合中…' : '信号融合'}
                   </button>
                 </div>
@@ -317,31 +320,31 @@ export default function RtSignalsPage() {
           {fuseBusy && <Loading text="融合窗口内信号..." />}
           {fuseError && <ErrorState message={fuseError} onRetry={runFuse} />}
           {fuseResult && !fuseBusy && (
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="stat-value" style={{ fontSize: 22 }}>
-                  <span className={`badge ${fuseResult.fused_signal === 'BUY' ? 'text-bg-danger' : fuseResult.fused_signal === 'SELL' ? 'text-bg-success' : 'text-bg-secondary'}`}>
+            <div className="qt-kpistrip wrap">
+              <div className="qt-kpi">
+                <div className="qt-value" style={{ fontSize: 22 }}>
+                  <span className={`qt-chip ${fuseResult.fused_signal === 'BUY' ? 'err' : fuseResult.fused_signal === 'SELL' ? 'ok' : ''}`}>
                     {fuseResult.fused_signal === 'BUY' ? '买入' : fuseResult.fused_signal === 'SELL' ? '卖出' : '中性'}
                   </span>
                 </div>
-                <div className="stat-label">融合方向</div>
+                <div className="qt-label">融合方向</div>
                 <div className="sub">
                   强度 {formatNumber((fuseResult.signal_strength ?? 0) * 100, 0)}% · 置信 {formatNumber((fuseResult.confidence ?? 0) * 100, 0)}%
                 </div>
               </div>
-              <div className="stat">
-                <div className="stat-value text-up">{fuseResult.buy_signals}</div>
-                <div className="stat-label">买入信号</div>
+              <div className="qt-kpi">
+                <div className="qt-value qt-text-up">{fuseResult.buy_signals}</div>
+                <div className="qt-label">买入信号</div>
               </div>
-              <div className="stat">
-                <div className="stat-value text-down">{fuseResult.sell_signals}</div>
-                <div className="stat-label">卖出信号</div>
+              <div className="qt-kpi">
+                <div className="qt-value qt-text-down">{fuseResult.sell_signals}</div>
+                <div className="qt-label">卖出信号</div>
               </div>
-              <div className="stat">
-                <div className="stat-value" style={{ fontSize: 18 }}>
+              <div className="qt-kpi">
+                <div className="qt-value" style={{ fontSize: 18 }}>
                   {formatNumber(((fuseResult.buy_signals ?? 0) - (fuseResult.sell_signals ?? 0)), 0)}
                 </div>
-                <div className="stat-label">净信号差</div>
+                <div className="qt-label">净信号差</div>
               </div>
             </div>
           )}
@@ -349,16 +352,16 @@ export default function RtSignalsPage() {
       )}
 
       {tab === 'monitor' && (
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               活跃信号
-              <span className="chip">{signals.length} 条</span>
+              <span className="qt-chip">{signals.length} 条</span>
             </h6>
-            <div className="d-flex gap-2 align-items-end">
-              <input type="text" className="form-control form-control-sm" placeholder="股票代码（可空）" style={{ width: 150 }} value={monCode} onChange={(e) => setMonCode(e.target.value.toUpperCase())} />
-              <select className="form-select form-select-sm" style={{ width: 170 }} value={monStrategy} onChange={(e) => setMonStrategy(e.target.value)}>
+            <div className="qt-flex gap-2 qt-items-end">
+              <input type="text" className="qt-input qt-input-sm" placeholder="股票代码（可空）" style={{ width: 150 }} value={monCode} onChange={(e) => setMonCode(e.target.value.toUpperCase())} />
+              <select className="qt-select qt-select-sm" style={{ width: 170 }} value={monStrategy} onChange={(e) => setMonStrategy(e.target.value)}>
                 <option value="">全部策略</option>
                 {strategies.map((s) => (
                   <option key={s.name} value={s.name}>
@@ -366,13 +369,13 @@ export default function RtSignalsPage() {
                   </option>
                 ))}
               </select>
-              <button type="button" className="btn btn-outline-secondary btn-sm" onClick={refreshMonitor} disabled={monBusy}>
+              <button type="button" className="qt-btn qt-btn-sm" onClick={refreshMonitor} disabled={monBusy}>
                 ⟳ 刷新
               </button>
             </div>
           </div>
-          <div className="panel-body tight table-container" style={{ maxHeight: 560 }}>
-            <table className="data-table">
+          <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 560 }}>
+            <table className="qt-table">
               <thead>
                 <tr>
                   <th>时间</th>
@@ -394,7 +397,7 @@ export default function RtSignalsPage() {
                     </td>
                     <td>{s.strategy_name}</td>
                     <td>
-                      <span className={`badge ${s.signal_type === 'BUY' ? 'text-bg-danger' : 'text-bg-success'}`}>
+                      <span className={`qt-chip ${s.signal_type === 'BUY' ? 'err' : 'ok'}`}>
                         {s.signal_type === 'BUY' ? '买入' : '卖出'}
                       </span>
                     </td>
@@ -406,19 +409,19 @@ export default function RtSignalsPage() {
                 ))}
               </tbody>
             </table>
-            {signals.length === 0 && <EmptyState icon="🚦" text="暂无活跃信号" />}
+            {signals.length === 0 && <EmptyState icon={Signal} title="暂无活跃信号" />}
           </div>
         </div>
       )}
 
       {tab === 'backtest' && (
         <>
-          <div className="panel">
-            <div className="panel-body">
-              <div className="row g-3 align-items-end">
-                <div className="col-lg-2 col-md-4 col-6">
-                  <label className="form-label">策略</label>
-                  <select className="form-select" value={monStrategy} onChange={(e) => setMonStrategy(e.target.value)}>
+          <div className="qt-panel">
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end">
+                <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">策略</label>
+                  <select className="qt-select" value={monStrategy} onChange={(e) => setMonStrategy(e.target.value)}>
                     <option value="">默认首个</option>
                     {strategies.map((s) => (
                       <option key={s.name} value={s.name}>
@@ -427,21 +430,21 @@ export default function RtSignalsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-2 col-md-4 col-6">
-                  <label className="form-label">股票代码</label>
-                  <input type="text" className="form-control" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+                <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">股票代码</label>
+                  <input type="text" className="qt-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                 </div>
-                <div className="col-lg-2 col-md-4 col-6">
-                  <label className="form-label">开始日期</label>
-                  <input type="date" className="form-control" value={btStart} onChange={(e) => setBtStart(e.target.value)} />
+                <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">开始日期</label>
+                  <input type="date" className="qt-input" value={btStart} onChange={(e) => setBtStart(e.target.value)} />
                 </div>
-                <div className="col-lg-2 col-md-4 col-6">
-                  <label className="form-label">结束日期</label>
-                  <input type="date" className="form-control" value={btEnd} onChange={(e) => setBtEnd(e.target.value)} />
+                <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">结束日期</label>
+                  <input type="date" className="qt-input" value={btEnd} onChange={(e) => setBtEnd(e.target.value)} />
                 </div>
-                <div className="col-lg-2 col-md-4 col-6">
-                  <label className="form-label">周期</label>
-                  <select className="form-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+                <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">周期</label>
+                  <select className="qt-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
                     {['5min', '15min', '30min', '60min'].map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -449,8 +452,8 @@ export default function RtSignalsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-2 col-md-4">
-                  <button type="button" className="btn btn-primary w-100" disabled={btBusy} onClick={runBacktest}>
+                <div className="qt-col-12 qt-col-lg-2 qt-col-md-4">
+                  <button type="button" className="qt-btn primary qt-w-full" disabled={btBusy} onClick={runBacktest}>
                     {btBusy ? '回测中…' : '回测'}
                   </button>
                 </div>
@@ -460,29 +463,29 @@ export default function RtSignalsPage() {
           {btBusy && <Loading text="策略信号回测中..." />}
           {btError && <ErrorState message={btError} onRetry={runBacktest} />}
           {btResult && !btBusy && (
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="stat-label">总收益</div>
-                <div className={`stat-value ${pctClass(btResult.total_return * 100)}`}>{formatPercent(btResult.total_return * 100)}</div>
+            <div className="qt-kpistrip wrap">
+              <div className="qt-kpi">
+                <div className="qt-label">总收益</div>
+                <div className={`qt-value ${pctClass(btResult.total_return * 100)}`}>{formatPercent(btResult.total_return * 100)}</div>
                 <div className="sub">{btResult.strategy_name} · {btResult.period}</div>
               </div>
-              <div className="stat">
-                <div className="stat-label">最大回撤</div>
-                <div className="stat-value text-down">{formatPercent(btResult.max_drawdown * 100)}</div>
+              <div className="qt-kpi">
+                <div className="qt-label">最大回撤</div>
+                <div className="qt-value qt-text-down">{formatPercent(btResult.max_drawdown * 100)}</div>
               </div>
-              <div className="stat">
-                <div className="stat-label">波动率</div>
-                <div className="stat-value">{formatPercent(btResult.volatility * 100)}</div>
+              <div className="qt-kpi">
+                <div className="qt-label">波动率</div>
+                <div className="qt-value">{formatPercent(btResult.volatility * 100)}</div>
               </div>
-              <div className="stat">
-                <div className="stat-label">夏普比率</div>
-                <div className="stat-value">{formatNumber(btResult.sharpe_ratio, 2)}</div>
+              <div className="qt-kpi">
+                <div className="qt-label">夏普比率</div>
+                <div className="qt-value">{formatNumber(btResult.sharpe_ratio, 2)}</div>
                 <div className="sub">数据点 {btResult.data_points}</div>
               </div>
             </div>
           )}
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

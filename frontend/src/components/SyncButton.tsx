@@ -89,19 +89,19 @@ export default function SyncButton({ market, onSynced }: Props) {
   const failed = status?.status === 'failed'
 
   return (
-    <div className="d-flex align-items-center gap-2 flex-wrap">
+    <div className="qt-flex align-items-center gap-2 flex-wrap">
       {running && (
-        <span className="chip" title={status?.message ?? ''}>
+        <span className="qt-chip" title={status?.message ?? ''}>
           <RefreshCw size={12} style={{ marginRight: 4 }} />
           同步中…
         </span>
       )}
       {!running && status?.finished_at && (
-        <span className="chip text-muted">上次同步 {status.finished_at}</span>
+        <span className="qt-chip qt-text-muted">上次同步 {status.finished_at}</span>
       )}
       <button
         type="button"
-        className="btn btn-outline-primary btn-sm"
+        className="qt-btn qt-btn-sm"
         disabled={running || starting}
         onClick={handleClick}
         title="后台重新拉取雅虎财经数据（约 3-8 分钟，完成后自动刷新列表）"
@@ -111,14 +111,14 @@ export default function SyncButton({ market, onSynced }: Props) {
       </button>
       {failed && (
         <span
-          className="text-danger"
+          className="qt-text-danger"
           style={{ fontSize: 12 }}
           title={status?.log_tail ?? undefined}
         >
           {status?.message}
         </span>
       )}
-      {actionError && <span className="text-danger" style={{ fontSize: 12 }}>{actionError}</span>}
+      {actionError && <span className="qt-text-danger" style={{ fontSize: 12 }}>{actionError}</span>}
     </div>
   )
 }

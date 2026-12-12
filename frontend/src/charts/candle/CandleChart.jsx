@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { useTheme } from "../../theme/ThemeContext";
+import { DARK_CHART } from "../../theme/tokens";
 import {
   createChart,
   CandlestickSeries,
@@ -16,9 +18,18 @@ import {
 // Fixed pixel height for each oscillator sub-pane; the price pane takes the rest.
 const PANE_HEIGHT = 120;
 
-// A股配色：红涨绿跌
-export const UP_COLOR = "#ef5350";
-export const DOWN_COLOR = "#26a69a";
+// A股配色：红涨绿跌（色值统一来自 theme/tokens.ts，与全站涨跌语义一致）
+export const UP_COLOR = DARK_CHART.up;
+export const DOWN_COLOR = DARK_CHART.down;
+
+/** #rrggbb + alpha -> rgba()，用于图表内需要透明度的场景 */
+const withAlpha = (hex, alpha) => {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+};
 
 const p2 = (x) => (x == null ? "—" : Number(x).toFixed(2));
 const fmtTime = (t) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -52,6 +63,7 @@ export default function CandleChart({
   range = null, // null = fit all, or N = show last N bars
   divergence = [], // [{ type:"bull"|"bear", aTime, aPrice, bTime, bPrice }] — price↔oscillator divergence connectors
 }) {
+  const { palette } = useTheme();
   const containerRef = useRef(null);
   const chartRef = useRef(null);
   const base = useRef({ main: null, volume: null, markers: null });
@@ -79,7 +91,7 @@ export default function CandleChart({
     if (!el || !lastBar) return;
     const bar = (time != null && barByTime.get(time)) || lastBar;
     const up = bar.close >= bar.open;
-    const col = up ? UP_COLOR : DOWN_COLOR;
+    const col = up ? palette.up : palette.down;
     const chg = bar.open ? bar.close / bar.open - 1 : 0;
     const chgCls = chg >= 0 ? "pos" : "neg";
     let h = `<div class="kcl-title">${ttl ? ttl + " " : ""}<span class="kcl-date">${fmtTime(bar.time)}</span></div>`;
@@ -221,10 +233,10 @@ export default function CandleChart({
       const yb = main.priceToCoordinate(e.bPrice);
       if (xa == null || xb == null || ya == null || yb == null) continue;
       const bull = e.type === "bull";
-      ctx.strokeStyle = bull ? "rgba(239,83,80,0.9)" : "rgba(38,166,154,0.9)";
+      ctx.strokeStyle = bull ? withAlpha(palette.up, 0.9) : withAlpha(palette.down, 0.9);
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
-      ctx.fillStyle = bull ? "rgba(239,83,80,0.95)" : "rgba(38,166,154,0.95)";
+      ctx.fillStyle = bull ? withAlpha(palette.up, 0.95) : withAlpha(palette.down, 0.95);
       for (const [px, py] of [[xa, ya], [xb, yb]]) { ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill(); }
     }
   };
@@ -235,16 +247,20 @@ export default function CandleChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#9aa6b2",
+        textColor: palette.text,
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.04)" },
-        horzLines: { color: "rgba(255,255,255,0.04)" },
+        vertLines: { color: palette.gridVert },
+        horzLines: { color: palette.gridHorz },
       },
-      crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderColor: "rgba(255,255,255,0.1)" },
-      timeScale: { borderColor: "rgba(255,255,255,0.1)", timeVisible: false, secondsVisible: false },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: palette.crosshair },
+        horzLine: { color: palette.crosshair },
+      },
+      rightPriceScale: { borderColor: palette.border },
+      timeScale: { borderColor: palette.border, timeVisible: false, secondsVisible: false },
     });
     chartRef.current = chart;
 
@@ -294,21 +310,21 @@ export default function CandleChart({
 
     let series;
     if (chartType === "line") {
-      series = chart.addSeries(LineSeries, { color: "#4f93e7", lineWidth: 2 });
+      series = chart.addSeries(LineSeries, { color: palette.accent, lineWidth: 2 });
       series.setData(line);
     } else if (chartType === "area") {
       series = chart.addSeries(AreaSeries, {
-        lineColor: "#4f93e7", lineWidth: 2,
-        topColor: "rgba(79,147,231,0.40)", bottomColor: "rgba(79,147,231,0.02)",
+        lineColor: palette.accent, lineWidth: 2,
+        topColor: withAlpha(palette.accent, 0.4), bottomColor: withAlpha(palette.accent, 0.02),
       });
       series.setData(line);
     } else if (chartType === "bar") {
-      series = chart.addSeries(BarSeries, { upColor: UP_COLOR, downColor: DOWN_COLOR, thinBars: false });
+      series = chart.addSeries(BarSeries, { upColor: palette.up, downColor: palette.down, thinBars: false });
       series.setData(ohlc);
     } else {
       series = chart.addSeries(CandlestickSeries, {
-        upColor: UP_COLOR, downColor: DOWN_COLOR, borderVisible: false,
-        wickUpColor: UP_COLOR, wickDownColor: DOWN_COLOR,
+        upColor: palette.up, downColor: palette.down, borderVisible: false,
+        wickUpColor: palette.up, wickDownColor: palette.down,
       });
       series.setData(ohlc);
     }
@@ -319,7 +335,7 @@ export default function CandleChart({
     priceLineHandles.current = [];
     base.current.markers = createSeriesMarkers(series, patternsRef.current);
     renderLegend.current();
-  }, [chartType]);
+  }, [chartType, palette]);
 
   // horizontal price lines on the main series (support/resistance, alerts, position levels).
   // Diffed against the previous set so a single add/remove touches one line, not
@@ -364,7 +380,7 @@ export default function CandleChart({
       bars.map((b) => ({
         time: b.time,
         value: b.volume,
-        color: b.close >= b.open ? "rgba(239,83,80,0.5)" : "rgba(38,166,154,0.5)",
+        color: b.close >= b.open ? withAlpha(palette.up, 0.5) : withAlpha(palette.down, 0.5),
       }))
     );
     if (bars.length) {
@@ -377,12 +393,36 @@ export default function CandleChart({
       stateRef.current.lastBar = null;
     }
     renderLegend.current();
-  }, [bars, chartType]);
+  }, [bars, chartType, palette]);
 
   // volume visibility
   useEffect(() => {
     if (base.current.volume) base.current.volume.applyOptions({ visible: showVolume });
   }, [showVolume]);
+
+  // 主题切换：把调色板应用到已创建的图表与序列（不重建图表，避免闪烁）
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.applyOptions({
+      layout: { textColor: palette.text },
+      grid: { vertLines: { color: palette.gridVert }, horzLines: { color: palette.gridHorz } },
+      crosshair: { vertLine: { color: palette.crosshair }, horzLine: { color: palette.crosshair } },
+      rightPriceScale: { borderColor: palette.border },
+      timeScale: { borderColor: palette.border },
+    });
+    const main = base.current.main;
+    if (main) {
+      if (chartType === "candle" || chartType === "bar") {
+        main.applyOptions({
+          upColor: palette.up, downColor: palette.down,
+          wickUpColor: palette.up, wickDownColor: palette.down,
+        });
+      } else {
+        main.applyOptions({ color: palette.accent, lineColor: palette.accent });
+      }
+    }
+  }, [palette, chartType]);
 
   // price scale: arithmetic vs logarithmic
   useEffect(() => {

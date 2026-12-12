@@ -131,7 +131,7 @@ export default function ValuationScanTab({ mk = "us" }) {
   return (
     <div>
       <div className="toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-        <span className="muted" style={{ fontSize: 12 }}>筛选:</span>
+        <span className="tv-muted" style={{ fontSize: 12 }}>筛选:</span>
         {PRESETS.map((p) => (
           <button key={p.key} type="button" data-preset={p.key} title={p.title}
             className={preset === p.key ? "active" : ""}
@@ -141,7 +141,7 @@ export default function ValuationScanTab({ mk = "us" }) {
         ))}
         <input placeholder="搜索代码/名称…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 8, width: 170 }} />
         {hasFilter && <button type="button" onClick={() => { setPreset(null); setTierFilter(null); setBucketFilter(null); }}>清除</button>}
-        <label className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+        <label className="tv-muted" style={{ fontSize: 12, marginLeft: "auto" }}>
           前
           <select value={String(topN)} onChange={(e) => setTopN(e.target.value === "all" ? null : Number(e.target.value))} style={{ margin: "0 6px" }}>
             <option value="20">20</option>
@@ -153,12 +153,12 @@ export default function ValuationScanTab({ mk = "us" }) {
         </label>
       </div>
 
-      <div className="card" data-valuation-overview>
-        <h3>估值扫描 <span className="muted">截面 {tradeDate || "—"} · 点估值档/乘数桶过滤</span></h3>
+      <div className="tv-card" data-valuation-overview>
+        <h3>估值扫描 <span className="tv-muted">截面 {tradeDate || "—"} · 点估值档/乘数桶过滤</span></h3>
         <TierTiles tiers={VAL_TIERS} counts={tierCounts} total={rows.length}
           active={tierFilter} onToggle={setTierFilter} subtitles={VAL_SUBS} />
         <ScoreHistogram scores={augmented.map((r) => r._score)} posEnd />
-        <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>
           中位估值分 {medScore != null ? medScore.toFixed(0) : "—"}
           · 热门便宜股:
           {hotCheap.map((r) => (
@@ -170,18 +170,18 @@ export default function ValuationScanTab({ mk = "us" }) {
         </div>
       </div>
 
-      <div className="card" data-valuation-buckets>
-        <h3>价格乘数分布 <span className="muted">点乘数桶过滤(低=便宜)</span></h3>
+      <div className="tv-card" data-valuation-buckets>
+        <h3>价格乘数分布 <span className="tv-muted">点乘数桶过滤(低=便宜)</span></h3>
         <BucketGroups groups={BUCKET_GROUPS} buckets={BUCKETS} counts={bucketCounts}
           active={bucketFilter} onToggle={setBucketFilter} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           低估(绿)=乘数低=便宜;高估(红)=乘数高=昂贵。亏损/负净资产股票不计入乘数排名。
         </div>
       </div>
 
-      <div className="card" data-valuation-table>
+      <div className="tv-card" data-valuation-table>
         <h3>估值排名 · 点行跳个股页{hasFilter ? ` · 已筛 ${filtered.length}/${rows.length}` : ""}</h3>
-        {error ? <div className="muted" style={{ padding: 12 }}>加载失败：{error}</div>
+        {error ? <div className="tv-muted" style={{ padding: 12 }}>加载失败：{error}</div>
           : loaded ? (shown.length ? (
             <div className="scroll" style={{ maxHeight: 460 }}>
               <table className="data">
@@ -199,7 +199,7 @@ export default function ValuationScanTab({ mk = "us" }) {
                   {shown.map((r) => (
                     <tr key={r.symbol} data-row={r.symbol} onClick={() => navigate(`/${mk}/${r.symbol}`)}>
                       <td><span style={{ fontWeight: 700 }}>{r.symbol}</span></td>
-                      <td className="muted" style={{ textAlign: "left" }}>{r.name}</td>
+                      <td className="tv-muted" style={{ textAlign: "left" }}>{r.name}</td>
                       {COLS.filter((c) => !["symbol", "name"].includes(c.key)).map((c) => (
                         <td key={c.key} className={cellCls(c.key, r[c.key])} style={{ textAlign: "right" }}>
                           {c.key === "_flags"
@@ -212,8 +212,8 @@ export default function ValuationScanTab({ mk = "us" }) {
                 </tbody>
               </table>
             </div>
-          ) : <div className="muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
-          : <div className="spinner">加载中…</div>}
+          ) : <div className="tv-muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
+          : <div className="tv-spinner">加载中…</div>}
       </div>
     </div>
   );

@@ -17,8 +17,9 @@ import {
   type ResearchReport,
 } from '../api/research'
 import { StockLink } from '../components/stock/StockLink'
-import { Badge, Card, EmptyState, Modal, PageHeader, SkeletonRows } from '../components/ui'
+import { Badge, Card, EmptyState, Modal, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
+import { PageShell } from '../components/qt/PageShell'
 
 const PAGE_SIZE = 20
 
@@ -96,15 +97,14 @@ export default function ResearchReportsPage() {
   }
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="研报中心"
-        subtitle={
+    <PageShell
+      title="研报中心"
+      subtitle={
           payload && !awaitingCode
             ? `东方财富研报 · ${payload.begin} ~ ${payload.end} · 共 ${payload.total} 篇 · 10 分钟缓存`
             : '东方财富研报 · 行业 / 个股 / 策略 / 宏观 / 新股 · 10 分钟缓存'
         }
-        right={
+      actions={
           <button
             type="button"
             onClick={() => query.refetch()}
@@ -113,7 +113,8 @@ export default function ResearchReportsPage() {
             <RefreshCw size={12} className={query.isFetching ? 'animate-spin' : ''} /> 刷新
           </button>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       {/* 筛选栏：类别 Tab + 日期区间 + 个股代码 */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 pb-0">
@@ -185,7 +186,7 @@ export default function ResearchReportsPage() {
 
       {query.isError ? (
         <div className="p-1.5">
-          <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs text-danger">
+          <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs qt-text-danger">
             研报加载失败：{(query.error as Error)?.message ?? '未知错误'}
             <button type="button" className="ml-2 underline" onClick={() => query.refetch()}>
               重试
@@ -359,7 +360,7 @@ export default function ResearchReportsPage() {
             {contentQuery.isLoading ? (
               <SkeletonRows rows={12} />
             ) : contentQuery.isError ? (
-              <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs text-danger">
+              <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs qt-text-danger">
                 正文提取失败：{(contentQuery.error as Error)?.message ?? '未知错误'}
                 <button type="button" className="ml-2 underline" onClick={() => contentQuery.refetch()}>
                   重试
@@ -401,6 +402,6 @@ export default function ResearchReportsPage() {
           </div>
         ) : null}
       </Modal>
-    </div>
+    </PageShell>
   )
 }

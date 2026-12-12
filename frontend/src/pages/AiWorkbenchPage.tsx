@@ -20,9 +20,11 @@ import {
   type AiStatus,
   type SavedStrategy,
 } from '../api/ai'
-import { EmptyState } from '../components/StateViews'
+import { EmptyState } from '../components/qt/States'
 import StrategyCard from '../components/ai/StrategyCard'
 import { formatDateTime } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Brain, Crosshair, FileText, MessageSquare } from 'lucide-react'
 
 interface ToolCallView {
   callId: string
@@ -65,8 +67,8 @@ function renderMarkdown(text: string): React.ReactElement {
       const head = parse(tableLines[0])
       const body = tableLines.slice(1).filter((l) => !/^\|[\s:|-]+\|$/.test(l.trim())).map(parse)
       blocks.push(
-        <div key={`tbl-${idx}`} className="table-container" style={{ margin: '8px 0', maxHeight: 260 }}>
-          <table className="data-table">
+        <div key={`tbl-${idx}`} className="qt-table-wrap" style={{ margin: '8px 0', maxHeight: 260 }}>
+          <table className="qt-table">
             <thead>
               <tr>
                 {head.map((h, i) => (
@@ -335,25 +337,27 @@ export default function AiWorkbenchPage() {
   )
 
   return (
-    <div className="row g-3">
+    <PageShell
+      title="AI 工作台"
+    >
       {/* 会话列表 + 看板 */}
-      <div className="col-lg-3">
-        <div className="d-flex flex-column gap-3 h-100">
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+      <div className="qt-col-12 qt-col-lg-3">
+        <div className="qt-flex qt-flex-col gap-3 qt-h-full">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               会话
             </h6>
-            <button type="button" className="btn btn-outline-primary btn-sm" onClick={newChat}>
+            <button type="button" className="qt-btn accent qt-btn-sm" onClick={newChat}>
               + 新对话
             </button>
           </div>
-          <div className="panel-body d-flex flex-column gap-2" style={{ maxHeight: 620, overflowY: 'auto' }}>
+          <div className="qt-panel-body qt-flex qt-flex-col gap-2" style={{ maxHeight: 620, overflowY: 'auto' }}>
             {sessions.map((s) => (
               <div
                 key={s.id}
-                className={`p-2 rounded d-flex align-items-center gap-2 ${sessionId === s.id ? 'side-link active' : ''}`}
+                className={`qt-list-item qt-flex qt-items-center gap-2 ${sessionId === s.id ? 'active' : ''}`}
                 style={{ background: sessionId === s.id ? undefined : 'var(--surface-2)', border: '1px solid var(--border)', cursor: 'pointer' }}
                 onClick={() => openSession(s.id)}
               >
@@ -363,7 +367,7 @@ export default function AiWorkbenchPage() {
                 </div>
                 <button
                   type="button"
-                  className="btn btn-outline-danger btn-sm"
+                  className="qt-btn danger qt-btn-sm"
                   onClick={(e) => {
                     e.stopPropagation()
                     removeSession(s.id)
@@ -373,29 +377,29 @@ export default function AiWorkbenchPage() {
                 </button>
               </div>
             ))}
-            {sessions.length === 0 && <EmptyState icon="💬" text="暂无历史会话" />}
+            {sessions.length === 0 && <EmptyState icon={MessageSquare} title="暂无历史会话" />}
           </div>
         </div>
 
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               看板
-              <span className="chip">{boards.length}</span>
+              <span className="qt-chip">{boards.length}</span>
             </h6>
           </div>
-          <div className="panel-body d-flex flex-column gap-2" style={{ maxHeight: 320, overflowY: 'auto' }}>
+          <div className="qt-panel-body qt-flex qt-flex-col gap-2" style={{ maxHeight: 320, overflowY: 'auto' }}>
             {boards.length === 0 && (
-              <EmptyState icon="📄" text="点击 AI 回复下方的「存为看板」沉淀分析结论" />
+              <EmptyState icon={FileText} title="点击 AI 回复下方的「存为看板」沉淀分析结论" />
             )}
             {boards.map((b) => (
               <details key={b.id} className="p-2 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                <summary style={{ fontSize: 12.5, cursor: 'pointer' }} className="d-flex align-items-center gap-1">
+                <summary style={{ fontSize: 12.5, cursor: 'pointer' }} className="qt-flex qt-items-center gap-1">
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.title}</span>
                   <button
                     type="button"
-                    className="btn p-0 border-0 text-faint"
+                    className="qt-btn p-0 border-0 qt-text-faint"
                     style={{ fontSize: 11 }}
                     onClick={(e) => {
                       e.preventDefault()
@@ -412,17 +416,17 @@ export default function AiWorkbenchPage() {
           </div>
         </div>
 
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               已存策略
-              <span className="chip">{strategies.length}</span>
+              <span className="qt-chip">{strategies.length}</span>
             </h6>
           </div>
-          <div className="panel-body d-flex flex-column gap-2" style={{ maxHeight: 420, overflowY: 'auto' }}>
+          <div className="qt-panel-body qt-flex qt-flex-col gap-2" style={{ maxHeight: 420, overflowY: 'auto' }}>
             {strategies.length === 0 && (
-              <EmptyState icon="🎯" text="对话中说「把这个策略保存为 xx」即可沉淀" />
+              <EmptyState icon={Crosshair} title="对话中说「把这个策略保存为 xx」即可沉淀" />
             )}
             {strategies.map((s) => (
               <StrategyCard
@@ -440,7 +444,7 @@ export default function AiWorkbenchPage() {
 
       {/* 聊天区：sticky 长驻视口并撑满屏高——左栏滚动时输入框不跟随页面滚走，且贴近视口底部 */}
       <div
-        className="col-lg-9"
+        className="qt-col-12 qt-col-lg-9"
         style={{
           position: 'sticky',
           top: 12,
@@ -449,43 +453,43 @@ export default function AiWorkbenchPage() {
           display: 'flex',
         }}
       >
-        <div className="panel h-100 w-100 d-flex flex-column">
-          <div className="panel-head flex-wrap">
-            <div className="d-flex gap-2 flex-wrap">
+        <div className="qt-panel qt-h-full qt-w-full qt-flex qt-flex-col">
+          <div className="qt-panel-head flex-wrap">
+            <div className="qt-flex gap-2 flex-wrap">
               {statusChips.map((c) => (
-                <span key={c.label} className={`badge ${c.ok ? 'text-bg-success' : 'text-bg-warning'}`} style={{ fontSize: 11 }}>
+                <span key={c.label} className={`qt-chip ${c.ok ? 'ok' : 'warn'}`} style={{ fontSize: 11 }}>
                   {c.label}
                 </span>
               ))}
             </div>
-            <label className="d-flex align-items-center gap-2" style={{ fontSize: 12.5, cursor: 'pointer' }}>
-              <input type="checkbox" className="form-check-input mt-0" checked={allowActions} onChange={(e) => setAllowActions(e.target.checked)} />
+            <label className="qt-flex qt-items-center gap-2" style={{ fontSize: 12.5, cursor: 'pointer' }}>
+              <input type="checkbox" className="qt-check mt-0" checked={allowActions} onChange={(e) => setAllowActions(e.target.checked)} />
               操作模式（允许执行数据任务）
             </label>
           </div>
-          <div className="panel-body d-flex flex-column flex-grow-1" style={{ minHeight: 0 }}>
-            {errorHint && <div className="alert-note mb-2">⚠️ {errorHint}</div>}
+          <div className="qt-panel-body qt-flex qt-flex-col flex-grow-1" style={{ minHeight: 0 }}>
+            {errorHint && <div className="qt-alert-note mb-2">⚠️ {errorHint}</div>}
             <div ref={chatScrollRef} onScroll={onChatScroll} className="flex-grow-1" style={{ overflowY: 'auto', paddingRight: 4 }}>
               {items.length === 0 && !streaming && (
                 <>
-                  <EmptyState icon="🧠" text="向 AI 助手提问，支持查数据、更新数据、算因子等工具调用" />
+                  <EmptyState icon={Brain} title="向 AI 助手提问，支持查数据、更新数据、算因子等工具调用" />
                   {savedQueries.length > 0 && (
-                    <div className="d-flex gap-2 flex-wrap justify-content-center mt-2">
+                    <div className="qt-flex gap-2 flex-wrap qt-justify-center mt-2">
                       {savedQueries.slice(0, 8).map((q) => (
-                        <span key={q.id} className="chip d-flex align-items-center gap-1" style={{ cursor: 'pointer' }}>
-                          <button type="button" className="btn p-0 border-0" style={{ fontSize: 12 }} onClick={() => setInput(q.prompt)}>
+                        <span key={q.id} className="qt-chip qt-flex qt-items-center gap-1" style={{ cursor: 'pointer' }}>
+                          <button type="button" className="qt-btn p-0 border-0" style={{ fontSize: 12 }} onClick={() => setInput(q.prompt)}>
                             ⭐ {q.title}
                           </button>
-                          <button type="button" className="btn p-0 border-0 text-faint" style={{ fontSize: 11 }} onClick={() => removeSaved('queries', q.id)}>
+                          <button type="button" className="qt-btn p-0 border-0 qt-text-faint" style={{ fontSize: 11 }} onClick={() => removeSaved('queries', q.id)}>
                             ×
                           </button>
                         </span>
                       ))}
                     </div>
                   )}
-                  <div className="d-flex gap-2 flex-wrap justify-content-center mt-2">
+                  <div className="qt-flex gap-2 flex-wrap qt-justify-center mt-2">
                     {QUICK_QUESTIONS.map((q) => (
-                      <button key={q} type="button" className="chip" style={{ cursor: 'pointer' }} onClick={() => send(q)}>
+                      <button key={q} type="button" className="qt-chip" style={{ cursor: 'pointer' }} onClick={() => send(q)}>
                         {q}
                       </button>
                     ))}
@@ -493,7 +497,7 @@ export default function AiWorkbenchPage() {
                 </>
               )}
               {items.map((item, i) => (
-                <div key={i} className={`d-flex mb-3 ${item.role === 'user' ? 'justify-content-end' : 'justify-content-start'}`}>
+                <div key={i} className={`qt-flex mb-3 ${item.role === 'user' ? 'qt-justify-end' : 'qt-justify-start'}`}>
                   <div
                     className="p-3 rounded"
                     style={{
@@ -505,12 +509,12 @@ export default function AiWorkbenchPage() {
                     }}
                   >
                     {item.role === 'assistant' && (item.tools?.length ?? 0) > 0 && (
-                      <div className="d-flex flex-column gap-1 mb-2">
+                      <div className="qt-flex qt-flex-col gap-1 mb-2">
                         {item.tools!.map((t) => (
                           <details key={t.callId} className="p-2 rounded" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                             <summary style={{ fontSize: 12.5, cursor: 'pointer' }}>
                               🛠 {t.name}{' '}
-                              {t.running ? <span className="badge text-bg-primary">执行中…</span> : t.ok ? <span className="badge text-bg-success">成功</span> : <span className="badge text-bg-danger">失败</span>}
+                              {t.running ? <span className="qt-chip accent">执行中…</span> : t.ok ? <span className="qt-chip ok">成功</span> : <span className="qt-chip err">失败</span>}
                               {t.durationMs != null && <span style={{ color: 'var(--text-faint)' }}> · {t.durationMs}ms</span>}
                             </summary>
                             <pre style={{ fontSize: 11, maxHeight: 160, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{JSON.stringify(t.args, null, 2)}</pre>
@@ -524,7 +528,7 @@ export default function AiWorkbenchPage() {
                       <div className="mt-2">
                         <button
                           type="button"
-                          className="btn btn-outline-secondary btn-sm"
+                          className="qt-btn qt-btn-sm"
                           style={{ fontSize: 11 }}
                           onClick={() => saveBoardFromAnswer(item.content)}
                         >
@@ -536,7 +540,7 @@ export default function AiWorkbenchPage() {
                 </div>
               ))}
               {streaming && (
-                <div className="d-flex justify-content-start mb-3">
+                <div className="qt-flex qt-justify-start mb-3">
                   <div className="p-3 rounded" style={{ maxWidth: '86%', background: 'var(--surface-2)', border: '1px solid var(--border)', fontSize: 13.5 }}>
                     {(items[items.length - 1]?.role === 'user') && streamText === '' && items[items.length - 1] && null}
                     {streamText ? renderMarkdown(streamText) : <span className="blinking">▍思考中…</span>}
@@ -546,9 +550,9 @@ export default function AiWorkbenchPage() {
               )}
               <div ref={chatEndRef} />
             </div>
-            <div className="d-flex gap-2 mt-2">
+            <div className="qt-flex gap-2 mt-2">
               <textarea
-                className="form-control"
+                className="qt-input"
                 rows={2}
                 placeholder="输入问题…（Ctrl/Cmd + Enter 发送）"
                 value={input}
@@ -557,19 +561,19 @@ export default function AiWorkbenchPage() {
                   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') send()
                 }}
               />
-              <div className="d-flex flex-column gap-1">
+              <div className="qt-flex qt-flex-col gap-1">
                 {streaming ? (
-                  <button type="button" className="btn btn-outline-danger" onClick={stop}>
+                  <button type="button" className="qt-btn danger" onClick={stop}>
                     ⏹ 停止
                   </button>
                 ) : (
-                  <button type="button" className="btn btn-primary" onClick={() => send()} disabled={!input.trim()}>
+                  <button type="button" className="qt-btn primary" onClick={() => send()} disabled={!input.trim()}>
                     发送
                   </button>
                 )}
                 <button
                   type="button"
-                  className="btn btn-outline-secondary btn-sm"
+                  className="qt-btn qt-btn-sm"
                   disabled={!input.trim()}
                   title="保存当前输入为常用查询"
                   onClick={saveCurrentQuery}
@@ -581,6 +585,6 @@ export default function AiWorkbenchPage() {
           </div>
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }

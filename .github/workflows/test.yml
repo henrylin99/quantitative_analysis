@@ -38,6 +38,8 @@ jobs:
           - module_data_health
           - module_trial
           - module_ci_gates
+          - module_frontend_design
+          - module_frontend_pages
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

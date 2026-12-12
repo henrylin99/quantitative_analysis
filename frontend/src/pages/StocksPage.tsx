@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { fetchAreas, fetchIndustries, fetchStocks } from '../api/stocks'
-import type { StockListData } from '../api/types'
-import { EmptyState, ErrorState, TableSkeleton } from '../components/StateViews'
+import type { StockBasic, StockListData } from '../api/types'
+import { DataTable, PageShell, Panel, type DataTableColumn } from '../components/qt'
 
-const PAGE_SIZE = 100
+const PAGE_SIZES = [50, 100, 200]
 
 interface Filters {
   industry: string
@@ -14,10 +14,13 @@ interface Filters {
 
 const EMPTY_FILTERS: Filters = { industry: '', area: '', search: '' }
 
+/** 股票列表（T1 列表型模板）：工具条筛选 + 表格 v2 + 底部分页 */
 export default function StocksPage() {
+  const navigate = useNavigate()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(100)
   const [industries, setIndustries] = useState<string[]>([])
   const [areas, setAreas] = useState<string[]>([])
   const [data, setData] = useState<StockListData | null>(null)
@@ -30,211 +33,227 @@ export default function StocksPage() {
     fetchAreas().then(setAreas).catch(() => setAreas([]))
   }, [])
 
-  const load = useCallback(async (targetPage: number, targetFilters: Filters, targetIncludeDelisted: boolean) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const result = await fetchStocks({
-        page: targetPage,
-        page_size: PAGE_SIZE,
-        industry: targetFilters.industry || undefined,
-        area: targetFilters.area || undefined,
-        search: targetFilters.search || undefined,
-        include_delisted: targetIncludeDelisted || undefined,
-      })
-      setData(result)
-      setPage(targetPage)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载股票列表失败')
-      setData(null)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const load = useCallback(
+    async (targetPage: number, targetFilters: Filters, targetSize: number, targetIncludeDelisted: boolean) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const result = await fetchStocks({
+          page: targetPage,
+          page_size: targetSize,
+          industry: targetFilters.industry || undefined,
+          area: targetFilters.area || undefined,
+          search: targetFilters.search || undefined,
+          include_delisted: targetIncludeDelisted || undefined,
+        })
+        setData(result)
+        setPage(targetPage)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '加载股票列表失败')
+        setData(null)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [],
+  )
 
   useEffect(() => {
-    load(1, EMPTY_FILTERS, includeDelisted)
-  }, [load, includeDelisted])
+    load(1, EMPTY_FILTERS, pageSize, includeDelisted)
+  }, [load, includeDelisted, pageSize])
 
-  const handleFilter = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleFilter = (event: React.FormEvent) => {
+    event.preventDefault()
     setApplied(filters)
-    load(1, filters, includeDelisted)
+    load(1, filters, pageSize, includeDelisted)
   }
 
   const handleReset = () => {
     setFilters(EMPTY_FILTERS)
     setApplied(EMPTY_FILTERS)
-    load(1, EMPTY_FILTERS, includeDelisted)
-  }
-
-  const toggleDelisted = (checked: boolean) => {
-    setIncludeDelisted(checked)
-    // 状态变化经 useEffect 自动重载回第一页
-    setPage(1)
+    load(1, EMPTY_FILTERS, pageSize, includeDelisted)
   }
 
   const totalPages = data?.total_pages ?? 0
 
   const pageButtons = () => {
-    const window = 2
-    const start = Math.max(1, page - window)
-    const end = Math.min(totalPages, page + window)
+    const windowSize = 2
+    const start = Math.max(1, page - windowSize)
+    const end = Math.min(totalPages, page + windowSize)
     const buttons: number[] = []
-    for (let i = start; i <= end; i++) buttons.push(i)
+    for (let i = start; i <= end; i += 1) buttons.push(i)
     return buttons
   }
 
+  const columns: DataTableColumn<StockBasic>[] = [
+    {
+      key: 'symbol',
+      header: '股票代码',
+      sticky: true,
+      render: (row) => (
+        <span style={{ color: 'hsl(var(--qt-accent))', fontFamily: 'var(--qt-mono)' }}>{row.symbol}</span>
+      ),
+    },
+    { key: 'name', header: '股票名称', render: (row) => row.name },
+    {
+      key: 'industry',
+      header: '行业',
+      render: (row) => (row.industry ? <span className="qt-chip">{row.industry}</span> : '--'),
+    },
+    { key: 'area', header: '地域', render: (row) => row.area ?? '--' },
+    { key: 'list_date', header: '上市日期', numeric: true, render: (row) => row.list_date ?? '--' },
+    {
+      key: 'action',
+      header: '操作',
+      numeric: true,
+      render: (row) => (
+        <button
+          type="button"
+          className="qt-btn"
+          style={{ height: 20 }}
+          onClick={(event) => {
+            event.stopPropagation()
+            navigate(`/stock/${row.ts_code}`)
+          }}
+        >
+          详情
+        </button>
+      ),
+    },
+  ]
+
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>股票列表</h2>
-          <p className="desc">全市场股票浏览，支持按行业、地域筛选与关键字搜索</p>
-        </div>
-        {data && <span className="chip">共 {data.total} 只</span>}
-      </div>
-
-      <div className="panel">
-        <div className="panel-body">
-          <form className="row g-3 align-items-end" onSubmit={handleFilter}>
-            <div className="col-md-3 col-6">
-              <label className="form-label">行业</label>
-              <select
-                className="form-select"
-                value={filters.industry}
-                onChange={(e) => setFilters({ ...filters, industry: e.target.value })}
+    <PageShell
+      title="股票列表"
+      subtitle={data ? `共 ${data.total} 只 · 第 ${page}/${Math.max(totalPages, 1)} 页` : '全市场股票浏览'}
+      toolbar={
+        <form onSubmit={handleFilter} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <select
+            className="qt-select"
+            value={filters.industry}
+            onChange={(event) => setFilters({ ...filters, industry: event.target.value })}
+          >
+            <option value="">全部行业</option>
+            {industries.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+          <select
+            className="qt-select"
+            value={filters.area}
+            onChange={(event) => setFilters({ ...filters, area: event.target.value })}
+          >
+            <option value="">全部地域</option>
+            {areas.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+          <input
+            className="qt-input"
+            style={{ width: 180 }}
+            type="text"
+            placeholder="股票代码或名称"
+            value={filters.search}
+            onChange={(event) => setFilters({ ...filters, search: event.target.value })}
+          />
+          <button type="submit" className="qt-btn primary">
+            筛选
+          </button>
+          <button type="button" className="qt-btn" onClick={handleReset}>
+            重置
+          </button>
+          <label className="kchk" style={{ marginLeft: 4 }}>
+            <input
+              type="checkbox"
+              checked={includeDelisted}
+              onChange={(event) => setIncludeDelisted(event.target.checked)}
+            />
+            含退市
+          </label>
+          <select
+            className="qt-select"
+            style={{ marginLeft: 'auto' }}
+            value={pageSize}
+            onChange={(event) => setPageSize(Number(event.target.value))}
+          >
+            {PAGE_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size} 条/页
+              </option>
+            ))}
+          </select>
+        </form>
+      }
+      status={
+        <>
+          <span>
+            已应用：行业 <b>{applied.industry || '全部'}</b> · 地域 <b>{applied.area || '全部'}</b> · 关键字{' '}
+            <b>{applied.search || '无'}</b>
+          </span>
+          <span>
+            {loading ? '加载中…' : `本页 ${data?.stocks.length ?? 0} 条`}
+          </span>
+        </>
+      }
+      statusRight={
+        totalPages > 1 ? (
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="qt-btn"
+              style={{ height: 22 }}
+              disabled={page <= 1}
+              onClick={() => load(page - 1, applied, pageSize, includeDelisted)}
+            >
+              上一页
+            </button>
+            {pageButtons().map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={'qt-btn' + (item === page ? 'primary' : '')}
+                style={{ height: 22, minWidth: 24 }}
+                onClick={() => load(item, applied, pageSize, includeDelisted)}
               >
-                <option value="">全部行业</option>
-                {industries.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-3 col-6">
-              <label className="form-label">地域</label>
-              <select className="form-select" value={filters.area} onChange={(e) => setFilters({ ...filters, area: e.target.value })}>
-                <option value="">全部地域</option>
-                {areas.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-3">
-              <label className="form-label">关键字</label>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="股票代码或名称"
-                value={filters.search}
-                onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              />
-            </div>
-            <div className="col-md-3 d-flex gap-2 align-items-center">
-              <button type="submit" className="btn btn-primary" style={{ minWidth: 96 }}>
-                筛选
+                {item}
               </button>
-              <button type="button" className="btn btn-outline-secondary" onClick={handleReset}>
-                重置
+            ))}
+            <button
+              type="button"
+              className="qt-btn"
+              style={{ height: 22 }}
+              disabled={page >= totalPages}
+              onClick={() => load(page + 1, applied, pageSize, includeDelisted)}
+            >
+              下一页
+            </button>
+          </div>
+        ) : null
+      }
+    >
+      <Panel tight>
+        {error ? (
+          <div style={{ padding: 12 }}>
+            <div className="qt-alert-error">
+              <span className="qt-alert-error-msg">{error}</span>
+              <button type="button" className="qt-btn" onClick={() => load(page, applied, pageSize, includeDelisted)}>
+                重试
               </button>
             </div>
-            <div className="col-12">
-              <label className="d-flex align-items-center gap-2" style={{ userSelect: 'none', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={includeDelisted}
-                  onChange={(e) => toggleDelisted(e.target.checked)}
-                />
-                显示已退市股票
-              </label>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <div className="panel">
-        <div className="panel-body tight table-container">
-          {error ? (
-            <div className="p-3">
-              <ErrorState message={error} onRetry={() => load(page, applied, includeDelisted)} />
-            </div>
-          ) : loading ? (
-            <TableSkeleton rows={10} />
-          ) : (
-            <>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>股票代码</th>
-                    <th>股票名称</th>
-                    <th>行业</th>
-                    <th>地域</th>
-                    <th>上市日期</th>
-                    <th className="num">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data && data.stocks.length > 0 ? (
-                    data.stocks.map((stock) => (
-                      <tr key={stock.ts_code}>
-                        <td>
-                          <code>{stock.symbol}</code>
-                        </td>
-                        <td style={{ fontWeight: 600 }}>{stock.name}</td>
-                        <td>
-                          <span className="chip">{stock.industry ?? '--'}</span>
-                        </td>
-                        <td>{stock.area ?? '--'}</td>
-                        <td>{stock.list_date ?? '--'}</td>
-                        <td className="num">
-                          <Link className="btn btn-outline-primary btn-sm" to={`/stock/${stock.ts_code}`}>
-                            详情
-                          </Link>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={6}>
-                        <EmptyState icon="🔍" text="没有符合条件的股票" />
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-              {totalPages > 1 && (
-                <div className="d-flex justify-content-center py-3">
-                  <nav>
-                    <ul className="pagination pagination-sm mb-0">
-                      <li className={`page-item ${page <= 1 ? 'disabled' : ''}`}>
-                        <button className="page-link" onClick={() => load(page - 1, applied, includeDelisted)}>
-                          上一页
-                        </button>
-                      </li>
-                      {pageButtons().map((p) => (
-                        <li key={p} className={`page-item ${p === page ? 'active' : ''}`}>
-                          <button className="page-link" onClick={() => load(p, applied, includeDelisted)}>
-                            {p}
-                          </button>
-                        </li>
-                      ))}
-                      <li className={`page-item ${page >= totalPages ? 'disabled' : ''}`}>
-                        <button className="page-link" onClick={() => load(page + 1, applied, includeDelisted)}>
-                          下一页
-                        </button>
-                      </li>
-                    </ul>
-                  </nav>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+          </div>
+        ) : null}
+        <DataTable
+          columns={columns}
+          rows={data?.stocks ?? []}
+          rowKey={(row) => row.ts_code}
+          onRowClick={(row) => navigate(`/stock/${row.ts_code}`)}
+          empty={loading ? '加载中…' : '没有符合条件的股票'}
+        />
+      </Panel>
+    </PageShell>
   )
 }

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import EChart from '../charts/EChart'
 import StockPicker from '../components/StockPicker'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchIntraday, type IntradayResult } from '../api/insights'
 import { formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Timer } from 'lucide-react'
 
 export default function IntradayStatsPage() {
   const { palette } = useTheme()
@@ -71,26 +73,22 @@ export default function IntradayStatsPage() {
   }, [result, palette])
 
   const StatCard = ({ label, agg }: { label: string; agg: { mean: number | null; std: number | null; win_rate: number | null } }) => (
-    <div className="stat">
-      <div className="stat-value" style={{ fontSize: 20 }}>
+    <div className="qt-kpi">
+      <div className="qt-value" style={{ fontSize: 20 }}>
         {formatNumber(agg.mean, 3)}%
       </div>
-      <div className="stat-label">{label} 日均</div>
+      <div className="qt-label">{label} 日均</div>
       <div className="sub">胜率 {formatNumber(agg.win_rate, 1)}% · 波动 {formatNumber(agg.std, 2)}%</div>
     </div>
   )
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>历史日内统计</h2>
-          <p className="desc">5 分钟 K 线的日内结构：成交量分布 / 隔夜-日内拆分 / 尾盘动量（分钟数据 2026-04 起）</p>
-        </div>
-      </div>
-
-      <div className="panel mb-3">
-        <div className="panel-body" style={{ maxWidth: 360 }}>
+    <PageShell
+      title="历史日内统计"
+      subtitle="5 分钟 K 线的日内结构：成交量分布 / 隔夜-日内拆分 / 尾盘动量（分钟数据 2026-04 起）"
+    >
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-body" style={{ maxWidth: 360 }}>
           <StockPicker
             value={picking ? '' : tsCode}
             name={stockName}
@@ -106,43 +104,43 @@ export default function IntradayStatsPage() {
 
       {error && <ErrorState message={error} onRetry={() => setTsCode(tsCode)} />}
       {loading && <Loading text="分钟数据聚合中..." />}
-      {!loading && !error && (!result || result.error) && <EmptyState icon="⏱️" text={result?.error ?? '选择股票查看日内统计'} />}
+      {!loading && !error && (!result || result.error) && <EmptyState icon={Timer} title={result?.error ?? '选择股票查看日内统计'} />}
 
       {!loading && !error && result && !result.error && (
         <>
-          <div className="stat-grid mb-3">
+          <div className="qt-kpistrip wrap mb-3">
             <StatCard label="隔夜(昨收→开盘)" agg={result.overnight} />
             <StatCard label="日内(开盘→收盘)" agg={result.intraday} />
             <StatCard label="尾盘30分钟" agg={result.tail30} />
-            <div className="stat">
-              <div className="stat-value" style={{ fontSize: 20 }}>{result.days}</div>
-              <div className="stat-label">统计交易日</div>
+            <div className="qt-kpi">
+              <div className="qt-value" style={{ fontSize: 20 }}>{result.days}</div>
+              <div className="qt-label">统计交易日</div>
               <div className="sub">{result.start_date} ~ {result.end_date}</div>
             </div>
           </div>
-          <div className="row g-3">
-            <div className="col-lg-7">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-lg-7">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     日内成交量分布（各 5 分钟时段均量）
                   </h6>
                 </div>
-                <div className="panel-body">
+                <div className="qt-panel-body">
                   <EChart option={volOption!} height={340} />
                 </div>
               </div>
             </div>
-            <div className="col-lg-5">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-lg-5">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     隔夜 vs 日内收益（每日一点）
                   </h6>
                 </div>
-                <div className="panel-body">
+                <div className="qt-panel-body">
                   <EChart option={scatterOption!} height={340} />
                 </div>
               </div>
@@ -150,6 +148,6 @@ export default function IntradayStatsPage() {
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

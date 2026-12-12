@@ -13,8 +13,10 @@ import type {
   BriefStockRow,
   DailyAlertRecord,
 } from '../api/trial'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatNumber, formatPercent, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { BellOff, Newspaper } from 'lucide-react'
 
 export default function MarketBriefPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof fetchMarketBrief>> | null>(null)
@@ -49,119 +51,117 @@ export default function MarketBriefPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>每日市场简报</h2>
-          <p className="desc">
-            全市场截面自动生成 · 交易日 <code>{data?.summary.trade_date ?? '--'}</code>
-          </p>
-        </div>
-      </div>
-
+    <PageShell
+      title="市场简报"
+      subtitle={
+        <>
+          全市场截面自动生成 · 交易日 <code>{data?.summary.trade_date ?? '--'}</code>
+        </>
+      }
+    >
       {loading && <Loading text="读取大宽表生成简报..." />}
       {error && <ErrorState message={error} onRetry={load} />}
 
       {data && !loading && !error && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-value">
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-value">
                 <span className="delta up">↑{data.summary.advance_count}</span>{' '}
                 <span className="delta down">↓{data.summary.decline_count}</span>
               </div>
-              <div className="stat-label">上涨 / 下跌（平 {data.summary.flat_count}）</div>
+              <div className="qt-label">上涨 / 下跌（平 {data.summary.flat_count}）</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">
+            <div className="qt-kpi">
+              <div className="qt-value">
                 <span className="delta up">{data.summary.limit_up_count}</span> /{' '}
                 <span className="delta down">{data.summary.limit_down_count}</span>
               </div>
-              <div className="stat-label">涨停 / 跌停</div>
+              <div className="qt-label">涨停 / 跌停</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.summary.turnover_total / 10000, 2)} 亿</div>
-              <div className="stat-label">全市场成交额</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.summary.turnover_total / 10000, 2)} 亿</div>
+              <div className="qt-label">全市场成交额</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.summary.stock_count, 0)}</div>
-              <div className="stat-label">覆盖股票</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.summary.stock_count, 0)}</div>
+              <div className="qt-label">覆盖股票</div>
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 结构化简报
               </h6>
-              <button type="button" className="btn btn-outline-primary btn-sm" onClick={copyBrief}>
+              <button type="button" className="qt-btn accent qt-btn-sm" onClick={copyBrief}>
                 {copied ? '✓ 已复制' : '复制全文'}
               </button>
             </div>
-            <div className="panel-body">
+            <div className="qt-panel-body">
               {data.brief_text ? (
                 <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.9, margin: 0 }}>
                   {data.brief_text}
                 </pre>
               ) : (
-                <EmptyState icon="📰" text="今日简报为空" />
+                <EmptyState icon={Newspaper} title="今日简报为空" />
               )}
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 成交额 TOP10
               </h6>
             </div>
-            <div className="panel-body tight table-container">
+            <div className="qt-panel-body tight qt-table-wrap">
               <StockAmountTable rows={data.top_amount} />
             </div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-lg-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-lg-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     行业涨幅 TOP10
                   </h6>
                 </div>
-                <div className="panel-body tight table-container">
+                <div className="qt-panel-body tight qt-table-wrap">
                   <IndustryTable rows={data.industry_top} />
                 </div>
               </div>
             </div>
-            <div className="col-lg-6">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-lg-6">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     行业跌幅 TOP10
                   </h6>
                 </div>
-                <div className="panel-body tight table-container">
+                <div className="qt-panel-body tight qt-table-wrap">
                   <IndustryTable rows={data.industry_bottom} />
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-lg-7">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-lg-7">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     主力净流入 TOP5
                   </h6>
                 </div>
-                <div className="panel-body tight table-container">
-                  <table className="data-table">
+                <div className="qt-panel-body tight qt-table-wrap">
+                  <table className="qt-table">
                     <thead>
                       <tr>
                         <th>排名</th>
@@ -186,37 +186,37 @@ export default function MarketBriefPage() {
                 </div>
               </div>
             </div>
-            <div className="col-lg-5">
-              <div className="panel h-100">
-                <div className="panel-head">
-                  <h6 className="panel-title">
+            <div className="qt-col-12 qt-col-lg-5">
+              <div className="qt-panel qt-h-full">
+                <div className="qt-panel-head">
+                  <h6 className="qt-panel-title">
                     <span className="kicker" />
                     特殊形态统计
                   </h6>
                 </div>
-                <div className="panel-body">
-                  <div className="stat-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-                    <div className="stat">
-                      <div className="stat-value" style={{ fontSize: 20 }}>{data.special_stats.first_limit_count}</div>
-                      <div className="stat-label">首板</div>
+                <div className="qt-panel-body">
+                  <div className="qt-kpistrip wrap" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    <div className="qt-kpi">
+                      <div className="qt-value" style={{ fontSize: 20 }}>{data.special_stats.first_limit_count}</div>
+                      <div className="qt-label">首板</div>
                     </div>
-                    <div className="stat">
-                      <div className="stat-value" style={{ fontSize: 20 }}>{data.special_stats.multi_limit_count}</div>
-                      <div className="stat-label">连板</div>
+                    <div className="qt-kpi">
+                      <div className="qt-value" style={{ fontSize: 20 }}>{data.special_stats.multi_limit_count}</div>
+                      <div className="qt-label">连板</div>
                     </div>
-                    <div className="stat">
-                      <div className="stat-value" style={{ fontSize: 20 }}>{data.special_stats.bullish_engulfing_count}</div>
-                      <div className="stat-label">阳包阴</div>
+                    <div className="qt-kpi">
+                      <div className="qt-value" style={{ fontSize: 20 }}>{data.special_stats.bullish_engulfing_count}</div>
+                      <div className="qt-label">阳包阴</div>
                     </div>
-                    <div className="stat">
-                      <div className="stat-value" style={{ fontSize: 20 }}>
+                    <div className="qt-kpi">
+                      <div className="qt-value" style={{ fontSize: 20 }}>
                         <span className="delta up">{data.special_stats.limit_up_count}</span>/
                         <span className="delta down">{data.special_stats.limit_down_count}</span>
                       </div>
-                      <div className="stat-label">涨停/跌停</div>
+                      <div className="qt-label">涨停/跌停</div>
                     </div>
                   </div>
-                  <div className="alert-note mt-2">
+                  <div className="qt-alert-note mt-2">
                     连续上涨：2 连及以上 <b>{data.special_stats.consec_up_2p_count}</b> 只 · 3 连及以上{' '}
                     <b>{data.special_stats.consec_up_3p_count}</b> 只 · 5 连及以上{' '}
                     <b>{data.special_stats.consec_up_5p_count}</b> 只
@@ -228,7 +228,7 @@ export default function MarketBriefPage() {
         </>
       )}
       <DailyAlertsPanel />
-    </div>
+    </PageShell>
   )
 }
 
@@ -256,33 +256,33 @@ function DailyAlertsPanel() {
   }, [])
 
   return (
-    <div className="panel mt-3">
-      <div className="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h6 className="panel-title">
+    <div className="qt-panel mt-3">
+      <div className="qt-panel-head qt-flex qt-justify-between qt-items-center flex-wrap gap-2">
+        <h6 className="qt-panel-title">
           <span className="kicker" style={{ background: '#e8684a' }} />
           每日预警记录
         </h6>
-        <div className="d-flex align-items-center gap-2">
-          <span className="text-faint" style={{ fontSize: 11.5 }}>
+        <div className="qt-flex qt-items-center gap-2">
+          <span className="qt-text-faint" style={{ fontSize: 11.5 }}>
             每日收盘后自动扫描（regime 翻转 / 筹码信号新增 / 行业轮动榜首）
           </span>
-          <button type="button" className={`btn btn-sm ${showPush ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => setShowPush((s) => !s)}>
+          <button type="button" className={`qt-btn qt-btn-sm ${showPush ? 'primary' : ''}`} onClick={() => setShowPush((s) => !s)}>
             推送设置
           </button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" disabled={scanning} onClick={() => load(true)}>
+          <button type="button" className="qt-btn qt-btn-sm" disabled={scanning} onClick={() => load(true)}>
             {scanning ? '扫描中…' : '立即扫描'}
           </button>
         </div>
       </div>
       {showPush && <AlertPushSettings />}
-      <div className="panel-body tight">
+      <div className="qt-panel-body tight">
         {error && <ErrorState message={error} />}
         {!error && records == null && <Loading text="预警记录加载中..." />}
         {!error && records && records.length === 0 && (
-          <EmptyState icon="🔕" text="暂无预警记录（首个交易日收盘后自动生成）" />
+          <EmptyState icon={BellOff} title="暂无预警记录（首个交易日收盘后自动生成）" />
         )}
         {!error && records && records.length > 0 && (
-          <table className="data-table">
+          <table className="qt-table">
             <thead>
               <tr>
                 <th>日期</th>
@@ -297,9 +297,9 @@ function DailyAlertsPanel() {
                   <td style={{ whiteSpace: 'nowrap' }}>{r.scan_date}</td>
                   <td>
                     {(r.alerts ?? []).map((a, i) => (
-                      <div key={i} className="d-flex align-items-start gap-1" style={{ fontSize: 12 }}>
+                      <div key={i} className="qt-flex qt-items-start gap-1" style={{ fontSize: 12 }}>
                         <span
-                          className="badge"
+                          className="qt-chip"
                           style={{ background: ALERT_LEVEL_COLORS[a.level] ?? '#94a3b8', color: '#fff', flexShrink: 0 }}
                         >
                           {a.level === 'warn' ? '预警' : '动态'}
@@ -388,13 +388,13 @@ function AlertPushSettings() {
 
   return (
     <div style={{ borderBottom: '1px solid rgba(148,163,184,0.25)', padding: '10px 14px' }}>
-      <div className="d-flex gap-3 flex-wrap align-items-center">
-        <label className="d-flex gap-1 align-items-center" style={{ fontSize: 13 }}>
+      <div className="qt-flex gap-3 flex-wrap qt-items-center">
+        <label className="qt-flex gap-1 qt-items-center" style={{ fontSize: 13 }}>
           <input type="checkbox" checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} />
           启用出站推送
         </label>
-        <label className="d-flex gap-1 align-items-center" style={{ fontSize: 13 }}>
-          <span className="text-faint">推送级别</span>
+        <label className="qt-flex gap-1 qt-items-center" style={{ fontSize: 13 }}>
+          <span className="qt-text-faint">推送级别</span>
           <select
             value={cfg.min_level}
             onChange={(e) => setCfg({ ...cfg, min_level: e.target.value as AlertPushConfig['min_level'] })}
@@ -403,14 +403,14 @@ function AlertPushSettings() {
             <option value="warn">仅预警（regime 翻转等）</option>
           </select>
         </label>
-        <button type="button" className="btn btn-primary btn-sm" disabled={saving} onClick={save}>
+        <button type="button" className="qt-btn primary qt-btn-sm" disabled={saving} onClick={save}>
           {saving ? '保存中…' : '保存配置'}
         </button>
-        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={testing || cfg.channels.length === 0} onClick={test}>
+        <button type="button" className="qt-btn qt-btn-sm" disabled={testing || cfg.channels.length === 0} onClick={test}>
           {testing ? '发送中…' : '发送测试'}
         </button>
         {msg && (
-          <span className="text-faint" style={{ fontSize: 12 }}>
+          <span className="qt-text-faint" style={{ fontSize: 12 }}>
             {msg}
           </span>
         )}
@@ -420,7 +420,7 @@ function AlertPushSettings() {
           const meta = PUSH_CHANNEL_TYPES.find((t) => t.value === ch.type)
           const paramValue = meta?.param === 'send_key' ? (ch.send_key ?? '') : (ch.url ?? '')
           return (
-            <div key={i} className="d-flex gap-2 align-items-center mb-1" style={{ fontSize: 13 }}>
+            <div key={i} className="qt-flex gap-2 qt-items-center mb-1" style={{ fontSize: 13 }}>
               <select
                 value={ch.type}
                 onChange={(e) => {
@@ -444,7 +444,7 @@ function AlertPushSettings() {
               />
               <button
                 type="button"
-                className="btn btn-outline-secondary btn-sm"
+                className="qt-btn qt-btn-sm"
                 onClick={() => setCfg({ ...cfg, channels: cfg.channels.filter((_, j) => j !== i) })}
               >
                 删除
@@ -454,13 +454,13 @@ function AlertPushSettings() {
         })}
         <button
           type="button"
-          className="btn btn-outline-secondary btn-sm"
+          className="qt-btn qt-btn-sm"
           onClick={() => setCfg({ ...cfg, channels: [...cfg.channels, { type: 'serverchan', send_key: '' }] })}
         >
           + 添加渠道
         </button>
       </div>
-      <div className="text-faint mt-1" style={{ fontSize: 11 }}>
+      <div className="qt-text-faint mt-1" style={{ fontSize: 11 }}>
         每日扫描落盘后自动推送（企业微信/钉钉为 markdown 摘要，自定义 Webhook 收到完整 JSON）。
       </div>
     </div>
@@ -469,7 +469,7 @@ function AlertPushSettings() {
 
 function StockAmountTable({ rows }: { rows: BriefStockRow[] }) {
   return (
-    <table className="data-table">
+    <table className="qt-table">
       <thead>
         <tr>
           <th>代码</th>
@@ -500,7 +500,7 @@ function StockAmountTable({ rows }: { rows: BriefStockRow[] }) {
 
 function IndustryTable({ rows }: { rows: BriefIndustryRow[] }) {
   return (
-    <table className="data-table">
+    <table className="qt-table">
       <thead>
         <tr>
           <th>排名</th>

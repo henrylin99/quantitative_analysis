@@ -7,8 +7,9 @@ import {
   fetchFundSearch,
   type FundAssetType,
 } from '../api/funds'
-import { Badge, Card, EmptyState, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
+import { Badge, Card, EmptyState, SectionTitle, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
+import { PageShell } from '../components/qt/PageShell'
 
 /** 默认视图：自动检索一次「ETF」展示 15 只场内基金，无需用户先输入 */
 const DEFAULT_QUERY = 'ETF'
@@ -56,11 +57,10 @@ export default function FundsListPage() {
   const items = searchQuery.data?.items ?? []
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="基金列表"
-        subtitle="扶摇同花顺基金检索 · 默认展示 15 只场内 ETF · 点击基金代码或名称进入基金中心"
-        right={
+    <PageShell
+      title="基金列表"
+      subtitle="扶摇同花顺基金检索 · 默认展示 15 只场内 ETF · 点击基金代码或名称进入基金中心"
+      actions={
           <form
             className="flex items-center gap-1"
             onSubmit={(event) => {
@@ -85,7 +85,8 @@ export default function FundsListPage() {
             </button>
           </form>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       <div className="space-y-1.5 p-1.5">
         {/* 快捷入口 */}
@@ -211,6 +212,6 @@ export default function FundsListPage() {
           )}
         </Card>
       </div>
-    </div>
+    </PageShell>
   )
 }

@@ -128,7 +128,7 @@ export default function RiskScanTab({ mk = "us" }) {
   return (
     <div>
       <div className="toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-        <span className="muted" style={{ fontSize: 12 }}>筛选:</span>
+        <span className="tv-muted" style={{ fontSize: 12 }}>筛选:</span>
         {PRESETS.map((p) => (
           <button key={p.key} type="button" data-preset={p.key} title={p.title}
             className={preset === p.key ? "active" : ""}
@@ -138,7 +138,7 @@ export default function RiskScanTab({ mk = "us" }) {
         ))}
         <input placeholder="搜索代码/名称…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 8, width: 170 }} />
         {hasFilter && <button type="button" onClick={() => { setPreset(null); setTierFilter(null); setBucketFilter(null); }}>清除</button>}
-        <label className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+        <label className="tv-muted" style={{ fontSize: 12, marginLeft: "auto" }}>
           前
           <select value={String(topN)} onChange={(e) => setTopN(e.target.value === "all" ? null : Number(e.target.value))} style={{ margin: "0 6px" }}>
             <option value="20">20</option>
@@ -150,30 +150,30 @@ export default function RiskScanTab({ mk = "us" }) {
         </label>
       </div>
 
-      <div className="card" data-risk-overview>
-        <h3>风险与波动扫描 <span className="muted">截面 {tradeDate || "—"} · 点风险档/因子桶过滤</span></h3>
+      <div className="tv-card" data-risk-overview>
+        <h3>风险与波动扫描 <span className="tv-muted">截面 {tradeDate || "—"} · 点风险档/因子桶过滤</span></h3>
         <TierTiles tiers={RISK_TIERS} counts={tierCounts} total={rows.length}
           active={tierFilter} onToggle={setTierFilter} subtitles={RISK_SUBS} />
         <ScoreHistogram scores={augmented.map((r) => r._score)} posEnd={false} />
-        <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>
           中位 20日波动 {medVolV != null ? medVolV.toFixed(1) + "%" : "—"}
           · 中位 20日回撤 {medDdV != null ? medDdV.toFixed(1) + "%" : "—"}
           {tierFilter ? <> · 已按风险档过滤 · <b>点档块取消</b></> : " · 点风险档/因子桶过滤"}
         </div>
       </div>
 
-      <div className="card" data-risk-buckets>
-        <h3>风险因子分布 <span className="muted">点因子桶过滤</span></h3>
+      <div className="tv-card" data-risk-buckets>
+        <h3>风险因子分布 <span className="tv-muted">点因子桶过滤</span></h3>
         <BucketGroups groups={BUCKET_GROUPS} buckets={BUCKETS} counts={bucketCounts}
           active={bucketFilter} onToggle={setBucketFilter} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           风险分 = 波动/|回撤|/|60线偏离|/带宽 四项分位均值;ATR 止损与止损缓冲是仓位与止损 placement 的参照。
         </div>
       </div>
 
-      <div className="card" data-risk-table>
+      <div className="tv-card" data-risk-table>
         <h3>风险排名 · 点行跳个股页{hasFilter ? ` · 已筛 ${filtered.length}/${rows.length}` : ""}</h3>
-        {error ? <div className="muted" style={{ padding: 12 }}>加载失败：{error}</div>
+        {error ? <div className="tv-muted" style={{ padding: 12 }}>加载失败：{error}</div>
           : loaded ? (shown.length ? (
             <div className="scroll" style={{ maxHeight: 460 }}>
               <table className="data">
@@ -194,7 +194,7 @@ export default function RiskScanTab({ mk = "us" }) {
                       <tr key={r.symbol} data-row={r.symbol} onClick={() => navigate(`/${mk}/${r.symbol}`)}
                         title={va ? `1日95% VaR ≈ −${va.varPct.toFixed(1)}%($1万仓 −$${va.varAmt.toFixed(0)})` : undefined}>
                         <td><span style={{ fontWeight: 700 }}>{r.symbol}</span></td>
-                        <td className="muted" style={{ textAlign: "left" }}>{r.name}</td>
+                        <td className="tv-muted" style={{ textAlign: "left" }}>{r.name}</td>
                         {COLS.filter((c) => !["symbol", "name"].includes(c.key)).map((c) => (
                           <td key={c.key} className={cellCls(c.key, r[c.key])} style={{ textAlign: "right" }}>
                             {c.key === "_flags"
@@ -208,8 +208,8 @@ export default function RiskScanTab({ mk = "us" }) {
                 </tbody>
               </table>
             </div>
-          ) : <div className="muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
-          : <div className="spinner">加载中…</div>}
+          ) : <div className="tv-muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
+          : <div className="tv-spinner">加载中…</div>}
       </div>
     </div>
   );

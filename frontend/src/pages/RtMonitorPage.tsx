@@ -11,8 +11,10 @@ import {
   type MonitorAnomaly,
   type MonitorQuote,
 } from '../api/realtime'
-import { EmptyState, ErrorState } from '../components/StateViews'
+import { EmptyState, ErrorState } from '../components/qt/States'
 import { formatNumber, formatPercent, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Crosshair, Factory, PieChart, Radio, Thermometer } from 'lucide-react'
 
 const PERIODS = ['5min', '15min', '30min']
 const ANOMALY_PRESETS = [
@@ -151,65 +153,65 @@ export default function RtMonitorPage() {
   }, [sentiment, palette])
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>实时监控</h2>
-          <p className="desc">
-            分钟级行情监控大盘 · 最近刷新 <code>{lastLoad}</code>
-          </p>
-        </div>
-        <div className="d-flex align-items-center gap-2">
-          <label className="d-flex align-items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}>
-            <input type="checkbox" className="form-check-input mt-0" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
+    <PageShell
+      title="实时监控"
+      subtitle={
+        <>
+          分钟级行情监控大盘 · 最近刷新 <code>{lastLoad}</code>
+        </>
+      }
+      actions={<>
+<div className="qt-flex qt-items-center gap-2">
+          <label className="qt-flex qt-items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}>
+            <input type="checkbox" className="qt-check mt-0" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
             自动刷新（30s）
           </label>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={loadAll}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={loadAll}>
             ⟳ 刷新
           </button>
         </div>
-      </div>
-
+</>}
+    >
       {lastError && <ErrorState message={lastError} onRetry={loadAll} />}
 
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat-value">{formatNumber(overview?.total_stocks ?? null, 0)}</div>
-          <div className="stat-label">股票总数</div>
+      <div className="qt-kpistrip wrap">
+        <div className="qt-kpi">
+          <div className="qt-value">{formatNumber(overview?.total_stocks ?? null, 0)}</div>
+          <div className="qt-label">股票总数</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{formatNumber(overview?.active_stocks ?? null, 0)}</div>
-          <div className="stat-label">活跃股票</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{formatNumber(overview?.active_stocks ?? null, 0)}</div>
+          <div className="qt-label">活跃股票</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{formatNumber(overview?.today_records ?? null, 0)}</div>
-          <div className="stat-label">今日记录</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{formatNumber(overview?.today_records ?? null, 0)}</div>
+          <div className="qt-label">今日记录</div>
         </div>
-        <div className="stat">
-          <div className="stat-value" style={{ fontSize: 16 }}>{String(overview?.data_delay ?? '--')}</div>
-          <div className="stat-label">数据延迟</div>
+        <div className="qt-kpi">
+          <div className="qt-value" style={{ fontSize: 16 }}>{String(overview?.data_delay ?? '--')}</div>
+          <div className="qt-label">数据延迟</div>
         </div>
       </div>
 
-      <div className="row g-3">
-        <div className="col-lg-5">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+      <div className="qt-grid qt-gap">
+        <div className="qt-col-12 qt-col-lg-5">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 实时行情
-                <span className="chip">{quotes.length} 只</span>
+                <span className="qt-chip">{quotes.length} 只</span>
               </h6>
-              <div className="seg" role="group">
+              <div className="qt-seg" role="group">
                 {PERIODS.map((p) => (
-                  <button key={p} type="button" className={`seg-item ${period === p ? 'active' : ''}`} onClick={() => setPeriod(p)}>
+                  <button key={p} type="button" className={`qt-seg-item ${period === p ? 'active' : ''}`} onClick={() => setPeriod(p)}>
                     {p}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="panel-body tight table-container" style={{ maxHeight: 380 }}>
-              <table className="data-table">
+            <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 380 }}>
+              <table className="qt-table">
                 <thead>
                   <tr>
                     <th>代码</th>
@@ -221,47 +223,47 @@ export default function RtMonitorPage() {
                 </thead>
                 <QuoteRows rows={quotes} valueField="change_pct" />
               </table>
-              {quotes.length === 0 && <EmptyState icon="📡" text="暂无行情数据" />}
+              {quotes.length === 0 && <EmptyState icon={Radio} title="暂无行情数据" />}
             </div>
           </div>
         </div>
 
-        <div className="col-lg-7">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+        <div className="qt-col-12 qt-col-lg-7">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 板块表现
               </h6>
-              <div className="seg" role="group">
+              <div className="qt-seg" role="group">
                 {[1, 4, 24].map((h) => (
-                  <button key={h} type="button" className={`seg-item ${sectorHours === h ? 'active' : ''}`} onClick={() => setSectorHours(h)}>
+                  <button key={h} type="button" className={`qt-seg-item ${sectorHours === h ? 'active' : ''}`} onClick={() => setSectorHours(h)}>
                     {h}小时
                   </button>
                 ))}
               </div>
             </div>
-            <div className="panel-body">{sectorOption ? <EChart option={sectorOption} height={330} /> : <EmptyState icon="🏭" text="暂无板块数据" />}</div>
+            <div className="qt-panel-body">{sectorOption ? <EChart option={sectorOption} height={330} /> : <EmptyState icon={Factory} title="暂无板块数据" />}</div>
           </div>
         </div>
 
-        <div className="col-lg-4">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+        <div className="qt-col-12 qt-col-lg-4">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 市场情绪
-                {sentiment && <span className="chip">{sentiment.market_status}</span>}
+                {sentiment && <span className="qt-chip">{sentiment.market_status}</span>}
               </h6>
             </div>
-            <div className="panel-body">
+            <div className="qt-panel-body">
               {gaugeOption ? (
                 <EChart option={gaugeOption} height={220} />
               ) : (
-                <EmptyState icon="🌡️" text="暂无情绪数据" />
+                <EmptyState icon={Thermometer} title="暂无情绪数据" />
               )}
               {sentiment && (
-                <div className="d-flex justify-content-between flex-wrap gap-2" style={{ fontSize: 12.5, color: 'var(--text-dim)' }}>
+                <div className="qt-flex qt-justify-between flex-wrap gap-2" style={{ fontSize: 12.5, color: 'var(--text-dim)' }}>
                   <span>
                     上涨 <b className="delta up">{sentiment.rising_stocks}</b>
                   </span>
@@ -280,23 +282,23 @@ export default function RtMonitorPage() {
           </div>
         </div>
 
-        <div className="col-lg-8">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+        <div className="qt-col-12 qt-col-lg-8">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 异动股票
               </h6>
-              <div className="seg" role="group">
+              <div className="qt-seg" role="group">
                 {ANOMALY_PRESETS.map((p, i) => (
-                  <button key={p.label} type="button" className={`seg-item ${anomalyPreset === i ? 'active' : ''}`} onClick={() => setAnomalyPreset(i)}>
+                  <button key={p.label} type="button" className={`qt-seg-item ${anomalyPreset === i ? 'active' : ''}`} onClick={() => setAnomalyPreset(i)}>
                     {p.label}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="panel-body tight table-container" style={{ maxHeight: 300 }}>
-              <table className="data-table">
+            <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 300 }}>
+              <table className="qt-table">
                 <thead>
                   <tr>
                     <th>代码</th>
@@ -317,20 +319,20 @@ export default function RtMonitorPage() {
                       <td className="num">{formatNumber(a.current_price, 2)}</td>
                       <td className={`num ${pctClass(a.change_pct)}`}>{formatPercent(a.change_pct)}</td>
                       <td>
-                        <span className="chip">{a.anomaly_types?.join('、')}</span>
+                        <span className="qt-chip">{a.anomaly_types?.join('、')}</span>
                       </td>
                       <td className="num">{formatNumber(a.anomaly_score, 1)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {anomalies.length === 0 && <EmptyState icon="🎯" text="当前阈值下无异动" />}
+              {anomalies.length === 0 && <EmptyState icon={Crosshair} title="当前阈值下无异动" />}
             </div>
           </div>
         </div>
 
-        <div className="col-12">
-          <div className="row g-3">
+        <div className="qt-col-12">
+          <div className="qt-grid qt-gap">
             {(
               [
                 ['涨幅榜', movers?.top_gainers ?? [], 'change_pct'],
@@ -338,16 +340,16 @@ export default function RtMonitorPage() {
                 ['活跃榜', movers?.most_active ?? [], 'volume'],
               ] as const
             ).map(([title, rows, field]) => (
-              <div className="col-lg-4" key={title}>
-                <div className="panel h-100">
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+              <div className="qt-col-12 qt-col-lg-4" key={title}>
+                <div className="qt-panel qt-h-full">
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       {title}
                     </h6>
                   </div>
-                  <div className="panel-body tight table-container" style={{ maxHeight: 320 }}>
-                    <table className="data-table">
+                  <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 320 }}>
+                    <table className="qt-table">
                       <thead>
                         <tr>
                           <th>代码</th>
@@ -371,7 +373,7 @@ export default function RtMonitorPage() {
                         ))}
                       </tbody>
                     </table>
-                    {rows.length === 0 && <EmptyState icon="📊" text="暂无数据" />}
+                    {rows.length === 0 && <EmptyState icon={PieChart} title="暂无数据" />}
                   </div>
                 </div>
               </div>
@@ -379,6 +381,6 @@ export default function RtMonitorPage() {
           </div>
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }

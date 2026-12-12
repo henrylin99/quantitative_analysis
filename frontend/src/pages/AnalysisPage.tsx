@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LineStyle } from 'lightweight-charts'
 import { fetchStockHistory, fetchStockInfo } from '../api/stocks'
@@ -9,8 +9,11 @@ import {
   type WatchlistItem,
 } from '../api/market'
 import type { DailyBar, StockBasic } from '../api/types'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
+import { DataTable, PageShell, Panel, type DataTableColumn } from '../components/qt'
 import CandleChart, { DOWN_COLOR, UP_COLOR } from '../charts/candle/CandleChart'
+import { DARK_CHART, DARK_COLORS, MA_COLORS } from '../theme/tokens'
+import { TrendingDown } from 'lucide-react'
 import {
   adx,
   atr,
@@ -78,11 +81,29 @@ const RANGES = [
   { key: 'all', label: '全部', bars: null },
 ]
 
-// 技术信号雷达强度 → 文案 / 颜色（A股红涨绿跌）
+// 技术信号雷达强度 → 文案（A股红涨绿跌，色值走 --qt-* token）
 const ratingLabel = (s: number) => (s > 0.4 ? '强烈看涨' : s > 0.1 ? '看涨' : s < -0.4 ? '强烈看跌' : s < -0.1 ? '看跌' : '中性')
-const ratingColor = (s: number) => (s > 0.1 ? UP_COLOR : s < -0.1 ? DOWN_COLOR : '#9aa6b2')
+const ratingColor = (s: number) => (s > 0.1 ? 'hsl(var(--qt-up))' : s < -0.1 ? 'hsl(var(--qt-down))' : 'hsl(var(--qt-fg-2))')
 
-const MA_COLORS = ['#ffd166', '#4f93e7', '#c792ea']
+/** 画布不接受 CSS 变量：图表色值统一取自 theme/tokens（唯一来源） */
+const SERIES = {
+  accent: DARK_CHART.accent,
+  amber: DARK_CHART.amber,
+  teal: DARK_CHART.teal,
+  violet: DARK_CHART.violet,
+  cyan: MA_COLORS[3],
+  blue: MA_COLORS[1],
+  zero: DARK_CHART.zeroLine,
+} as const
+
+/** 十六进制 → rgba（alpha 叠加），色相仍来自 tokens */
+function withAlpha(hex: string, alpha: number): string {
+  const h = hex.replace('#', '')
+  const r = parseInt(h.slice(0, 2), 16)
+  const g = parseInt(h.slice(2, 4), 16)
+  const b = parseInt(h.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
 
 /** 'YYYY-MM-DD' → UTC 秒 */
 function dateToSec(s: string): number {
@@ -138,6 +159,31 @@ const fmtVolCn = (v: number | null) => {
   if (v >= 1e8) return (v / 1e8).toFixed(2) + '亿手'
   if (v >= 1e4) return (v / 1e4).toFixed(1) + '万手'
   return String(Math.round(v)) + '手'
+}
+
+/** 取序列最后一个非空值 */
+function lastValue(arr: Array<{ value: number } | null>): number | null {
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const it = arr[i]
+    if (it != null && it.value != null) return it.value
+  }
+  return null
+}
+
+interface DivRow {
+  type: string
+  bTime: number
+  aPrice: number
+  bPrice: number
+  aOsc: number
+  bOsc: number
+}
+
+interface AlertRow {
+  id: string
+  price: number
+  dir: 'up' | 'down'
+  crossed: number | boolean
 }
 
 export default function AnalysisPage() {
@@ -197,21 +243,24 @@ export default function AnalysisPage() {
   const [showCP, setShowCP] = useState(false) // 蜡烛形态卡 + 全量形态箭头
 
   // 自选股（服务端持久化）
-  const [favs, setFavs] = useState<string[]>([])
+  const [favs, setFavs] = useState<WatchlistItem[]>([])
   useEffect(() => {
     fetchWatchlist()
-      .then((r) => setFavs(r.items.map((i: WatchlistItem) => i.ts_code)))
+      .then((r) => setFavs(r.items))
       .catch(() => {})
   }, [])
-  const isFav = favs.includes(symbol)
+  const isFav = favs.some((i) => i.ts_code === symbol)
   const toggleFav = async () => {
     try {
       if (isFav) {
         await removeWatchlistItem(symbol)
-        setFavs((prev) => prev.filter((s) => s !== symbol))
+        setFavs((prev) => prev.filter((i) => i.ts_code !== symbol))
       } else {
-        await addWatchlistItem(symbol)
-        setFavs((prev) => [...prev, symbol])
+        const res = await addWatchlistItem(symbol)
+        setFavs((prev) => {
+          if (prev.some((i) => i.ts_code === symbol)) return prev
+          return res?.item ? [...prev, res.item] : [...prev, { ts_code: symbol, group: '', note: '', alert_high: null, alert_low: null, added_at: '' }]
+        })
       }
     } catch {
       /* 自选服务不可用时静默 */
@@ -304,14 +353,14 @@ export default function AnalysisPage() {
     }
     if (showBB) {
       const bb = bollinger(tfBars, 20, 2)
-      o.push({ color: 'rgba(79,147,231,0.55)', label: 'BOLL中', points: bb.middle })
-      o.push({ color: 'rgba(239,83,80,0.45)', label: 'BOLL上', points: bb.upper })
-      o.push({ color: 'rgba(38,166,154,0.45)', label: 'BOLL下', points: bb.lower })
+      o.push({ color: SERIES.accent, label: 'BOLL中', points: bb.middle })
+      o.push({ color: withAlpha(UP_COLOR, 0.45), label: 'BOLL上', points: bb.upper })
+      o.push({ color: withAlpha(DOWN_COLOR, 0.45), label: 'BOLL下', points: bb.lower })
     }
     if (showDC && dcInfo) {
-      o.push({ color: 'rgba(149,117,205,0.55)', label: 'DC上', points: dcInfo.upper })
-      o.push({ color: 'rgba(149,117,205,0.55)', label: 'DC下', points: dcInfo.lower })
-      o.push({ color: 'rgba(149,117,205,0.3)', label: 'DC中', points: dcInfo.mid })
+      o.push({ color: withAlpha(SERIES.violet, 0.55), label: 'DC上', points: dcInfo.upper })
+      o.push({ color: withAlpha(SERIES.violet, 0.55), label: 'DC下', points: dcInfo.lower })
+      o.push({ color: withAlpha(SERIES.violet, 0.3), label: 'DC中', points: dcInfo.mid })
     }
     if (showPSAR) {
       const ps = psar(tfBars)
@@ -319,17 +368,17 @@ export default function AnalysisPage() {
       o.push({ color: DOWN_COLOR, dots: true, label: 'SAR↓', points: ps.down })
     }
     if (showVWAP) {
-      o.push({ color: '#29b6f6', lineWidth: 1.5, label: 'VWAP', points: vwap(tfBars, false) })
+      o.push({ color: SERIES.cyan, lineWidth: 1.5, label: 'VWAP', points: vwap(tfBars, false) })
     }
     if (showST && stInfo) {
       o.push({ color: UP_COLOR, lineWidth: 2, label: '超趋↑', points: stInfo.up })
       o.push({ color: DOWN_COLOR, lineWidth: 2, label: '超趋↓', points: stInfo.down })
     }
     if (showIchi && ichiInfo) {
-      o.push({ color: '#ef5350', lineWidth: 1, label: '转换', points: ichiInfo.tenkan })
-      o.push({ color: '#4f93e7', lineWidth: 2, label: '基准', points: ichiInfo.kijun })
-      o.push({ color: '#26a69a', lineWidth: 1, label: '先行A', points: ichiInfo.spanA })
-      o.push({ color: '#c792ea', lineWidth: 1, label: '先行B', points: ichiInfo.spanB })
+      o.push({ color: UP_COLOR, lineWidth: 1, label: '转换', points: ichiInfo.tenkan })
+      o.push({ color: SERIES.accent, lineWidth: 2, label: '基准', points: ichiInfo.kijun })
+      o.push({ color: SERIES.teal, lineWidth: 1, label: '先行A', points: ichiInfo.spanA })
+      o.push({ color: SERIES.violet, lineWidth: 1, label: '先行B', points: ichiInfo.spanB })
     }
     return o
   }, [tfBars, showMA, maType, maPeriods, showBB, showDC, dcInfo, showPSAR, showVWAP, showST, stInfo, showIchi, ichiInfo])
@@ -371,62 +420,62 @@ export default function AnalysisPage() {
       const m = macd(tfBars)
       p.push({
         lines: [
-          { color: '#4f93e7', label: 'DIF', points: m.macd },
-          { color: '#ffd166', label: 'DEA', points: m.signal },
+          { color: SERIES.accent, label: 'DIF', points: m.macd },
+          { color: SERIES.amber, label: 'DEA', points: m.signal },
         ],
         hist: { points: m.hist },
-        refs: [{ price: 0, color: 'rgba(255,255,255,0.2)' }],
+        refs: [{ price: 0, color: withAlpha(SERIES.zero, 0.9) }],
       })
     }
     if (showStoch) {
       const st = stochastic(tfBars, 14, 3)
       p.push({
         lines: [
-          { color: '#4f93e7', label: 'K', points: st.k },
-          { color: '#ffd166', label: 'D', points: st.d },
+          { color: SERIES.accent, label: 'K', points: st.k },
+          { color: SERIES.amber, label: 'D', points: st.d },
         ],
         refs: [
-          { price: 80, color: 'rgba(239,83,80,0.5)' },
-          { price: 50, color: 'rgba(255,255,255,0.12)' },
-          { price: 20, color: 'rgba(38,166,154,0.5)' },
+          { price: 80, color: withAlpha(UP_COLOR, 0.5) },
+          { price: 50, color: withAlpha(SERIES.zero, 0.6) },
+          { price: 20, color: withAlpha(DOWN_COLOR, 0.5) },
         ],
       })
     }
     if (showRSI)
       p.push({
-        lines: [{ color: '#b39ddb', label: 'RSI', points: rsi(tfBars, 14) }],
+        lines: [{ color: SERIES.violet, label: 'RSI', points: rsi(tfBars, 14) }],
         refs: [
-          { price: 70, color: 'rgba(239,83,80,0.5)' },
-          { price: 30, color: 'rgba(38,166,154,0.5)' },
+          { price: 70, color: withAlpha(UP_COLOR, 0.5) },
+          { price: 30, color: withAlpha(DOWN_COLOR, 0.5) },
         ],
       })
     if (showMFI && mfiInfo)
       p.push({
-        lines: [{ color: '#80deea', label: 'MFI', points: mfiInfo }],
+        lines: [{ color: SERIES.teal, label: 'MFI', points: mfiInfo }],
         refs: [
-          { price: 80, color: 'rgba(239,83,80,0.5)' },
-          { price: 20, color: 'rgba(38,166,154,0.5)' },
+          { price: 80, color: withAlpha(UP_COLOR, 0.5) },
+          { price: 20, color: withAlpha(DOWN_COLOR, 0.5) },
         ],
       })
     if (showCCI && cciInfo)
       p.push({
-        lines: [{ color: '#f06292', label: 'CCI', points: cciInfo }],
+        lines: [{ color: SERIES.blue, label: 'CCI', points: cciInfo }],
         refs: [
-          { price: 100, color: 'rgba(239,83,80,0.5)' },
-          { price: 0, color: 'rgba(255,255,255,0.12)' },
-          { price: -100, color: 'rgba(38,166,154,0.5)' },
+          { price: 100, color: withAlpha(UP_COLOR, 0.5) },
+          { price: 0, color: withAlpha(SERIES.zero, 0.6) },
+          { price: -100, color: withAlpha(DOWN_COLOR, 0.5) },
         ],
       })
     if (showADX && adxInfo) {
       p.push({
         lines: [
-          { color: '#26a69a', label: '+DI', points: adxInfo.plusDI },
-          { color: '#ef5350', label: '−DI', points: adxInfo.minusDI },
-          { color: '#ffd166', lineWidth: 2, label: 'ADX', points: adxInfo.adx },
+          { color: SERIES.teal, label: '+DI', points: adxInfo.plusDI },
+          { color: UP_COLOR, label: '−DI', points: adxInfo.minusDI },
+          { color: SERIES.amber, lineWidth: 2, label: 'ADX', points: adxInfo.adx },
         ],
         refs: [
-          { price: 25, color: 'rgba(255,193,7,0.45)' },
-          { price: 20, color: 'rgba(255,255,255,0.10)' },
+          { price: 25, color: withAlpha(SERIES.amber, 0.45) },
+          { price: 20, color: withAlpha(SERIES.zero, 0.5) },
         ],
       })
     }
@@ -467,7 +516,7 @@ export default function AnalysisPage() {
       ...(showFibExt ? fibExtension(viewBars) : []),
       ...(posCalc
         ? [
-            { price: posCalc.e, color: '#4f93e7', lineStyle: LineStyle.Solid, lineWidth: 1, title: '入场' },
+            { price: posCalc.e, color: SERIES.accent, lineStyle: LineStyle.Solid, lineWidth: 1, title: '入场' },
             { price: posCalc.s, color: DOWN_COLOR, lineStyle: LineStyle.Solid, lineWidth: 1, title: '止损' },
             { price: posCalc.t, color: UP_COLOR, lineStyle: LineStyle.Solid, lineWidth: 1, title: '止盈' },
           ]
@@ -598,7 +647,7 @@ export default function AnalysisPage() {
         time: p.time, position: p.dir > 0 ? 'belowBar' : 'aboveBar',
         color: p.dir > 0 ? UP_COLOR : DOWN_COLOR, shape: p.dir > 0 ? 'arrowUp' : 'arrowDown', text: '强',
       })),
-      ...cpInfo.doji.map((p: { time: number }) => ({ time: p.time, position: 'aboveBar', color: '#9aa6b2', shape: 'circle', text: '十' })),
+      ...cpInfo.doji.map((p: { time: number }) => ({ time: p.time, position: 'aboveBar', color: DARK_CHART.text, shape: 'circle', text: '十' })),
     ],
     [signalMarkers, cpInfo]
   )
@@ -620,18 +669,145 @@ export default function AnalysisPage() {
 
   const fmtDate = (t: number) => new Date(t * 1000).toISOString().slice(0, 10)
 
-  return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>技术分析</h2>
-          <p className="desc">K线详情 · lightweight-charts v5 · 多指标叠加/副图 · 形态/背离/告警/持仓模拟</p>
-        </div>
-      </div>
+  // 副图窗格当前值（状态条读数）
+  const oscNow = useMemo(() => {
+    const out: Array<{ label: string; value: string }> = []
+    if (showMACD) {
+      const m = macd(tfBars)
+      const dif = lastValue(m.macd), dea = lastValue(m.signal), hist = lastValue(m.hist)
+      out.push({ label: 'MACD DIF/DEA', value: `${dif?.toFixed(3) ?? '—'} / ${dea?.toFixed(3) ?? '—'}` })
+      out.push({ label: 'MACD 柱', value: hist?.toFixed(3) ?? '—' })
+    }
+    if (showStoch) {
+      const st = stochastic(tfBars, 14, 3)
+      out.push({ label: 'KDJ K/D', value: `${lastValue(st.k)?.toFixed(1) ?? '—'} / ${lastValue(st.d)?.toFixed(1) ?? '—'}` })
+    }
+    if (showRSI) out.push({ label: 'RSI(14)', value: lastValue(rsi(tfBars, 14))?.toFixed(1) ?? '—' })
+    if (showMFI) out.push({ label: 'MFI(14)', value: mfiNow?.toFixed(1) ?? '—' })
+    if (showCCI) out.push({ label: 'CCI(20)', value: cciNow?.toFixed(1) ?? '—' })
+    if (showADX) out.push({ label: 'ADX(14)', value: adxNow?.adx?.toFixed(1) ?? '—' })
+    return out
+  }, [tfBars, showMACD, showStoch, showRSI, showMFI, mfiNow, showCCI, cciNow, showADX, adxNow])
 
-      {/* 工具栏 */}
-      <div className="panel">
-        <div className="panel-body kbar">
+  const tfLabel = TFS.find((t) => t.key === tf)?.label ?? tf
+  const rangeLabel = RANGES.find((r) => r.bars === range)?.label ?? '自定义'
+  const chartTypeLabel = CHART_TYPES.find((c) => c.key === chartType)?.label ?? chartType
+  const windowStart = viewBars.length ? fmtDate(viewBars[0].time) : '—'
+  const windowEnd = viewBars.length ? fmtDate(viewBars[viewBars.length - 1].time) : '—'
+
+  // 主图容器（全屏 / 截图作用对象）
+  const chartBoxRef = useRef<HTMLDivElement | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [shotHint, setShotHint] = useState('')
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === chartBoxRef.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggleFullscreen = () => {
+    const el = chartBoxRef.current
+    if (!el) return
+    if (document.fullscreenElement) {
+      void document.exitFullscreen()
+      return
+    }
+    if (el.requestFullscreen) void el.requestFullscreen()
+  }
+
+  /** 截图：把主图容器内的画布按层级合成导出 PNG（无第三方依赖） */
+  const captureChart = () => {
+    const el = chartBoxRef.current
+    if (!el) return
+    const canvases = Array.from(el.querySelectorAll('canvas'))
+    if (!canvases.length) {
+      setShotHint('图表尚未渲染')
+      return
+    }
+    const box = el.getBoundingClientRect()
+    const dpr = window.devicePixelRatio || 1
+    const out = document.createElement('canvas')
+    out.width = Math.max(1, Math.round(box.width * dpr))
+    out.height = Math.max(1, Math.round(box.height * dpr))
+    const ctx = out.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = DARK_COLORS.canvas
+    ctx.fillRect(0, 0, out.width, out.height)
+    for (const c of canvases) {
+      const r = c.getBoundingClientRect()
+      ctx.drawImage(c, Math.round((r.left - box.left) * dpr), Math.round((r.top - box.top) * dpr), Math.round(r.width * dpr), Math.round(r.height * dpr))
+    }
+    const a = document.createElement('a')
+    a.download = `${symbol}_${tf}_${rangeLabel}.png`
+    a.href = out.toDataURL('image/png')
+    a.click()
+    setShotHint('已导出 PNG')
+  }
+
+  // 背离 / 告警 表格列定义
+  const divColumns: DataTableColumn<DivRow>[] = [
+    {
+      key: 'type',
+      header: '类型',
+      render: (r) => <span className={r.type === 'bull' ? 'pos' : 'neg'}>{r.type === 'bull' ? '看涨 ▲' : '看跌 ▼'}</span>,
+    },
+    { key: 'date', header: '确认日', render: (r) => fmtDate(r.bTime) },
+    {
+      key: 'price',
+      header: '价位（前→后）',
+      numeric: true,
+      render: (r) => `${r.aPrice.toFixed(2)} → ${r.bPrice.toFixed(2)}`,
+    },
+    {
+      key: 'osc',
+      header: `${divOsc === 'macd' ? 'MACD' : 'RSI'}（前→后）`,
+      numeric: true,
+      render: (r) => `${r.aOsc.toFixed(1)} → ${r.bOsc.toFixed(1)}`,
+    },
+  ]
+  const alertColumns: DataTableColumn<AlertRow>[] = [
+    {
+      key: 'dir',
+      header: '方向',
+      render: (r) => <span className={r.dir === 'up' ? 'pos' : 'neg'}>{r.dir === 'up' ? '↑ 上穿' : '↓ 下穿'}</span>,
+    },
+    { key: 'price', header: '价位', numeric: true, render: (r) => r.price.toFixed(2) },
+    {
+      key: 'state',
+      header: '状态',
+      render: (r) => <span className={r.crossed ? 'pos' : 'kmuted'}>{r.crossed ? `已触发 ${fmtDate(r.crossed as number)}` : '监控中'}</span>,
+    },
+    {
+      key: 'op',
+      header: '',
+      render: (r) => (
+        <button className="kbtn" onClick={() => removeAlert(r.id)} style={{ padding: '0 6px' }}>×</button>
+      ),
+    },
+  ]
+
+  return (
+    <PageShell
+      title="技术分析"
+      subtitle={
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-mono tabular-nums">{symbol}</span>
+          <span>{stockInfo?.name ?? ''}</span>
+          <span className="kmuted">· {tfLabel} · {chartTypeLabel} · {rangeLabel} · {tfBars.length} 根</span>
+        </span>
+      }
+      actions={
+        <>
+          <button type="button" className="qt-btn" onClick={toggleFullscreen} title="主图全屏">
+            {fullscreen ? '退出全屏' : '全屏'}
+          </button>
+          <button type="button" className="qt-btn" onClick={captureChart} title="导出主图为 PNG">
+            截图
+          </button>
+        </>
+      }
+      toolbar={
+        <div className="flex items-center gap-2 overflow-x-auto" style={{ whiteSpace: 'nowrap', minHeight: 32 }}>
           <form className="kbar-row" onSubmit={handleSubmit}>
             <input
               type="text"
@@ -645,7 +821,7 @@ export default function AnalysisPage() {
                 setStockInput(code)
                 setInputError(STOCK_CODE_RE.test(code) ? null : '股票代码格式不正确，应为 000001.SZ 或 600000.SH')
               }}
-              style={{ width: 120, fontWeight: 700 }}
+              style={{ width: 118, fontWeight: 700 }}
             />
             <button type="submit" className="kbtn primary" disabled={loading}>
               {loading ? '加载中…' : '分析'}
@@ -660,7 +836,13 @@ export default function AnalysisPage() {
           >
             {isFav ? '★' : '☆'}
           </button>
-          <span className="kmuted">{stockInfo?.name ?? ''}</span>
+          <div className="kgroup">
+            {TFS.map((t) => (
+              <button key={t.key} className={`kbtn ${tf === t.key ? 'active' : ''}`} onClick={() => setTf(t.key)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
           <div className="kgroup">
             {CHART_TYPES.map((c) => (
               <button key={c.key} className={`kbtn ${chartType === c.key ? 'active' : ''}`} onClick={() => setChartType(c.key)}>
@@ -669,139 +851,231 @@ export default function AnalysisPage() {
             ))}
           </div>
           <div className="kgroup">
-            {TFS.map((t) => (
-              <button key={t.key} className={`kbtn ${tf === t.key ? 'active' : ''}`} onClick={() => setTf(t.key)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {(
-            [
-              ['MA', showMA, setShowMA, '均线叠加'],
-              ['BOLL', showBB, setShowBB, '布林带'],
-              ['DC', showDC, setShowDC, 'Donchian 通道：N 根最高/最低包络（突破/破位）'],
-              ['MACD', showMACD, setShowMACD, 'MACD 副图'],
-              ['KDJ', showStoch, setShowStoch, 'KDJ 随机指标副图'],
-              ['RSI', showRSI, setShowRSI, 'RSI 副图'],
-              ['MFI', showMFI, setShowMFI, 'MFI 资金流量：成交量加权 RSI（>80 超买/<20 超卖）'],
-              ['CCI', showCCI, setShowCCI, 'CCI 通道指标（>+100 强势/<-100 弱势）'],
-              ['ADX', showADX, setShowADX, 'ADX/DMI 趋势强度副图'],
-              ['一目', showIchi, setShowIchi, '一目均衡四线'],
-              ['SAR', showPSAR, setShowPSAR, '抛物线 SAR'],
-              ['超趋', showST, setShowST, 'SuperTrend：ATR 波动止损线，翻转即转势'],
-              ['信号', showSignals, setShowSignals, '吞没/锤子/流星形态箭头'],
-              ['支撑/阻力', showSR, setShowSR, '自动 pivot 支撑/阻力价位线'],
-              ['Fib', showFib, setShowFib, '斐波那契回撤水平线'],
-              ['Fib扩', showFibExt, setShowFibExt, '斐波那契扩展盈利目标'],
-              ['量能分布', showVP, setShowVP, '按价位的成交量分布 + POC + 70% 价值区'],
-              ['VWAP', showVWAP, setShowVWAP, '成交量加权均价（日线=累计）'],
-            ] as Array<[string, boolean, (v: boolean) => void, string]>
-          ).map(([label, val, set, title]) => (
-            <label key={label} className="kchk" title={title}>
-              <input type="checkbox" checked={val} onChange={(e) => set(e.target.checked)} /> {label}
-            </label>
-          ))}
-          <div className="kgroup">
             {RANGES.map((r) => (
               <button key={r.key} className={`kbtn ${range === r.bars ? 'active' : ''}`} onClick={() => setRange(r.bars)}>
                 {r.label}
               </button>
             ))}
           </div>
-          <label className="kchk">
-            <input type="checkbox" checked={logScale} onChange={(e) => setLogScale(e.target.checked)} /> 对数
-          </label>
-          <label className="kchk">
-            <input type="checkbox" checked={magnet} onChange={(e) => setMagnet(e.target.checked)} /> 磁吸
-          </label>
-          <label className="kchk" title="平均K（Heikin-Ashi）：平滑后看趋势；指标/价位线仍按原始价计算">
-            <input type="checkbox" checked={heikin} onChange={(e) => setHeikin(e.target.checked)} /> 平均K
-          </label>
-          <button className={`kbtn ${showPos ? 'active' : ''}`} onClick={() => setShowPos((v) => !v)} title="持仓/风险回报模拟（入场·止损·止盈）">
-            持仓
-          </button>
-          <button className={`kbtn ${showDiv ? 'active' : ''}`} onClick={() => setShowDiv((v) => !v)} title="价格↔震荡指标背离（看涨/看跌）">
-            背离
-          </button>
-          <button className={`kbtn ${showAlerts ? 'active' : ''}`} onClick={() => setShowAlerts((v) => !v)} title="价格告警（上穿/下穿价位，虚线画在图上）">
-            告警
-          </button>
-          <button className={`kbtn ${showCP ? 'active' : ''}`} onClick={() => setShowCP((v) => !v)} title="蜡烛图反转形态（锤子/流星/吞没/三兵/三鸦等）">
-            形态
-          </button>
+          <span className="kmuted" style={{ fontSize: 11 }}>常用指标</span>
+          <div className="kgroup">
+            <label className="kchk" title="均线叠加">
+              <input type="checkbox" checked={showMA} onChange={(e) => setShowMA(e.target.checked)} /> MA
+            </label>
+            <label className="kchk" title="布林带">
+              <input type="checkbox" checked={showBB} onChange={(e) => setShowBB(e.target.checked)} /> BOLL
+            </label>
+            <label className="kchk" title="MACD 副图">
+              <input type="checkbox" checked={showMACD} onChange={(e) => setShowMACD(e.target.checked)} /> MACD
+            </label>
+            <label className="kchk" title="KDJ 随机指标副图">
+              <input type="checkbox" checked={showStoch} onChange={(e) => setShowStoch(e.target.checked)} /> KDJ
+            </label>
+            <label className="kchk" title="RSI 副图">
+              <input type="checkbox" checked={showRSI} onChange={(e) => setShowRSI(e.target.checked)} /> RSI
+            </label>
+          </div>
+          {inputError && <span className="kneg" style={{ fontSize: 12 }}>{inputError}</span>}
+        </div>
+      }
+      kpis={
+        rangeStats
+          ? [
+              {
+                label: '区间涨幅',
+                value: `${(rangeStats.periodRet * 100).toFixed(2)}%`,
+                tone: rangeStats.periodRet >= 0 ? 'up' : 'down',
+              },
+              { label: '年化波动', value: `${(rangeStats.annVol * 100).toFixed(1)}%` },
+              { label: '区间最高', value: rangeStats.high.toFixed(2) },
+              { label: '区间最低', value: rangeStats.low.toFixed(2) },
+              { label: '日均量', value: fmtVolCn(rangeStats.avgVol) },
+              { label: '窗口', value: `${rangeStats.n} 根` },
+            ]
+          : undefined
+      }
+      status={
+        <>
           {last && (
-            <span className="klast">
-              {symbol} <b>{last.close?.toFixed(2)}</b>{' '}
-              <span style={{ color: (change ?? 0) >= 0 ? UP_COLOR : DOWN_COLOR }}>
+            <>
+              <span className="font-mono tabular-nums">
+                O {last.open.toFixed(2)} H {last.high.toFixed(2)} L {last.low.toFixed(2)} C {last.close.toFixed(2)}
+              </span>
+              <span>量 {fmtVolCn(last.volume)}</span>
+              <span className={(change ?? 0) >= 0 ? 'pos' : 'neg'}>
                 {(change ?? 0) >= 0 ? '+' : ''}
                 {change?.toFixed(2)}%
               </span>
-              <span className="kmuted"> · {tfBars.length} 根</span>
-            </span>
+            </>
           )}
-          {inputError && <span className="kneg" style={{ fontSize: 12 }}>{inputError}</span>}
-        </div>
-      </div>
+          <span className="kmuted">十字光标：主图左上角读数</span>
+          {oscNow.map((o) => (
+            <span key={o.label} className="font-mono tabular-nums">
+              {o.label} {o.value}
+            </span>
+          ))}
+          <span className="kmuted">
+            区间 {rangeLabel} · {viewBars.length} 根 · {windowStart} ~ {windowEnd}
+          </span>
+        </>
+      }
+      statusRight={<span className="kmuted">{shotHint || `${symbol} · ${tfLabel} · ${chartTypeLabel}`}</span>}
+    >
+      {/* 三段工作台：左指标面板 / 中主图 / 右自选 */}
+      <div className="flex items-start gap-2" style={{ alignItems: 'flex-start' }}>
+        {/* 左：指标与画线 */}
+        <div style={{ flexShrink: 0, width: 'fit-content' }}>
+          <Panel title="指标与画线" collapsible hint="叠加/副图/价位线">
+            <div className="flex flex-col gap-2" style={{ fontSize: 12, width: 232 }}>
+              <div className="flex flex-col gap-1">
+                <span className="kmuted" style={{ fontSize: 11 }}>主图叠加</span>
+                {(
+                  [
+                    ['MA', showMA, setShowMA, '均线叠加'],
+                    ['BOLL', showBB, setShowBB, '布林带'],
+                    ['DC', showDC, setShowDC, 'Donchian 通道：N 根最高/最低包络（突破/破位）'],
+                    ['一目', showIchi, setShowIchi, '一目均衡四线'],
+                    ['SAR', showPSAR, setShowPSAR, '抛物线 SAR'],
+                    ['超趋', showST, setShowST, 'SuperTrend：ATR 波动止损线，翻转即转势'],
+                    ['VWAP', showVWAP, setShowVWAP, '成交量加权均价（日线=累计）'],
+                    ['信号', showSignals, setShowSignals, '吞没/锤子/流星形态箭头'],
+                  ] as Array<[string, boolean, (v: boolean) => void, string]>
+                ).map(([label, val, set, title]) => (
+                  <label key={label} className="kchk" title={title}>
+                    <input type="checkbox" checked={val} onChange={(e) => set(e.target.checked)} /> {label}
+                  </label>
+                ))}
+              </div>
 
-      {/* 均线参数行 */}
-      {showMA && !loading && (
-        <div className="panel">
-          <div className="panel-body kbar">
-            <span className="kmuted">均线</span>
-            <div className="kgroup">
-              <button className={`kbtn ${maType === 'sma' ? 'active' : ''}`} onClick={() => setMaType('sma')}>SMA</button>
-              <button className={`kbtn ${maType === 'ema' ? 'active' : ''}`} onClick={() => setMaType('ema')}>EMA</button>
+              <div className="flex flex-col gap-1">
+                <span className="kmuted" style={{ fontSize: 11 }}>副图窗格</span>
+                {(
+                  [
+                    ['MACD', showMACD, setShowMACD, 'MACD 副图'],
+                    ['KDJ', showStoch, setShowStoch, 'KDJ 随机指标副图'],
+                    ['RSI', showRSI, setShowRSI, 'RSI 副图'],
+                    ['MFI', showMFI, setShowMFI, 'MFI 资金流量：成交量加权 RSI（>80 超买/<20 超卖）'],
+                    ['CCI', showCCI, setShowCCI, 'CCI 通道指标（>+100 强势/<-100 弱势）'],
+                    ['ADX', showADX, setShowADX, 'ADX/DMI 趋势强度副图'],
+                  ] as Array<[string, boolean, (v: boolean) => void, string]>
+                ).map(([label, val, set, title]) => (
+                  <label key={label} className="kchk" title={title}>
+                    <input type="checkbox" checked={val} onChange={(e) => set(e.target.checked)} /> {label}
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="kmuted" style={{ fontSize: 11 }}>画线 / 价位线</span>
+                {(
+                  [
+                    ['支撑/阻力', showSR, setShowSR, '自动 pivot 支撑/阻力价位线'],
+                    ['Fib', showFib, setShowFib, '斐波那契回撤水平线'],
+                    ['Fib扩', showFibExt, setShowFibExt, '斐波那契扩展盈利目标'],
+                    ['量能分布', showVP, setShowVP, '按价位的成交量分布 + POC + 70% 价值区'],
+                  ] as Array<[string, boolean, (v: boolean) => void, string]>
+                ).map(([label, val, set, title]) => (
+                  <label key={label} className="kchk" title={title}>
+                    <input type="checkbox" checked={val} onChange={(e) => set(e.target.checked)} /> {label}
+                  </label>
+                ))}
+                <button className={`kbtn ${showPos ? 'active' : ''}`} onClick={() => setShowPos((v) => !v)} title="持仓/风险回报模拟（入场·止损·止盈）">
+                  持仓模拟
+                </button>
+                <button className={`kbtn ${showDiv ? 'active' : ''}`} onClick={() => setShowDiv((v) => !v)} title="价格↔震荡指标背离（看涨/看跌）">
+                  背离检测
+                </button>
+                <button className={`kbtn ${showAlerts ? 'active' : ''}`} onClick={() => setShowAlerts((v) => !v)} title="价格告警（上穿/下穿价位，虚线画在图上）">
+                  价格告警
+                </button>
+                <button className={`kbtn ${showCP ? 'active' : ''}`} onClick={() => setShowCP((v) => !v)} title="蜡烛图反转形态（锤子/流星/吞没/三兵/三鸦等）">
+                  蜡烛形态
+                </button>
+              </div>
+
+              {showMA && (
+                <div className="flex flex-col gap-1">
+                  <span className="kmuted" style={{ fontSize: 11 }}>均线参数</span>
+                  <div className="kgroup">
+                    <button className={`kbtn ${maType === 'sma' ? 'active' : ''}`} onClick={() => setMaType('sma')}>SMA</button>
+                    <button className={`kbtn ${maType === 'ema' ? 'active' : ''}`} onClick={() => setMaType('ema')}>EMA</button>
+                  </div>
+                  {maPeriods.map((p, k) => (
+                    <label key={k} className="kchk">
+                      P{k + 1}
+                      <input
+                        type="number"
+                        min={1}
+                        max={500}
+                        value={p}
+                        className="kinput"
+                        style={{ width: 56 }}
+                        onChange={(e) => setMaPeriods((prev) => prev.map((v, i) => (i === k ? Math.max(1, +e.target.value || 1) : v)))}
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1">
+                <span className="kmuted" style={{ fontSize: 11 }}>显示</span>
+                <label className="kchk">
+                  <input type="checkbox" checked={logScale} onChange={(e) => setLogScale(e.target.checked)} /> 对数刻度
+                </label>
+                <label className="kchk">
+                  <input type="checkbox" checked={magnet} onChange={(e) => setMagnet(e.target.checked)} /> 磁吸
+                </label>
+                <label className="kchk" title="平均K（Heikin-Ashi）：平滑后看趋势；指标/价位线仍按原始价计算">
+                  <input type="checkbox" checked={heikin} onChange={(e) => setHeikin(e.target.checked)} /> 平均K
+                </label>
+              </div>
             </div>
-            {maPeriods.map((p, k) => (
-              <label key={k} className="kchk">
-                P{k + 1}
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={p}
-                  className="kinput"
-                  style={{ width: 56 }}
-                  onChange={(e) => setMaPeriods((prev) => prev.map((v, i) => (i === k ? Math.max(1, +e.target.value || 1) : v)))}
-                />
-              </label>
-            ))}
-          </div>
+          </Panel>
         </div>
-      )}
 
-      {/* 主图 */}
-      {loading ? (
-        <div className="panel">
-          <div className="panel-body">
-            <Loading text="加载行情数据..." />
-          </div>
-        </div>
-      ) : errorMsg ? (
-        <div className="panel">
-          <div className="panel-body">
-            <ErrorState message={errorMsg} onRetry={() => setSymbol((s) => s)} />
-          </div>
-        </div>
-      ) : tfBars.length ? (
-        <div className="panel">
-          <div className="panel-body">
-            <CandleChart
-              bars={displayBars}
-              patterns={chartPatterns}
-              overlays={overlays}
-              panes={panes}
-              priceLines={priceLines}
-              height={460}
-              showVP={showVP}
-              title={`${symbol}${stockInfo?.name ? ' · ' + stockInfo.name : ''}`}
-              chartType={chartType}
-              range={range}
-              logScale={logScale}
-              magnet={magnet}
-              divergence={showDiv ? divInfo.events : []}
-            />
-            <div className="kmuted" style={{ fontSize: 11, marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {/* 中：主图 + 副图窗格 */}
+        <div className="flex flex-col gap-2" style={{ flex: 1, minWidth: 0 }}>
+          <Panel
+            title={`主图 · ${symbol}${stockInfo?.name ? ' · ' + stockInfo.name : ''}`}
+            hint={`${tfLabel} · ${rangeLabel} · ${viewBars.length} 根`}
+            tight
+          >
+            <div ref={chartBoxRef}>
+              {loading ? (
+                <div style={{ padding: 24 }}>
+                  <Loading text="加载行情数据..." />
+                </div>
+              ) : errorMsg ? (
+                <div style={{ padding: 12 }}>
+                  <ErrorState message={errorMsg} onRetry={() => setSymbol((s) => s)} />
+                </div>
+              ) : tfBars.length ? (
+                <CandleChart
+                  bars={displayBars}
+                  patterns={chartPatterns}
+                  overlays={overlays}
+                  panes={panes}
+                  priceLines={priceLines}
+                  height={460}
+                  showVP={showVP}
+                  title={`${symbol}${stockInfo?.name ? ' · ' + stockInfo.name : ''}`}
+                  chartType={chartType}
+                  range={range}
+                  logScale={logScale}
+                  magnet={magnet}
+                  divergence={showDiv ? divInfo.events : []}
+                />
+              ) : (
+                <div style={{ padding: 12 }}>
+                  <EmptyState icon={TrendingDown} title="该标的暂无行情数据，请先在数据管理页下载日线数据" />
+                </div>
+              )}
+            </div>
+          </Panel>
+
+          {/* 图例：当前叠加/副图读数 */}
+          <Panel title="图例" hint="叠加序列与当前值">
+            <div className="kmuted" style={{ fontSize: 11, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               {showMA &&
                 maPeriods.map((p, k) => (
                   <span key={k} style={{ color: MA_COLORS[k] }}>
@@ -811,30 +1085,30 @@ export default function AnalysisPage() {
                 ))}
               {showBB && <span>●BOLL(20,2)</span>}
               {showDC && dcNow != null && (
-                <span style={{ color: 'rgba(149,117,205,0.9)' }}>
+                <span style={{ color: SERIES.violet }}>
                   ●DC(20) 上{dcNow.upper.toFixed(2)} 下{dcNow.lower.toFixed(2)} 宽{(((dcNow.upper - dcNow.lower) / dcNow.mid) * 100).toFixed(1)}%
                 </span>
               )}
               {showMACD && <span>●MACD(12,26,9)</span>}
               {showStoch && <span>●KDJ(14,3)</span>}
-              {showRSI && <span style={{ color: '#b39ddb' }}>●RSI(14)</span>}
+              {showRSI && <span style={{ color: SERIES.violet }}>●RSI(14)</span>}
               {showMFI && mfiNow != null && (
-                <span style={{ color: '#80deea' }}>
+                <span style={{ color: SERIES.teal }}>
                   ●MFI(14) {mfiNow.toFixed(1)}
                   {mfiNow >= 80 ? ' 资金超买' : mfiNow <= 20 ? ' 资金超卖' : ''}
                 </span>
               )}
               {showCCI && cciNow != null && (
-                <span style={{ color: '#f06292' }}>
+                <span style={{ color: SERIES.blue }}>
                   ●CCI(20) {cciNow.toFixed(1)}
                   {cciNow >= 100 ? ' 强势' : cciNow <= -100 ? ' 弱势' : ''}
                 </span>
               )}
               {showADX && adxNow && adxNow.adx != null && (
                 <span>
-                  <span style={{ color: '#26a69a' }}>●+DI {adxNow.pdi?.toFixed(1) ?? '—'}</span>
-                  <span style={{ color: '#ef5350' }}> ●−DI {adxNow.mdi?.toFixed(1) ?? '—'}</span>
-                  <span style={{ color: '#ffd166' }}> ●ADX {adxNow.adx.toFixed(1)}</span>
+                  <span style={{ color: SERIES.teal }}>●+DI {adxNow.pdi?.toFixed(1) ?? '—'}</span>
+                  <span style={{ color: UP_COLOR }}> ●−DI {adxNow.mdi?.toFixed(1) ?? '—'}</span>
+                  <span style={{ color: SERIES.amber }}> ●ADX {adxNow.adx.toFixed(1)}</span>
                   <span className="kmuted">（{adxNow.adx >= 25 ? '强趋势' : adxNow.adx >= 20 ? '酝酿中' : '无趋势'}）</span>
                 </span>
               )}
@@ -844,14 +1118,14 @@ export default function AnalysisPage() {
                 </span>
               )}
               {showSR && <span>---支撑/阻力（自动 pivot）</span>}
-              {showFib && <span style={{ color: '#ab47bc' }}>---Fib 回撤（0–100%）</span>}
-              {showFibExt && <span style={{ color: '#ffc107' }}>---Fib扩（↑1.272/1.618/2.618×）</span>}
-              {showVP && <span style={{ color: '#64b5f6' }}>▌量能分布 + POC + 70% 价值区</span>}
-              {showVWAP && <span style={{ color: '#29b6f6' }}>●VWAP（累计）</span>}
+              {showFib && <span style={{ color: SERIES.violet }}>---Fib 回撤（0–100%）</span>}
+              {showFibExt && <span style={{ color: SERIES.amber }}>---Fib扩（↑1.272/1.618/2.618×）</span>}
+              {showVP && <span style={{ color: SERIES.accent }}>▌量能分布 + POC + 70% 价值区</span>}
+              {showVWAP && <span style={{ color: SERIES.cyan }}>●VWAP（累计）</span>}
               {showIchi && ichiInfo && (
                 <span>
-                  <span style={{ color: '#ef5350' }}>●转换(9)</span> <span style={{ color: '#4f93e7' }}>●基准(26)</span>{' '}
-                  <span style={{ color: '#26a69a' }}>●先行A</span> <span style={{ color: '#c792ea' }}>●先行B(52)</span>
+                  <span style={{ color: UP_COLOR }}>●转换(9)</span> <span style={{ color: SERIES.accent }}>●基准(26)</span>{' '}
+                  <span style={{ color: SERIES.teal }}>●先行A</span> <span style={{ color: SERIES.violet }}>●先行B(52)</span>
                 </span>
               )}
               {showDiv && (
@@ -859,308 +1133,265 @@ export default function AnalysisPage() {
                   <span style={{ color: UP_COLOR }}>— 看涨背离</span> <span style={{ color: DOWN_COLOR }}>— 看跌背离</span>（{divOsc === 'macd' ? 'MACD柱' : 'RSI'}）
                 </span>
               )}
-              {showSignals && <span><span style={{ color: UP_COLOR }}>▲看涨形态</span> <span style={{ color: DOWN_COLOR }}>▼看跌形态</span></span>}
-              {heikin && <span style={{ color: '#ff9800' }}>●平均K（显示已平滑，指标仍按原始价）</span>}
+              {showSignals && (
+                <span>
+                  <span style={{ color: UP_COLOR }}>▲看涨形态</span> <span style={{ color: DOWN_COLOR }}>▼看跌形态</span>
+                </span>
+              )}
+              {heikin && <span style={{ color: SERIES.amber }}>●平均K（显示已平滑，指标仍按原始价）</span>}
               {!showMA && !showBB && !showDC && !showMACD && !showStoch && !showRSI && !showMFI && !showCCI && !showADX && !showIchi && !showPSAR && !showST && !showSR && !showFib && !showFibExt && !showVP && !showVWAP && !showDiv && !showSignals && (
-                <span>{heikin ? '平均K · ' : ''}纯 K 线 · 勾选上方指标叠加</span>
+                <span>{heikin ? '平均K · ' : ''}纯 K 线 · 勾选左侧指标叠加</span>
               )}
             </div>
-            {rangeStats && (
-              <div className="kstats">
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>区间涨幅</div>
-                  <div className={(rangeStats.periodRet >= 0 ? 'pos' : 'neg') + ' kv'}>{(rangeStats.periodRet * 100).toFixed(2)}%</div>
-                </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>年化波动</div>
-                  <div className="kv">{(rangeStats.annVol * 100).toFixed(1)}%</div>
-                </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>区间最高</div>
-                  <div className="kv">{rangeStats.high.toFixed(2)}</div>
-                </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>区间最低</div>
-                  <div className="kv">{rangeStats.low.toFixed(2)}</div>
-                </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>日均量</div>
-                  <div className="kv">{fmtVolCn(rangeStats.avgVol)}</div>
-                </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>窗口</div>
-                  <div className="kv kmuted">{rangeStats.n} 根</div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="panel">
-          <div className="panel-body">
-            <EmptyState icon="📉" text="该标的暂无行情数据，请先在数据管理页下载日线数据" />
-          </div>
-        </div>
-      )}
+          </Panel>
 
-      {/* 持仓模拟 */}
-      {showPos && (
-        <div className="panel">
-          <div className="panel-body">
-            <h6 className="panel-title">
-              持仓模拟（做多）<span className="chip">入场/止损/止盈价位线 + 风险回报</span>
-            </h6>
-            <div className="kbar" style={{ flexWrap: 'wrap', gap: 10 }}>
-              <label className="kchk">
-                入场
-                <input type="number" className="kinput" style={{ width: 84 }} value={posEntry} onChange={(e) => setPosEntry(e.target.value)} />
-              </label>
-              <label className="kchk">
-                止损
-                <input type="number" className="kinput" style={{ width: 84 }} value={posStop} onChange={(e) => setPosStop(e.target.value)} />
-              </label>
-              <label className="kchk">
-                止盈
-                <input type="number" className="kinput" style={{ width: 84 }} value={posTarget} onChange={(e) => setPosTarget(e.target.value)} />
-              </label>
-              <label className="kchk">
-                股数
-                <input type="number" min={0} className="kinput" style={{ width: 76 }} value={posQty} onChange={(e) => setPosQty(+e.target.value)} />
-              </label>
-              {posAtrVal != null && (
-                <>
-                  <span className="kmuted">ATR(14) <b>{posAtrVal.toFixed(2)}</b></span>
-                  <button
-                    className="kbtn"
-                    onClick={() => {
-                      const e = +posEntry
-                      if (e > 0 && Number.isFinite(e)) setPosStop((e - 1.5 * posAtrVal).toFixed(2))
-                    }}
-                    title="止损 = 入场 − 1.5×ATR（波动止损）"
-                  >
-                    用 1.5×ATR 设止损
-                  </button>
-                  <label className="kchk">
-                    风险￥
-                    <input type="number" min={0} className="kinput" style={{ width: 96 }} value={posRisk} onChange={(e) => setPosRisk(e.target.value)} placeholder="按止损定仓" />
-                  </label>
-                  {(() => {
-                    const e = +posEntry, s = +posStop, r = +posRisk
-                    const sizing = Number.isFinite(e) && Number.isFinite(s) && Number.isFinite(r) && r > 0 && e !== s ? Math.floor(r / Math.abs(e - s)) : null
-                    return sizing != null && sizing > 0 ? (
-                      <span>
-                        建议 <b>{sizing.toLocaleString()}</b> 股
-                        <button className="kbtn" style={{ marginLeft: 6 }} onClick={() => setPosQty(sizing)}>应用</button>
-                      </span>
-                    ) : (
-                      <span className="kmuted">填风险￥ → 按入场/止损算股数</span>
-                    )
-                  })()}
-                </>
-              )}
-            </div>
-            {posCalc ? (
-              <div className="kstats" style={{ marginTop: 8 }}>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>风险回报</div>
-                  <div className={'kv ' + (posCalc.rr != null ? ((posCalc.rr as number) >= 2 ? 'pos' : (posCalc.rr as number) < 1 ? 'neg' : '') : '')}>
-                    {posCalc.rr != null ? (posCalc.rr as number).toFixed(2) + 'R' : '—'}
+          {/* 持仓模拟 */}
+          {showPos && (
+            <Panel title="持仓模拟（做多）" hint="入场/止损/止盈价位线 + 风险回报">
+              <div className="kbar" style={{ flexWrap: 'wrap', gap: 10 }}>
+                <label className="kchk">
+                  入场
+                  <input type="number" className="kinput" style={{ width: 84 }} value={posEntry} onChange={(e) => setPosEntry(e.target.value)} />
+                </label>
+                <label className="kchk">
+                  止损
+                  <input type="number" className="kinput" style={{ width: 84 }} value={posStop} onChange={(e) => setPosStop(e.target.value)} />
+                </label>
+                <label className="kchk">
+                  止盈
+                  <input type="number" className="kinput" style={{ width: 84 }} value={posTarget} onChange={(e) => setPosTarget(e.target.value)} />
+                </label>
+                <label className="kchk">
+                  股数
+                  <input type="number" min={0} className="kinput" style={{ width: 76 }} value={posQty} onChange={(e) => setPosQty(+e.target.value)} />
+                </label>
+                {posAtrVal != null && (
+                  <>
+                    <span className="kmuted">
+                      ATR(14) <b>{posAtrVal.toFixed(2)}</b>
+                    </span>
+                    <button
+                      className="kbtn"
+                      onClick={() => {
+                        const e = +posEntry
+                        if (e > 0 && Number.isFinite(e)) setPosStop((e - 1.5 * posAtrVal).toFixed(2))
+                      }}
+                      title="止损 = 入场 − 1.5×ATR（波动止损）"
+                    >
+                      用 1.5×ATR 设止损
+                    </button>
+                    <label className="kchk">
+                      风险￥
+                      <input type="number" min={0} className="kinput" style={{ width: 96 }} value={posRisk} onChange={(e) => setPosRisk(e.target.value)} placeholder="按止损定仓" />
+                    </label>
+                    {(() => {
+                      const e = +posEntry, s = +posStop, r = +posRisk
+                      const sizing = Number.isFinite(e) && Number.isFinite(s) && Number.isFinite(r) && r > 0 && e !== s ? Math.floor(r / Math.abs(e - s)) : null
+                      return sizing != null && sizing > 0 ? (
+                        <span>
+                          建议 <b>{sizing.toLocaleString()}</b> 股
+                          <button className="kbtn" style={{ marginLeft: 6 }} onClick={() => setPosQty(sizing)}>应用</button>
+                        </span>
+                      ) : (
+                        <span className="kmuted">填风险￥ → 按入场/止损算股数</span>
+                      )
+                    })()}
+                  </>
+                )}
+              </div>
+              {posCalc ? (
+                <div className="kstats" style={{ marginTop: 8 }}>
+                  <div className="kstat">
+                    <div className="kmuted" style={{ fontSize: 11 }}>风险回报</div>
+                    <div className={'kv' + (posCalc.rr != null ? ((posCalc.rr as number) >= 2 ? 'pos' : (posCalc.rr as number) < 1 ? 'neg' : '') : '')}>
+                      {posCalc.rr != null ? (posCalc.rr as number).toFixed(2) + 'R' : '—'}
+                    </div>
+                  </div>
+                  <div className="kstat">
+                    <div className="kmuted" style={{ fontSize: 11 }}>止损亏损</div>
+                    <div className="kv qt-neg">{(posCalc.lossPct * 100).toFixed(2)}% · ¥{posCalc.riskY.toFixed(0)}</div>
+                  </div>
+                  <div className="kstat">
+                    <div className="kmuted" style={{ fontSize: 11 }}>止盈盈利</div>
+                    <div className="kv qt-pos">+{(posCalc.gainPct * 100).toFixed(2)}% · ¥{posCalc.rewardY.toFixed(0)}</div>
+                  </div>
+                  <div className="kstat">
+                    <div className="kmuted" style={{ fontSize: 11 }}>名义价值</div>
+                    <div className="kv kmuted">¥{(posCalc.e * posCalc.q).toFixed(0)}</div>
                   </div>
                 </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>止损亏损</div>
-                  <div className="kv neg">{(posCalc.lossPct * 100).toFixed(2)}% · ¥{posCalc.riskY.toFixed(0)}</div>
+              ) : (
+                <div className="kmuted" style={{ marginTop: 8 }}>输入入场/止损/止盈价位以计算风险回报。</div>
+              )}
+            </Panel>
+          )}
+
+          {/* 背离检测 */}
+          {showDiv && (
+            <Panel
+              title="背离检测"
+              hint={`看涨 ${divInfo.bull} / 看跌 ${divInfo.bear}${divInfo.latest ? ` · 最近 ${fmtDate(divInfo.latest.bTime)}` : ''}`}
+              actions={
+                <select value={divOsc} onChange={(e) => setDivOsc(e.target.value)} className="kinput" style={{ maxWidth: 110 }}>
+                  <option value="rsi">RSI</option>
+                  <option value="macd">MACD柱</option>
+                </select>
+              }
+            >
+              {divInfo.events.length ? (
+                <DataTable
+                  columns={divColumns}
+                  rows={divInfo.events as DivRow[]}
+                  rowKey={(r, i) => `${r.type}-${r.bTime}-${i}`}
+                  maxHeight="220px"
+                />
+              ) : (
+                <div className="kmuted" style={{ marginTop: 8 }}>
+                  当前窗口无明显常规背离（价格与{divOsc === 'macd' ? 'MACD柱' : 'RSI'}同向）。
                 </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>止盈盈利</div>
-                  <div className="kv pos">+{(posCalc.gainPct * 100).toFixed(2)}% · ¥{posCalc.rewardY.toFixed(0)}</div>
+              )}
+              <div className="kmuted" style={{ fontSize: 12, marginTop: 8 }}>
+                看涨=价格更低的低点但震荡指标更高的低点（下行动能减弱）；看跌反之。摇摆点以 5/5 根窗口判定，故最近 5 根不出信号；连线画在主图上。
+              </div>
+            </Panel>
+          )}
+
+          {/* 价格告警 */}
+          {showAlerts && (
+            <Panel title={`价格告警 · ${symbol}`} hint="价位虚线画在图上 · 历史收盘价穿越即标记已触发（本页会话内有效）">
+              <div className="kbar" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <input
+                  type="number"
+                  className="kinput"
+                  style={{ width: 100 }}
+                  value={alertPrice}
+                  onChange={(e) => setAlertPrice(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') addAlert()
+                  }}
+                  placeholder="价位"
+                />
+                <select value={alertDir} onChange={(e) => setAlertDir(e.target.value as 'up' | 'down')} className="kinput" style={{ maxWidth: 96 }}>
+                  <option value="up">上穿 ↑</option>
+                  <option value="down">下穿 ↓</option>
+                </select>
+                <button className="kbtn" onClick={addAlert}>添加告警</button>
+                {last && (
+                  <button className="kbtn" onClick={() => setAlertPrice(last.close.toFixed(2))} title="用最新收盘价填充">
+                    在最新价
+                  </button>
+                )}
+                <span className="kmuted" style={{ fontSize: 12, marginLeft: 'auto' }}>
+                  {alertRows.filter((a) => a.crossed).length}/{alertRows.length} 已触发
+                </span>
+              </div>
+              {alertRows.length ? (
+                <DataTable
+                  columns={alertColumns}
+                  rows={alertRows as AlertRow[]}
+                  rowKey={(r) => r.id}
+                  maxHeight="220px"
+                />
+              ) : (
+                <div className="kmuted">
+                  尚无告警。输入价位选方向后添加；虚线画在主图（红=上穿/绿=下穿），历史已收盘穿越即标记触发日期。
                 </div>
-                <div className="kstat">
-                  <div className="kmuted" style={{ fontSize: 11 }}>名义价值</div>
-                  <div className="kv kmuted">¥{(posCalc.e * posCalc.q).toFixed(0)}</div>
-                </div>
+              )}
+            </Panel>
+          )}
+
+          {/* 蜡烛形态 */}
+          {showCP && (
+            <Panel title={`蜡烛形态 · ${symbol}`} hint="客户端按 OHLC 识别">
+              <div className="flex flex-wrap gap-2" style={{ fontSize: 11 }}>
+                <span className="qt-pos">锤子 {cpInfo.hammer.length}</span>
+                <span className="qt-neg">流星 {cpInfo.shootingStar.length}</span>
+                <span className="qt-pos">看涨吞没 {cpInfo.bullEngulf.length}</span>
+                <span className="qt-neg">看跌吞没 {cpInfo.bearEngulf.length}</span>
+                <span className="qt-pos">三兵 {cpInfo.threeSoldiers.length}</span>
+                <span className="qt-neg">三鸦 {cpInfo.threeCrows.length}</span>
+                <span>光头光脚 {cpInfo.marubozu.length}</span>
+                <span>十字 {cpInfo.doji.length}</span>
+              </div>
+              <div className="kmuted" style={{ fontSize: 12, marginTop: 6 }}>
+                单/双/三根形态，客户端由 OHLC 计算。锤子=长下影·小实体（看涨）、流星=长上影·小实体（看跌）、吞没=当前实体完全包住前一根（反向）、三兵/三鸦=三连阳/阴且每根开盘在前根实体内（强反转）、光头光脚=实体占满整根（强动量）、十字=开收几乎相等（犹豫）。箭头画在主图（红▲=看涨/绿▼=看跌），形态密度反映震荡程度，需结合趋势/位置确认。
+              </div>
+            </Panel>
+          )}
+        </div>
+
+        {/* 右：自选（数据源：/trial/watchlist） */}
+        <div style={{ flexShrink: 0, width: 'fit-content' }}>
+          <Panel title="自选" collapsible hint={favs.length ? `${favs.length} 只` : undefined}>
+            {favs.length ? (
+              <div className="flex flex-col" style={{ fontSize: 12, width: 200 }}>
+                {favs.map((item) => (
+                  <button
+                    key={item.ts_code}
+                    type="button"
+                    className={`kbtn ${item.ts_code === symbol ? 'active' : ''}`}
+                    style={{ justifyContent: 'flex-start', width: '100%', borderRadius: 0 }}
+                    onClick={() => setSymbol(item.ts_code)}
+                    title={item.note || item.group || item.ts_code}
+                  >
+                    {item.ts_code}
+                    {item.group ? <span className="kmuted"> · {item.group}</span> : null}
+                  </button>
+                ))}
               </div>
             ) : (
-              <div className="kmuted" style={{ marginTop: 8 }}>输入入场/止损/止盈价位以计算风险回报。</div>
+              <div className="kmuted" style={{ fontSize: 12 }}>
+                暂无自选。用工具条的 ☆ 加入。
+              </div>
             )}
-          </div>
-        </div>
-      )}
+          </Panel>
 
-      {/* 技术信号雷达 */}
-      {rating && (
-        <div className="panel">
-          <div className="panel-body">
-            <h6 className="panel-title">
-              技术信号雷达 · <span style={{ color: ratingColor(rating.score) }}>{ratingLabel(rating.score)}</span>
-              <span className="kmuted" style={{ fontSize: 12, fontWeight: 400 }}>
-                {' '}· 综合 {rating.score.toFixed(2)} · 买 {rating.buy} / 中 {rating.neutral} / 卖 {rating.sell}
-              </span>
-            </h6>
-            <div style={{ position: 'relative', height: 12, borderRadius: 6, background: `linear-gradient(90deg, ${DOWN_COLOR}, #4a5a66 45%, #6b4a55 55%, ${UP_COLOR})`, marginTop: 4 }}>
-              <div
-                style={{
-                  position: 'absolute',
-                  left: `calc(${((rating.score + 1) / 2) * 100}% - 2px)`,
-                  top: -3, width: 4, height: 18, background: '#fff', borderRadius: 2, boxShadow: '0 0 4px rgba(0,0,0,0.7)',
-                }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-              {rating.votes.map((v, i) => (
-                <span
-                  key={i}
+          {rating && (
+            <Panel title="技术信号雷达" collapsible hint={ratingLabel(rating.score)}>
+              <div className="flex flex-col gap-2" style={{ fontSize: 12, width: 200 }}>
+                <div>
+                  <span style={{ color: ratingColor(rating.score), fontWeight: 600 }}>{ratingLabel(rating.score)}</span>
+                  <span className="kmuted"> · 综合 {rating.score.toFixed(2)} · 买 {rating.buy} / 中 {rating.neutral} / 卖 {rating.sell}</span>
+                </div>
+                <div
                   style={{
-                    fontSize: 11, padding: '2px 8px', borderRadius: 10,
-                    background: v.vote > 0 ? 'rgba(239,83,80,0.15)' : v.vote < 0 ? 'rgba(38,166,154,0.15)' : 'rgba(154,166,178,0.12)',
-                    color: v.vote > 0 ? UP_COLOR : v.vote < 0 ? DOWN_COLOR : '#9aa6b2',
-                    border: `1px solid ${v.vote > 0 ? 'rgba(239,83,80,0.4)' : v.vote < 0 ? 'rgba(38,166,154,0.4)' : 'rgba(154,166,178,0.3)'}`,
+                    position: 'relative', height: 12, borderRadius: 6,
+                    background: 'linear-gradient(90deg, hsl(var(--qt-down)), hsl(var(--qt-fg-3)) 45%, hsl(var(--qt-fg-2)) 55%, hsl(var(--qt-up)))',
+                    marginTop: 4,
                   }}
                 >
-                  {v.label} {v.vote > 0 ? '▲' : v.vote < 0 ? '▼' : '–'}
-                </span>
-              ))}
-            </div>
-            <div className="kmuted" style={{ fontSize: 12, marginTop: 8 }}>由 MA/EMA/MACD/RSI/KDJ 各投一票（±1/0）聚合，随周期/窗口重算。</div>
-          </div>
-        </div>
-      )}
-
-      {/* 背离检测 */}
-      {showDiv && (
-        <div className="panel">
-          <div className="panel-body">
-            <h6 className="panel-title">
-              背离检测
-              <span className="kmuted" style={{ fontSize: 12, fontWeight: 400 }}>
-                {' '}· 价格 ↔ {divOsc === 'macd' ? 'MACD柱' : 'RSI(14)'} · <span className="pos">看涨 {divInfo.bull}</span> / <span className="neg">看跌 {divInfo.bear}</span>
-                {divInfo.latest ? ` · 最近 ${fmtDate(divInfo.latest.bTime)}` : ''}
-              </span>
-              <select value={divOsc} onChange={(e) => setDivOsc(e.target.value)} className="kinput" style={{ marginLeft: 8, maxWidth: 110 }}>
-                <option value="rsi">RSI</option>
-                <option value="macd">MACD柱</option>
-              </select>
-            </h6>
-            {divInfo.events.length ? (
-              <div style={{ maxHeight: 200, overflow: 'auto', marginTop: 6 }}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>类型</th>
-                      <th>确认日</th>
-                      <th className="num">价位（前→后）</th>
-                      <th className="num">{divOsc === 'macd' ? 'MACD' : 'RSI'}（前→后）</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...divInfo.events].reverse().map((e, i) => (
-                      <tr key={i}>
-                        <td className={e.type === 'bull' ? 'pos' : 'neg'}>{e.type === 'bull' ? '看涨 ▲' : '看跌 ▼'}</td>
-                        <td>{fmtDate(e.bTime)}</td>
-                        <td className="num">
-                          {(e.aPrice as number).toFixed(2)} → {(e.bPrice as number).toFixed(2)}
-                        </td>
-                        <td className="num">
-                          {(e.aOsc as number).toFixed(1)} → {(e.bOsc as number).toFixed(1)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="kmuted" style={{ marginTop: 8 }}>当前窗口无明显常规背离（价格与{divOsc === 'macd' ? 'MACD柱' : 'RSI'}同向）。</div>
-            )}
-            <div className="kmuted" style={{ fontSize: 12, marginTop: 8 }}>
-              看涨=价格更低的低点但震荡指标更高的低点（下行动能减弱）；看跌反之。摇摆点以 5/5 根窗口判定，故最近 5 根不出信号；连线画在主图上。
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 价格告警 */}
-      {showAlerts && (
-        <div className="panel">
-          <div className="panel-body">
-            <h6 className="panel-title">
-              价格告警 · {symbol}
-              <span className="kmuted" style={{ fontSize: 12, fontWeight: 400 }}>· 价位虚线画在图上 · 历史收盘价穿越即标记已触发（本页会话内有效）</span>
-            </h6>
-            <div className="kbar" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              <input
-                type="number"
-                className="kinput"
-                style={{ width: 100 }}
-                value={alertPrice}
-                onChange={(e) => setAlertPrice(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') addAlert()
-                }}
-                placeholder="价位"
-              />
-              <select value={alertDir} onChange={(e) => setAlertDir(e.target.value as 'up' | 'down')} className="kinput" style={{ maxWidth: 96 }}>
-                <option value="up">上穿 ↑</option>
-                <option value="down">下穿 ↓</option>
-              </select>
-              <button className="kbtn" onClick={addAlert}>添加告警</button>
-              {last && (
-                <button className="kbtn" onClick={() => setAlertPrice(last.close.toFixed(2))} title="用最新收盘价填充">
-                  在最新价
-                </button>
-              )}
-              <span className="kmuted" style={{ fontSize: 12, marginLeft: 'auto' }}>
-                {alertRows.filter((a) => a.crossed).length}/{alertRows.length} 已触发
-              </span>
-            </div>
-            {alertRows.length ? (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>方向</th>
-                    <th className="num">价位</th>
-                    <th>状态</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {alertRows.map((a) => (
-                    <tr key={a.id}>
-                      <td className={a.dir === 'up' ? 'pos' : 'neg'}>{a.dir === 'up' ? '↑ 上穿' : '↓ 下穿'}</td>
-                      <td className="num">{a.price.toFixed(2)}</td>
-                      <td className={a.crossed ? 'pos' : 'kmuted'}>{a.crossed ? `已触发 ${fmtDate(a.crossed as number)}` : '监控中'}</td>
-                      <td>
-                        <button className="kbtn" onClick={() => removeAlert(a.id)} style={{ padding: '0 6px' }}>×</button>
-                      </td>
-                    </tr>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `calc(${((rating.score + 1) / 2) * 100}% - 2px)`,
+                      top: -3, width: 4, height: 18, background: 'hsl(var(--qt-fg))', borderRadius: 2,
+                      boxShadow: '0 0 4px hsl(var(--qt-canvas) / 0.8)',
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap" style={{ gap: 6 }}>
+                  {rating.votes.map((v, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        fontSize: 11, padding: '2px 8px', borderRadius: 10,
+                        background: v.vote > 0 ? 'hsl(var(--qt-up) / 0.15)' : v.vote < 0 ? 'hsl(var(--qt-down) / 0.15)' : 'hsl(var(--qt-fg-3) / 0.12)',
+                        color: v.vote > 0 ? 'hsl(var(--qt-up))' : v.vote < 0 ? 'hsl(var(--qt-down))' : 'hsl(var(--qt-fg-2))',
+                        border: `1px solid ${v.vote > 0 ? 'hsl(var(--qt-up) / 0.4)' : v.vote < 0 ? 'hsl(var(--qt-down) / 0.4)' : 'hsl(var(--qt-fg-3) / 0.3)'}`,
+                      }}
+                    >
+                      {v.label} {v.vote > 0 ? '▲' : v.vote < 0 ? '▼' : '–'}
+                    </span>
                   ))}
-                </tbody>
-              </table>
-            ) : (
-              <div className="kmuted">尚无告警。输入价位选方向后添加；虚线画在主图（红=上穿/绿=下穿），历史已收盘穿越即标记触发日期。</div>
-            )}
-          </div>
+                </div>
+                <div className="kmuted" style={{ fontSize: 11 }}>
+                  由 MA/EMA/MACD/RSI/KDJ 各投一票（±1/0）聚合，随周期/窗口重算。
+                </div>
+              </div>
+            </Panel>
+          )}
         </div>
-      )}
-
-      {/* 蜡烛形态 */}
-      {showCP && (
-        <div className="panel">
-          <div className="panel-body">
-            <h6 className="panel-title">
-              蜡烛形态 · {symbol}
-              <span className="kmuted" style={{ fontSize: 12, fontWeight: 400 }}>
-                {' '}· <span className="pos">锤子 {cpInfo.hammer.length}</span> · <span className="neg">流星 {cpInfo.shootingStar.length}</span>
-                · <span className="pos">看涨吞没 {cpInfo.bullEngulf.length}</span> · <span className="neg">看跌吞没 {cpInfo.bearEngulf.length}</span>
-                · <span className="pos">三兵 {cpInfo.threeSoldiers.length}</span> · <span className="neg">三鸦 {cpInfo.threeCrows.length}</span>
-                · 光头光脚 {cpInfo.marubozu.length} · 十字 {cpInfo.doji.length}
-              </span>
-            </h6>
-            <div className="kmuted" style={{ fontSize: 12 }}>
-              单/双/三根形态，客户端由 OHLC 计算。锤子=长下影·小实体（看涨）、流星=长上影·小实体（看跌）、吞没=当前实体完全包住前一根（反向）、三兵/三鸦=三连阳/阴且每根开盘在前根实体内（强反转）、光头光脚=实体占满整根（强动量）、十字=开收几乎相等（犹豫）。箭头画在主图（红▲=看涨/绿▼=看跌），形态密度反映震荡程度，需结合趋势/位置确认。
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      </div>
+    </PageShell>
   )
 }

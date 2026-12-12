@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import EChart from '../charts/EChart'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchMoneyflowStats, type MoneyflowStatRow } from '../api/trial'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatNumber, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Coins } from 'lucide-react'
 
 export default function MoneyflowPage() {
   const { palette } = useTheme()
@@ -55,16 +57,16 @@ export default function MoneyflowPage() {
   }, [data, palette])
 
   const StockTable = ({ rows, title }: { rows: MoneyflowStatRow[]; title: string }) => (
-    <div className="panel h-100">
-      <div className="panel-head">
-        <h6 className="panel-title">
+    <div className="qt-panel qt-h-full">
+      <div className="qt-panel-head">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           {title}
-          <span className="chip">{rows.length} 只</span>
+          <span className="qt-chip">{rows.length} 只</span>
         </h6>
       </div>
-      <div className="panel-body tight table-container" style={{ maxHeight: 520 }}>
-        <table className="data-table">
+      <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 520 }}>
+        <table className="qt-table">
           <thead>
             <tr>
               <th>代码</th>
@@ -83,7 +85,7 @@ export default function MoneyflowPage() {
                 </td>
                 <td style={{ fontWeight: 600 }}>{r.name}</td>
                 <td>
-                  <span className="chip" style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span className="qt-chip" style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {r.industry}
                   </span>
                 </td>
@@ -99,68 +101,61 @@ export default function MoneyflowPage() {
   )
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>资金流统计</h2>
-          <p className="desc">
-            主力资金（净额/大单/特大单）行业与个股统计 · 交易日 <code>{data?.summary.trade_date ?? '--'}</code>
-          </p>
-        </div>
-      </div>
-
+    <PageShell
+      title="资金流统计"
+    >
       {loading && <Loading text="统计全市场主力资金..." />}
       {error && <ErrorState message={error} onRetry={load} />}
 
       {data && !loading && !error && (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.summary.stock_count, 0)}</div>
-              <div className="stat-label">覆盖股票</div>
+          <div className="qt-kpistrip wrap">
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.summary.stock_count, 0)}</div>
+              <div className="qt-label">覆盖股票</div>
             </div>
-            <div className="stat">
-              <div className="stat-value">{formatNumber(data.summary.industry_count, 0)}</div>
-              <div className="stat-label">行业数量</div>
+            <div className="qt-kpi">
+              <div className="qt-value">{formatNumber(data.summary.industry_count, 0)}</div>
+              <div className="qt-label">行业数量</div>
             </div>
-            <div className="stat">
-              <div className={`stat-value ${pctClass(data.summary.total_net_mf_amount)}`}>
+            <div className="qt-kpi">
+              <div className={`qt-value ${pctClass(data.summary.total_net_mf_amount)}`}>
                 {formatNumber(data.summary.total_net_mf_amount / 10000, 2)} 亿
               </div>
-              <div className="stat-label">主力净流入合计</div>
+              <div className="qt-label">主力净流入合计</div>
             </div>
-            <div className="stat">
-              <div className="stat-value" style={{ fontSize: 18 }}>
+            <div className="qt-kpi">
+              <div className="qt-value" style={{ fontSize: 18 }}>
                 <span className="delta up">↑{data.summary.positive_stock_count}</span>{' '}
                 <span className="delta down">↓{data.summary.negative_stock_count}</span>
               </div>
-              <div className="stat-label">净流入 / 净流出家数</div>
+              <div className="qt-label">净流入 / 净流出家数</div>
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 行业主力动向
-                <span className="chip">单位：万元</span>
+                <span className="qt-chip">单位：万元</span>
               </h6>
             </div>
-            <div className="panel-body">
-              {option ? <EChart option={option} height={520} /> : <EmptyState icon="💰" text="暂无行业数据" />}
+            <div className="qt-panel-body">
+              {option ? <EChart option={option} height={520} /> : <EmptyState icon={Coins} title="暂无行业数据" />}
             </div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-lg-6">
+          <div className="qt-grid qt-gap">
+            <div className="qt-col-12 qt-col-lg-6">
               <StockTable rows={data.top_inflow} title="主力净流入 Top 20" />
             </div>
-            <div className="col-lg-6">
+            <div className="qt-col-12 qt-col-lg-6">
               <StockTable rows={data.bottom_outflow} title="主力净流出 Bottom 20" />
             </div>
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

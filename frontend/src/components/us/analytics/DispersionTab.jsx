@@ -47,7 +47,7 @@ function CsTable({ title, tone, rows }) {
       <div className={tone} style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{title}</div>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
         <thead>
-          <tr className="muted">
+          <tr className="tv-muted">
             <th style={{ textAlign: "left", padding: "2px 4px" }}>标的</th>
             <th style={{ textAlign: "right", padding: "2px 4px" }}>特异波动</th>
             <th style={{ textAlign: "right", padding: "2px 4px" }}>总波动</th>
@@ -89,8 +89,8 @@ export default function DispersionTab({ mk = "us" }) {
     absret: zScoreLine(toLine((data.m_series || []).map((p) => ({ time: p.time, value: Math.abs(p.value) })))),
   } : null), [data]);
 
-  if (err) return <div className="spinner">离散度数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载离散度数据中…</div>;
+  if (err) return <div className="tv-spinner">离散度数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载离散度数据中…</div>;
 
   const dispLine = toLine(data.dispersion_series);
   const band = (key) => (data.disp_pcts?.[key] == null ? []
@@ -106,14 +106,14 @@ export default function DispersionTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         截面离散度 / 选股环境（{data.n_names} 只标的，{data.n_days} 个交易日，滚动 {win} 日）。回答「<b>这是不是选股环境</b>」。
         高离散=收益分化（选股空间大）；低离散=联动趋同（锁步）。恒等式：<b>mean(r²) = m² + d²</b>（市场共同 + 截面方差）。
       </div>
 
       <RegimeBanner label={reg.label} tone={reg.tone} desc={reg.desc} />
 
-      <div className="stats">
+      <div className="tv-stats">
         <Stat label="截面离散度" value={disp2(data.dispersion)}
           tone={dp != null ? (dp >= 0.67 ? "pos" : dp < 0.33 ? "neg" : "") : ""}
           sub={`全历史 ${pct0(data.dispersion_pctile)} 分位`} />
@@ -157,7 +157,7 @@ export default function DispersionTab({ mk = "us" }) {
               { data: nexusLine.disp, color: "#42a5f5", lineWidth: 2 },
               { data: nexusLine.absret, color: "#ffa726", lineWidth: 1.5 },
             ]} height={210} />
-          ) : <div className="muted" style={{ fontSize: 11 }}>数据不足</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 11 }}>数据不足</div>}
         </ChartCard>
 
         <ChartCard title="截面：最特异 vs 最平静标的（全历史单因子特异波动）"
@@ -169,12 +169,12 @@ export default function DispersionTab({ mk = "us" }) {
         </ChartCard>
       </div>
 
-      <div className="card" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
+      <div className="tv-card" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
         <b>离散度窗口</b>
         <select value={win} onChange={(e) => setWin(+e.target.value)}>
           {WINDOW_OPTS.map((w) => <option key={w} value={w}>{w} 日</option>)}
         </select>
-        <span className="muted" style={{ fontSize: 11 }}>
+        <span className="tv-muted" style={{ fontSize: 11 }}>
           离散度 = 逐日各标的收益的横截面标准差的滚动均值。共同份额 {shr0(data.common_share)}：越低越「个股特异主导」（选股环境）。
         </span>
       </div>

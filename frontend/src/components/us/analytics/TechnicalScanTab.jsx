@@ -129,7 +129,7 @@ export default function TechnicalScanTab({ mk = "us" }) {
   return (
     <div>
       <div className="toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-        <span className="muted" style={{ fontSize: 12 }}>筛选:</span>
+        <span className="tv-muted" style={{ fontSize: 12 }}>筛选:</span>
         {PRESETS.map((p) => (
           <button key={p.key} type="button" data-preset={p.key} title={p.title}
             className={preset === p.key ? "active" : ""}
@@ -141,7 +141,7 @@ export default function TechnicalScanTab({ mk = "us" }) {
         {hasFilter && (
           <button type="button" onClick={() => { setPreset(null); setTierFilter(null); setSignalFilter(null); }}>清除</button>
         )}
-        <label className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+        <label className="tv-muted" style={{ fontSize: 12, marginLeft: "auto" }}>
           前
           <select value={String(topN)} onChange={(e) => setTopN(e.target.value === "all" ? null : Number(e.target.value))} style={{ margin: "0 6px" }}>
             <option value="20">20</option>
@@ -153,23 +153,23 @@ export default function TechnicalScanTab({ mk = "us" }) {
         </label>
       </div>
 
-      <div className="card" data-tech-overview>
-        <h3>技术信号扫描 <span className="muted">截面 {tradeDate || "—"} · 点强弱档/信号过滤</span></h3>
+      <div className="tv-card" data-tech-overview>
+        <h3>技术信号扫描 <span className="tv-muted">截面 {tradeDate || "—"} · 点强弱档/信号过滤</span></h3>
         <TierTiles tiers={TECH_TIERS} counts={tierCounts} total={rows.length}
           active={tierFilter} onToggle={setTierFilter} subtitles={{ strong: TECH_TIERS[0].sub, neutral: TECH_TIERS[1].sub, weak: TECH_TIERS[2].sub }} />
         <ScoreHistogram scores={augmented.map((r) => r._score)} posEnd />
-        <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-          顺势 <span className="pos">{withTrend}</span> · 逆势 <span className="neg">{counterTrend}</span>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>
+          顺势 <span className="tv-pos">{withTrend}</span> · 逆势 <span className="tv-neg">{counterTrend}</span>
           · 全市场中位技术分 {medScore != null ? medScore.toFixed(1) : "—"}
           {signalFilter ? <> · 已按信号过滤 · <b style={{ color: "#f5a623" }}>{SIGNALS.find((s) => s.key === signalFilter)?.label}</b> 点标签取消</> : " · 点下方信号标签过滤"}
         </div>
       </div>
 
-      <div className="card" data-signal-tally>
-        <h3>全市场信号触发 <span className="muted">绿=看涨 红=看跌 琥珀=中性(收口) · 点过滤</span></h3>
+      <div className="tv-card" data-signal-tally>
+        <h3>全市场信号触发 <span className="tv-muted">绿=看涨 红=看跌 琥珀=中性(收口) · 点过滤</span></h3>
         {FAMILY_ORDER.map((fam) => (
           <div key={fam} style={{ marginBottom: 8 }}>
-            <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{FAMILY_LABEL[fam]}</div>
+            <div className="tv-muted" style={{ fontSize: 11, marginBottom: 4 }}>{FAMILY_LABEL[fam]}</div>
             <ChipFilter
               items={tallyByFamily[fam].map((s) => ({ key: s.key, label: s.label, tone: DIR_TONE[s.dir], title: s.note, count: s.count }))}
               activeKey={signalFilter}
@@ -179,9 +179,9 @@ export default function TechnicalScanTab({ mk = "us" }) {
         ))}
       </div>
 
-      <div className="card" data-tech-table>
+      <div className="tv-card" data-tech-table>
         <h3>技术排名 · 点行跳个股页{hasFilter ? ` · 已筛 ${filtered.length}/${rows.length}` : ""}</h3>
-        {error ? <div className="muted" style={{ padding: 12 }}>加载失败：{error}</div>
+        {error ? <div className="tv-muted" style={{ padding: 12 }}>加载失败：{error}</div>
           : loaded ? (shown.length ? (
             <div className="scroll" style={{ maxHeight: 460 }}>
               <table className="data">
@@ -199,7 +199,7 @@ export default function TechnicalScanTab({ mk = "us" }) {
                   {shown.map((r) => (
                     <tr key={r.symbol} data-row={r.symbol} onClick={() => navigate(`/${mk}/${r.symbol}`)}>
                       <td><span style={{ fontWeight: 700 }}>{r.symbol}</span></td>
-                      <td className="muted" style={{ textAlign: "left" }}>{r.name}</td>
+                      <td className="tv-muted" style={{ textAlign: "left" }}>{r.name}</td>
                       {COLS.filter((c) => !["symbol", "name"].includes(c.key)).map((c) => (
                         <td key={c.key} className={cellCls(c.key, r[c.key])} style={{ textAlign: "right" }}>
                           {c.key === "_flags"
@@ -212,8 +212,8 @@ export default function TechnicalScanTab({ mk = "us" }) {
                 </tbody>
               </table>
             </div>
-          ) : <div className="muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
-          : <div className="spinner">加载中…</div>}
+          ) : <div className="tv-muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
+          : <div className="tv-spinner">加载中…</div>}
       </div>
     </div>
   );

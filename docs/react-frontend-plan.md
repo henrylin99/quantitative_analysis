@@ -201,3 +201,35 @@ cd frontend && npm install && npm run dev   # 127.0.0.1:5173，/api 代理到 50
 - AI 工作台 SSE 流式回复 + 工具调用 + markdown 表格 + 会话持久化 ✓；text2sql 查询（解析/SQL/20 行结果）✓
 - 股票列表「详情」内链跳转个股详情 ✓；技术分析回归（图表/统计/表格/内链）✓
 - `tsc -b` 0 错误、`vite build` 通过 ✓
+
+## 四期：高密度终端重构（P0–P4，2026-12-12）
+
+设计方案见 `docs/plans/2026-12-12-frontend-terminal-redesign-design.md`（该目录被 gitignore，文档不入库）。
+
+### 与本计划（前三期）的偏差
+
+| 原计划 | 实际落地 | 原因 |
+|---|---|---|
+| 以 Bootstrap 5 作为基础样式层做视觉统一 | **完全摘除 Bootstrap**：样式 import、npm 依赖、`--bs-*` 桥接变量、旧类名规则全部删除 | Bootstrap reboot 的 `box-sizing` 与工具类与终端密度口径冲突（行高 +1px、`py-*` 需 `!important` 压制）；不摘除就无法让 `qt-*` 体系独立演进 |
+| 控件沿用 `btn / panel / form-control / table` 等类名 | 统一 `qt-*` 词汇（`qt-btn / qt-panel / qt-input / qt-table / qt-chip`），旧类名 token 化后整段删除 | 旧类名与 Bootstrap 强耦合；迁移期先 token 化兜底，P4 收口删除 |
+| 页面头部沿用 `page-head` 块 | 统一 `<PageShell title subtitle actions>` + `components/qt/*`（Panel / DataTable / Toolbar / KpiStrip / PageStatus / States） | 终端页头需要 subtitle / kpi / status 三段结构，块式头部承载不了 |
+| 状态提示用 emoji 映射表 | `components/qt/States.tsx` 直传 LucideIcon，空态 / 错误态 / 骨架 / 降级提示统一 | emoji 在深浅主题下不可控，也和等宽数字排版冲突；旧 `StateViews.tsx` 已删除 |
+| 侧栏 11 组 61 项平铺 | 6 组手风琴（可展开可折叠）+ ⌘K 命令面板覆盖全部入口 | 终端默认只露少量入口，其余靠检索；手风琴分组可折叠是本轮修复的缺陷 |
+| 美股页面沿用旧版 CSS | `us-tv.css` 全面消费 `--qt-*` token；作用域类改 `tv-*` 前缀 | 美股涨跌色与 A 股相反，需要 `--qt-us-up/--qt-us-down`；`tv-*` 前缀避免蹭全局同名类 |
+
+### 落地结果
+
+- 62 条路由（51 个 TSX + 10 个 JS 页面 + 壳层）全部接入高密度终端模板；`app/` 下 Flask/Jinja 旧站点**一行未改**。
+- 新增结构性合约 5 个文件、marker 2 个（`module_frontend_design` / `module_frontend_pages`，均已进 CI module-gates 矩阵）。
+- P4 收口后：Bootstrap 引用 0、`--bs-*` 0、旧类名规则 0、迁移期 `!important` 0；`theme.css` 由 2549 行降到 2222 行。
+- 数值记录见 `acceptance/milestones.md` 的 M5（前端 P0–P2）/ M6（前端 P3）/ M7（前端 P4）三章。
+
+### 验收命令
+
+```bash
+pytest -m module_frontend_design -q     # 设计系统 + P4 收口门禁
+pytest -m module_frontend_pages -q      # 页面迁移门禁
+pytest tests/ui -q                      # 前端合约
+pytest -q                               # 全量
+cd frontend && npx tsc --noEmit -p tsconfig.json && npm run build
+```

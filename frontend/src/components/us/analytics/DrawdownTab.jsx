@@ -37,10 +37,10 @@ function regime(stats) {
 
 function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
@@ -76,8 +76,8 @@ export default function DrawdownTab({ mk = "us" }) {
   const symInfo = data?.symbol_info;
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="card neg" style={{ fontSize: 13 }}>回撤数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载回撤数据中…</div>;
+  if (err) return <div className="tv-card tv-neg" style={{ fontSize: 13 }}>回撤数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载回撤数据中…</div>;
 
   const mktUnder = toLine(data.underwater_series);
   const rollingMaxDd = toLine(data.rolling_maxdd_series);
@@ -96,7 +96,7 @@ export default function DrawdownTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         回撤与路径风险（{data.n_stocks} 只标的，{data.n_days} 个交易日）。回答「<b>价格从高点回落多深、滞留水下多久</b>」。
         回撤取决于收益的「顺序」（路径依赖）——两只波动率与偏度都相同的股票，回撤可以截然不同。
         最大回撤 ≥ 当前回撤（今天不会比历史最坏更坏）。
@@ -104,10 +104,10 @@ export default function DrawdownTab({ mk = "us" }) {
 
       <div className={`card ${reg.tone}`} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <div style={{ fontSize: 26, fontWeight: 700 }} className={reg.tone}>{reg.label}</div>
-        <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
+        <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
       </div>
 
-      <div className="stats" style={{ flexWrap: "wrap" }}>
+      <div className="tv-stats" style={{ flexWrap: "wrap" }}>
         <Stat label="市场当前回撤" value={depthPct(data.current_dd)} tone="neg" sub="等权指数距最近高点" />
         <Stat label="市场最大回撤" value={depthPct(data.max_dd)} tone="neg" sub={data.max_dd_date || "历史最深"} />
         <Stat label="水下时间" value={pct1(data.underwater_pct)} tone="neg" sub="低于峰值占比" />
@@ -116,23 +116,23 @@ export default function DrawdownTab({ mk = "us" }) {
         <Stat label="仍水下" value={nUnderwater} tone="neg" sub="只标的" />
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>市场水下曲线（等权指数相对自身历史高点，恒 ≤ 0）</h3>
         <LineChart data={mktUnder} color="#ef5350" height={200} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           0 线=创新高，谷底即历史最大回撤——路径风险的全貌：跌多深、在水下滞留多久。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>市场滚动最大回撤（63 日窗口，正数=幅度）</h3>
         <LineChart data={rollingMaxDd} color="#fb8c00" height={180} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           每个时点上过去 63 日窗口内的最深峰谷跌幅。高=近期出现急跌；趋降=市场修复中。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>
           个股水下曲线 ·
           <select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={{ marginLeft: 8 }}>
@@ -145,17 +145,17 @@ export default function DrawdownTab({ mk = "us" }) {
               { data: toLine(symInfo.underwater_series), color: "#ef5350", lineWidth: 2 },
               { data: toLine(symInfo.mkt_underwater_series), color: "#4f93e7", lineWidth: 1.5 },
             ]} height={200} />
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
               红 = 该标的相对自身历史高点的回撤；蓝 = 市场水下曲线。红更深/更久 = 路径风险高于市场。
             </div>
           </>
-        ) : <div className="muted" style={{ fontSize: 12 }}>该标的无回撤序列。</div>}
+        ) : <div className="tv-muted" style={{ fontSize: 12 }}>该标的无回撤序列。</div>}
       </div>
 
       {symInfo && (
-        <div className="card" style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="tv-card" style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }}>
           <b style={{ fontSize: 16 }}>{symInfo.symbol}</b>
-          <span className="muted">{symInfo.name}</span>
+          <span className="tv-muted">{symInfo.name}</span>
           <Stat label="最大回撤" value={depthPct(symInfo.max_dd)} tone="neg" sub={symInfo.max_dd_date || ""} />
           <Stat label="当前回撤" value={depthPct(symInfo.current_dd)} tone="neg" />
           <Stat label="水下时间" value={pct1(symInfo.underwater_pct)} />
@@ -165,33 +165,33 @@ export default function DrawdownTab({ mk = "us" }) {
         </div>
       )}
 
-      <div className="card">
+      <div className="tv-card">
         <h3>最深回撤 Top 5 / 最接近新高 Top 5</h3>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
           <div>
-            <div className="neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 最深回撤（点击查看水下曲线）</div>
+            <div className="tv-neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 最深回撤（点击查看水下曲线）</div>
             {deepest.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                 onClick={() => setSymbol(r.symbol)}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-                <span className="neg">{depthPct(r.max_dd)}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+                <span className="tv-neg">{depthPct(r.max_dd)}</span>
               </div>
             ))}
           </div>
           <div>
-            <div className="pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 最接近新高</div>
+            <div className="tv-pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 最接近新高</div>
             {atHigh.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                 onClick={() => setSymbol(r.symbol)}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-                <span className="pos">{depthPct(r.current_dd)}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+                <span className="tv-pos">{depthPct(r.current_dd)}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全池回撤排名 · 按最大回撤降序</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -209,14 +209,14 @@ export default function DrawdownTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
-                  <td className="neg">{depthPct(r.max_dd)}</td>
-                  <td className="neg">{depthPct(r.current_dd)}</td>
+                  <td className="tv-muted">{r.name}</td>
+                  <td className="tv-neg">{depthPct(r.max_dd)}</td>
+                  <td className="tv-neg">{depthPct(r.current_dd)}</td>
                   <td>{pct1(r.underwater_pct)}</td>
                   <td>{days(r.longest_dd_days)}</td>
-                  <td className="muted">{r.max_dd_date || "—"}</td>
+                  <td className="tv-muted">{r.max_dd_date || "—"}</td>
                   <td className={r.recovered ? "pos" : "neg"}>{yesno(r.recovered)}</td>
                 </tr>
               ))}

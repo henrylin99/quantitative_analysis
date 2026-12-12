@@ -79,36 +79,36 @@ export function DataInitPanel() {
   const running = status?.running ?? false
 
   const statusBadge = (s: DataInitStep) => {
-    if (s.status === 'success') return <span className="chip" style={{ color: '#34d399' }}>✓ 完成</span>
-    if (s.status === 'running') return <span className="chip" style={{ color: '#fbbf24' }}>⟳ 进行中</span>
-    if (s.status === 'queued' || s.status === 'pending') return <span className="chip">排队</span>
-    if (s.status === 'skipped') return <span className="chip" style={{ color: '#93c5fd' }}>⤿ 已存在，跳过</span>
-    if (s.status === 'cancelled') return <span className="chip" style={{ color: '#fbbf24' }}>⊘ 已中断</span>
-    if (s.status === 'failed' || s.status === 'error') return <span className="chip" style={{ color: '#f87171' }}>✕ 失败</span>
-    return <span className="chip">{s.status}</span>
+    if (s.status === 'success') return <span className="qt-chip" style={{ color: '#34d399' }}>✓ 完成</span>
+    if (s.status === 'running') return <span className="qt-chip" style={{ color: '#fbbf24' }}>⟳ 进行中</span>
+    if (s.status === 'queued' || s.status === 'pending') return <span className="qt-chip">排队</span>
+    if (s.status === 'skipped') return <span className="qt-chip" style={{ color: '#93c5fd' }}>⤿ 已存在，跳过</span>
+    if (s.status === 'cancelled') return <span className="qt-chip" style={{ color: '#fbbf24' }}>⊘ 已中断</span>
+    if (s.status === 'failed' || s.status === 'error') return <span className="qt-chip" style={{ color: '#f87171' }}>✕ 失败</span>
+    return <span className="qt-chip">{s.status}</span>
   }
 
   return (
-    <div className="panel">
-      <div className="panel-head">
-        <h6 className="panel-title">
+    <div className="qt-panel">
+      <div className="qt-panel-head">
+        <h6 className="qt-panel-title">
           <span className="kicker" />
           数据初始化
-          {running && <span className="chip" style={{ color: '#fbbf24' }}>运行中</span>}
+          {running && <span className="qt-chip" style={{ color: '#fbbf24' }}>运行中</span>}
           {record && !running && (
-            <span className="chip" style={{ color: record.ok ? '#34d399' : '#f87171' }}>
+            <span className="qt-chip" style={{ color: record.ok ? '#34d399' : '#f87171' }}>
               {record.ok ? '✓ 已完成' : '✕ 未完成'}
             </span>
           )}
         </h6>
       </div>
-      <div className="panel-body d-flex flex-column gap-2">
+      <div className="qt-panel-body qt-flex qt-flex-col gap-2">
         <div style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>
           新项目从零建库：按阶段串行下载并派生（元数据 → 日频行情 → 宽表/分区 → 财务三表 → 因子）。
           已存在的数据自动跳过，只补缺失部分（中断后重跑即续传）。
         </div>
 
-        <div className="d-flex align-items-center gap-2" style={{ fontSize: 12.5 }}>
+        <div className="qt-flex align-items-center gap-2" style={{ fontSize: 12.5 }}>
           <label>
             Tushare 年数
             <input
@@ -136,7 +136,7 @@ export function DataInitPanel() {
             />
           </label>
           <button
-            className="btn btn-primary btn-sm"
+            className="qt-btn primary qt-btn-sm"
             onClick={start}
             disabled={running || starting}
             title="启动后可在下方查看每步进度；整链可能耗时数十分钟"
@@ -145,7 +145,7 @@ export function DataInitPanel() {
           </button>
           {running && (
             <button
-              className="btn btn-outline-primary btn-sm"
+              className="qt-btn qt-btn-sm"
               onClick={cancel}
               disabled={cancelling}
               title="中断：当前步骤跑完后停止（不硬杀正在下载的作业，防写坏数据分区）"
@@ -177,11 +177,11 @@ export function DataInitPanel() {
                 />
               </div>
             )}
-            <div className="d-flex flex-column gap-1" style={{ maxHeight: 360, overflowY: 'auto' }}>
+            <div className="qt-flex qt-flex-col gap-1" style={{ maxHeight: 360, overflowY: 'auto' }}>
               {steps.map((s) => (
                 <div
                   key={s.index}
-                  className="p-2 rounded d-flex align-items-center gap-2"
+                  className="p-2 rounded qt-flex align-items-center gap-2"
                   style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', fontSize: 12.5 }}
                 >
                   <span style={{ flex: 1, minWidth: 0 }}>

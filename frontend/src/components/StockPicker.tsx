@@ -96,9 +96,9 @@ export default function StockPicker({
 
   if (value) {
     return (
-      <div className="d-flex align-items-center gap-2">
-        <span className="chip">{name ? `${name} · ${value}` : value}</span>
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClear}>
+      <div className="qt-flex align-items-center gap-2">
+        <span className="qt-chip">{name ? `${name} · ${value}` : value}</span>
+        <button type="button" className="qt-btn qt-btn-sm" onClick={onClear}>
           更换
         </button>
       </div>
@@ -109,7 +109,7 @@ export default function StockPicker({
     <div ref={boxRef} style={{ position: 'relative' }}>
       <input
         type="text"
-        className="form-control"
+        className="qt-input"
         value={query}
         placeholder="代码或名称，如 600519 / 贵州茅台"
         autoComplete="off"

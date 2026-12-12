@@ -146,7 +146,7 @@ export default function ScatterChart({ points = [], curve = [], xLabel = "", yLa
           className="scatter-tip"
           style={{ left: Math.min(hover.px + 8, hover.w - 110), top: Math.max(hover.py - 36, 0) }}
         >
-          <b>{hover.symbol}</b> <span className="muted">{xLabel} {p2(hover.x)} · {yLabel} {p2(hover.y)}</span>
+          <b>{hover.symbol}</b> <span className="tv-muted">{xLabel} {p2(hover.x)} · {yLabel} {p2(hover.y)}</span>
         </div>
       )}
     </div>

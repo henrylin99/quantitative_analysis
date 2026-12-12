@@ -16,8 +16,9 @@ import {
   type PromotionRow,
 } from '../api/market'
 import { StockLink } from '../components/stock/StockLink'
-import { Badge, Card, Delta, EmptyState, KpiCell, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
+import { Badge, Card, Delta, EmptyState, KpiCell, SectionTitle, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
+import { PageShell } from '../components/qt/PageShell'
 
 function yi(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return '--'
@@ -236,7 +237,7 @@ function UpPoolTable({ items }: { items: LimitUpStock[] }) {
             </td>
             <td className="px-3 py-1.5">
               <StockLink code={row.ts_code} name={row.name} />
-              {row.is_st ? <span className="ml-1 text-2xs text-danger">ST</span> : null}
+              {row.is_st ? <span className="ml-1 text-2xs qt-text-danger">ST</span> : null}
               {row.is_new ? <span className="ml-1 text-2xs text-accent">新</span> : null}
             </td>
             <td className="num px-3 py-1.5 text-right">{row.last_price ?? '--'}</td>
@@ -313,7 +314,7 @@ function BreakPoolTable({ items }: { items: LimitBreakStock[] }) {
             <td className="px-3 py-1.5 text-right">
               <Delta value={row.pct_chg} />
             </td>
-            <td className="num px-3 py-1.5 text-right text-warning">{row.open_times ?? '--'}</td>
+            <td className="num px-3 py-1.5 text-right qt-text-warn">{row.open_times ?? '--'}</td>
             <td className="num px-3 py-1.5 text-right text-fg-secondary">
               {row.turnover_ratio_pct != null ? `${row.turnover_ratio_pct.toFixed(2)}%` : '--'}
             </td>
@@ -412,15 +413,14 @@ export default function LimitUpLadderPage() {
   const activeDate = up?.date ?? down?.date ?? broke?.date
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="连板天梯"
-        subtitle={
+    <PageShell
+      title="连板天梯"
+      subtitle={
           activeDate
             ? `数据日期 ${activeDate} · 扶摇特色数据${upQuery.data?.stale ? '（降级缓存）' : ''}`
             : '扶摇涨停池/跌停池/炸板池 · 60s 自动刷新'
         }
-        right={
+      actions={
           <div className="flex items-center gap-1.5">
             <input
               type="date"
@@ -443,7 +443,8 @@ export default function LimitUpLadderPage() {
             </button>
           </div>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       <div className="space-y-1.5 p-1.5">
         {/* KPI 行 */}
@@ -565,6 +566,6 @@ export default function LimitUpLadderPage() {
           )}
         </Card>
       </div>
-    </div>
+    </PageShell>
   )
 }

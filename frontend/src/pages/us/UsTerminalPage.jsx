@@ -666,7 +666,7 @@ export default function UsTerminalPage() {
             <button key={c.key} className={chartType === c.key ? "active" : ""} onClick={() => setChartType(c.key)}>{c.label}</button>
           ))}
         </div>
-        <span className="muted">{meta?.name}</span>
+        <span className="tv-muted">{meta?.name}</span>
         <div className="group">
           {TFS.map((t) => (
             <button key={t.key} className={tf === t.key ? "active" : ""} onClick={() => setTf(t.key)}>
@@ -725,7 +725,7 @@ export default function UsTerminalPage() {
           <button onClick={addCompare} title="添加对比标的">+</button>
         </div>
         {compareSyms.map((c, i) => (
-          <span key={c.symbol} className="chip" style={{ borderColor: ["#ba68c8", "#4db6ac", "#ff8a65"][i % 3] }}>
+          <span key={c.symbol} className="tv-chip" style={{ borderColor: ["#ba68c8", "#4db6ac", "#ff8a65"][i % 3] }}>
             <i style={{ background: ["#ba68c8", "#4db6ac", "#ff8a65"][i % 3] }} />{c.symbol}
             <button onClick={() => setCompareSyms((prev) => prev.filter((x) => x.symbol !== c.symbol))}>×</button>
           </span>
@@ -734,16 +734,16 @@ export default function UsTerminalPage() {
           <span style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums" }}>
             {symbol} <b>${last.close?.toFixed(2)}</b>{" "}
             <span className={change >= 0 ? "pos" : "neg"}>{change >= 0 ? "+" : ""}{change?.toFixed(2)}%</span>
-            <span className="muted"> · {chartBars.length} bars{replay && " (回放)"}</span>
+            <span className="tv-muted"> · {chartBars.length} bars{replay && " (回放)"}</span>
           </span>
         )}
       </div>
 
       {favs.length > 0 && (
         <div className="toolbar" style={{ flexWrap: "wrap", gap: 6, padding: "4px 10px", fontSize: 12 }}>
-          <span className="muted">自选({favs.length}):</span>
+          <span className="tv-muted">自选({favs.length}):</span>
           {favs.map((s) => (
-            <span key={s} className="chip" data-fav={s} style={{ borderColor: s === symbol ? "#ff9800" : "rgba(255,152,0,0.4)" }}>
+            <span key={s} className="tv-chip" data-fav={s} style={{ borderColor: s === symbol ? "#ff9800" : "rgba(255,152,0,0.4)" }}>
               <i style={{ background: "#ffd166" }} />
               <button onClick={() => pickSymbol(s)} style={{ background: "none", border: "none", color: s === symbol ? "#ff9800" : "#cdd6e0", cursor: "pointer", padding: 0, fontWeight: s === symbol ? 700 : 400 }}>{s}</button>
               <button onClick={() => removeFav(s)} title="移除" style={{ background: "none", border: "none", color: "#9aa6b2", cursor: "pointer", padding: 0, fontSize: 14, lineHeight: 1 }}>×</button>
@@ -763,7 +763,7 @@ export default function UsTerminalPage() {
           <select value={replaySpeed} onChange={(e) => setReplaySpeed(+e.target.value)}>
             {REPLAY_SPEEDS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
-          <span className="muted" style={{ fontVariantNumeric: "tabular-nums" }}>
+          <span className="tv-muted" style={{ fontVariantNumeric: "tabular-nums" }}>
             {replayIdx} / {bars.length}{last && <> · {new Date(last.time * 1000).toISOString().slice(0, 10)}</>}
           </span>
         </div>
@@ -771,7 +771,7 @@ export default function UsTerminalPage() {
 
       {showMA && !loading && (
         <div className="params-row">
-          <span className="muted">均线</span>
+          <span className="tv-muted">均线</span>
           <div className="group">
             <button className={maType === "sma" ? "active" : ""} onClick={() => setMaType("sma")}>SMA</button>
             <button className={maType === "ema" ? "active" : ""} onClick={() => setMaType("ema")}>EMA</button>
@@ -786,9 +786,9 @@ export default function UsTerminalPage() {
       )}
 
       {loading ? (
-        <div className="spinner">加载中…</div>
+        <div className="tv-spinner">加载中…</div>
       ) : bars.length ? (
-        <div className="card">
+        <div className="tv-card">
           <CandleChart
             bars={displayBars}
             patterns={chartPatterns}
@@ -811,7 +811,7 @@ export default function UsTerminalPage() {
             pendingRect={(drawTool === "rect" && pending) || null}
             divergence={showDiv ? divInfo.events : []}
           />
-          <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+          <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
             {showMA && maPeriods.map((p, k) => (
               <span key={k} style={{ color: ["#ffd166", "#4f93e7", "#c792ea"][k] }}>●{maType.toUpperCase()}{p}</span>
             ))}&nbsp;
@@ -841,28 +841,28 @@ export default function UsTerminalPage() {
             {showIchi && ichiInfo && <span data-ichi={ichiInfo.kijun.length}>&nbsp;&nbsp;<span style={{ color: "#ef5350" }}>●转换(9)</span> <span style={{ color: "#4f93e7" }}>●基准(26)</span> <span style={{ color: "#26a69a" }}>●先行A</span> <span style={{ color: "#c792ea" }}>●先行B(52)</span> 一目均衡(云=先行A/B 之间,价格在云上=多头)</span>}
             {showDiv && <span>&nbsp;&nbsp;<span style={{ color: "#26a69a" }}>— 看涨背离</span> <span style={{ color: "#ef5350" }}>— 看跌背离</span> ({divOsc === "macd" ? "MACD柱" : "RSI"})</span>}
             {(userLines.length > 0 || trendlines.length > 0 || measures.length > 0 || rects.length > 0) && <span style={{ color: "#ff9800" }}>&nbsp;&nbsp;---手动({userLines.length + trendlines.length + measures.length + rects.length})</span>}
-            {drawMode && <span className="muted">&nbsp;&nbsp;{drawTool === "hline" ? "点击添加/移除水平价位线" : drawTool === "trend" ? "点击两点绘制趋势线" : drawTool === "rect" ? "点击两点框选区域(支撑/阻力带)" : "点击两点测距(Δ价/Δ%/根数)"}{pending && " (再点一点成线)"}</span>}
+            {drawMode && <span className="tv-muted">&nbsp;&nbsp;{drawTool === "hline" ? "点击添加/移除水平价位线" : drawTool === "trend" ? "点击两点绘制趋势线" : drawTool === "rect" ? "点击两点框选区域(支撑/阻力带)" : "点击两点测距(Δ价/Δ%/根数)"}{pending && " (再点一点成线)"}</span>}
             {!showMA && !showBB && !showDC && !showMACD && !showStoch && !showRSI && !showMFI && !showCCI && !showADX && !showIchi && !showPSAR && !showST && !showSR && !showFib && !showFibExt && !showVP && !showVWAP && !showDiv && userLines.length === 0 && trendlines.length === 0 && measures.length === 0 && rects.length === 0 && <span>{heikin ? "平均K(Heikin-Ashi 平滑) · " : ""}纯 K 线 · 勾选上方指标叠加</span>}
             {heikin && <span style={{ color: "#ff9800" }}>&nbsp;&nbsp;●平均K(显示已平滑,指标仍按原始价)</span>}
           </div>
           {rangeStats && (
-            <div className="stats" style={{ marginTop: 8 }}>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>区间涨幅</div><div className={rangeStats.periodRet >= 0 ? "pos" : "neg"} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(rangeStats.periodRet * 100).toFixed(2)}%</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>年化波动</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(rangeStats.annVol * 100).toFixed(1)}%</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>区间最高</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>${rangeStats.high.toFixed(2)}</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>区间最低</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>${rangeStats.low.toFixed(2)}</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>日均量</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(rangeStats.avgVol / 1e6).toFixed(2)}M</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>窗口</div><div className="muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rangeStats.n} 根</div></div>
+            <div className="tv-stats" style={{ marginTop: 8 }}>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>区间涨幅</div><div className={rangeStats.periodRet >= 0 ? "pos" : "neg"} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(rangeStats.periodRet * 100).toFixed(2)}%</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>年化波动</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(rangeStats.annVol * 100).toFixed(1)}%</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>区间最高</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>${rangeStats.high.toFixed(2)}</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>区间最低</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>${rangeStats.low.toFixed(2)}</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>日均量</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(rangeStats.avgVol / 1e6).toFixed(2)}M</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>窗口</div><div className="tv-muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rangeStats.n} 根</div></div>
             </div>
           )}
         </div>
       ) : (
-        <div className="muted">该标的无历史数据（雅虎财经离线快照可能尚未覆盖）。</div>
+        <div className="tv-muted">该标的无历史数据（雅虎财经离线快照可能尚未覆盖）。</div>
       )}
 
       {showPos && (
-        <div className="card">
-          <h3>持仓模拟(做多) · <span className="muted">入场/止损/止盈价位线 + 风险回报</span></h3>
+        <div className="tv-card">
+          <h3>持仓模拟(做多) · <span className="tv-muted">入场/止损/止盈价位线 + 风险回报</span></h3>
           <div className="params-row">
             <label>入场 <input type="number" value={posEntry} onChange={(e) => setPosEntry(e.target.value)} style={{ width: 80 }} /></label>
             <label>止损 <input type="number" value={posStop} onChange={(e) => setPosStop(e.target.value)} style={{ width: 80 }} /></label>
@@ -871,32 +871,32 @@ export default function UsTerminalPage() {
           </div>
           {posAtrVal != null && (
             <div className="params-row" style={{ marginTop: 6 }}>
-              <span className="muted">ATR(14) <b data-pos-atr={posAtrVal} style={{ color: "#e0e6ed" }}>{posAtrVal.toFixed(2)}</b></span>
+              <span className="tv-muted">ATR(14) <b data-pos-atr={posAtrVal} style={{ color: "#e0e6ed" }}>{posAtrVal.toFixed(2)}</b></span>
               <label>倍数 <input type="number" step="0.1" min={0.1} value={posAtrMult} onChange={(e) => setPosAtrMult(+e.target.value || 1.5)} style={{ width: 52 }} /></label>
               <button onClick={() => { const e = +posEntry; if (e > 0 && Number.isFinite(e)) setPosStop((e - posAtrMult * posAtrVal).toFixed(2)); }} title={`止损 = 入场 − ${posAtrMult}×ATR(波动止损)`}>用 {posAtrMult}×ATR 设止损</button>
               <label style={{ marginLeft: "auto" }}>风险$ <input type="number" min={0} value={posRisk} data-pos-risk onChange={(e) => setPosRisk(e.target.value)} style={{ width: 90 }} placeholder="按止损定仓" /></label>
               {sizing != null && sizing > 0 ? (
                 <span>建议 <b data-pos-suggest={sizing} style={{ color: "#e0e6ed" }}>{sizing.toLocaleString()}</b> 股 <button onClick={() => setPosQty(sizing)}>应用</button></span>
-              ) : <span className="muted">填风险$ → 按入场/止损算股数</span>}
+              ) : <span className="tv-muted">填风险$ → 按入场/止损算股数</span>}
             </div>
           )}
           {posCalc ? (
-            <div className="stats" style={{ marginTop: 8 }}>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>风险回报</div><div className={posCalc.rr >= 2 ? "pos" : posCalc.rr < 1 ? "neg" : ""} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{posCalc.rr != null ? posCalc.rr.toFixed(2) + "R" : "—"}</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>止损亏损</div><div className="neg" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(posCalc.lossPct * 100).toFixed(2)}% · ${posCalc.risk$.toFixed(0)}</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>止盈盈利</div><div className="pos" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>+{(posCalc.gainPct * 100).toFixed(2)}% · ${posCalc.reward$.toFixed(0)}</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>名义价值</div><div className="muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>${(posCalc.e * posCalc.q).toFixed(0)}</div></div>
+            <div className="tv-stats" style={{ marginTop: 8 }}>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>风险回报</div><div className={posCalc.rr >= 2 ? "pos" : posCalc.rr < 1 ? "neg" : ""} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{posCalc.rr != null ? posCalc.rr.toFixed(2) + "R" : "—"}</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>止损亏损</div><div className="tv-neg" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(posCalc.lossPct * 100).toFixed(2)}% · ${posCalc.risk$.toFixed(0)}</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>止盈盈利</div><div className="tv-pos" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>+{(posCalc.gainPct * 100).toFixed(2)}% · ${posCalc.reward$.toFixed(0)}</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>名义价值</div><div className="tv-muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>${(posCalc.e * posCalc.q).toFixed(0)}</div></div>
             </div>
           ) : (
-            <div className="muted" style={{ marginTop: 8 }}>输入入场/止损/止盈价位以计算风险回报。</div>
+            <div className="tv-muted" style={{ marginTop: 8 }}>输入入场/止损/止盈价位以计算风险回报。</div>
           )}
         </div>
       )}
 
       {rating && (
-        <div className="card">
+        <div className="tv-card">
           <h3>技术信号雷达 · <span style={{ color: ratingColor(rating.score) }}>{ratingLabel(rating.score)}</span>
-            <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}> · 综合 {rating.score.toFixed(2)} · 买 {rating.buy} / 中 {rating.neutral} / 卖 {rating.sell}</span>
+            <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}> · 综合 {rating.score.toFixed(2)} · 买 {rating.buy} / 中 {rating.neutral} / 卖 {rating.sell}</span>
           </h3>
           <div style={{ position: "relative", height: 12, borderRadius: 6, background: "linear-gradient(90deg,#ef5350,#6b4a55 45%,#4a5a66 55%,#26a69a)", marginTop: 4 }}>
             <div style={{ position: "absolute", left: `calc(${((rating.score + 1) / 2) * 100}% - 2px)`, top: -3, width: 4, height: 18, background: "#fff", borderRadius: 2, boxShadow: "0 0 4px rgba(0,0,0,0.7)" }} />
@@ -911,13 +911,13 @@ export default function UsTerminalPage() {
               </span>
             ))}
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>由 MA/EMA/MACD/RSI/KDJ 各投一票(±1/0)聚合;随回放重算。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>由 MA/EMA/MACD/RSI/KDJ 各投一票(±1/0)聚合;随回放重算。</div>
         </div>
       )}
 
       {showDiv && (
-        <div className="card">
-          <h3>背离检测 · <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>价格 ↔ {divOsc === "macd" ? "MACD柱" : "RSI(14)"} · 看涨 {divInfo.bull} / 看跌 {divInfo.bear}{divInfo.latest ? ` · 最近 ${new Date(divInfo.latest.bTime * 1000).toISOString().slice(0, 10)}` : ""}</span>
+        <div className="tv-card">
+          <h3>背离检测 · <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>价格 ↔ {divOsc === "macd" ? "MACD柱" : "RSI(14)"} · 看涨 {divInfo.bull} / 看跌 {divInfo.bear}{divInfo.latest ? ` · 最近 ${new Date(divInfo.latest.bTime * 1000).toISOString().slice(0, 10)}` : ""}</span>
             <select value={divOsc} onChange={(e) => setDivOsc(e.target.value)} style={{ marginLeft: 8, maxWidth: 110 }}>
               <option value="rsi">RSI</option>
               <option value="macd">MACD柱</option>
@@ -940,15 +940,15 @@ export default function UsTerminalPage() {
               </table>
             </div>
           ) : (
-            <div className="muted" style={{ marginTop: 8 }}>该标的在当前周期无明显常规背离(价格与{divOsc === "macd" ? "MACD柱" : "RSI"}同向)。</div>
+            <div className="tv-muted" style={{ marginTop: 8 }}>该标的在当前周期无明显常规背离(价格与{divOsc === "macd" ? "MACD柱" : "RSI"}同向)。</div>
           )}
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>看涨=价格更低的低点但震荡指标更高的低点(下行动能减弱);看跌反之。摇摆点以 5/5 根窗口判定,故最近 5 根不出信号;连线与箭头画在主图上,随回放重算。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>看涨=价格更低的低点但震荡指标更高的低点(下行动能减弱);看跌反之。摇摆点以 5/5 根窗口判定,故最近 5 根不出信号;连线与箭头画在主图上,随回放重算。</div>
         </div>
       )}
 
       {showAlerts && (
-        <div className="card">
-          <h3>价格告警 · {symbol} <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 价位线虚线画在图上 · 收盘价穿越即标记已触发</span></h3>
+        <div className="tv-card">
+          <h3>价格告警 · {symbol} <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 价位线虚线画在图上 · 收盘价穿越即标记已触发</span></h3>
           <div className="toolbar" style={{ flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
             <input type="number" value={alertPrice} onChange={(e) => setAlertPrice(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") addAlert(); }}
@@ -959,7 +959,7 @@ export default function UsTerminalPage() {
             </select>
             <button onClick={addAlert}>添加告警</button>
             {last && <button onClick={() => setAlertPrice(last.close.toFixed(2))} title="用最新收盘价填充">在最新价</button>}
-            <span className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>{alertRows.filter((a) => a.crossed).length}/{alertRows.length} 已触发</span>
+            <span className="tv-muted" style={{ fontSize: 12, marginLeft: "auto" }}>{alertRows.filter((a) => a.crossed).length}/{alertRows.length} 已触发</span>
           </div>
           {alertRows.length ? (
             <div className="scroll" style={{ maxHeight: 200 }}>
@@ -978,44 +978,44 @@ export default function UsTerminalPage() {
               </table>
             </div>
           ) : (
-            <div className="muted">尚无告警。输入价位选方向后添加;虚线画在主图(绿=上穿/红=下穿),历史已收盘穿越即标记触发日期,随回放重算。</div>
+            <div className="tv-muted">尚无告警。输入价位选方向后添加;虚线画在主图(绿=上穿/红=下穿),历史已收盘穿越即标记触发日期,随回放重算。</div>
           )}
         </div>
       )}
 
       {showCP && (
-        <div className="card">
-          <h3>蜡烛形态 · {symbol} <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-            · <span className="pos">锤子 {cpInfo.hammer.length}</span> · <span className="neg">流星 {cpInfo.shootingStar.length}</span>
-            · <span className="pos">看涨吞没 {cpInfo.bullEngulf.length}</span> · <span className="neg">看跌吞没 {cpInfo.bearEngulf.length}</span>
-            · <span className="pos">三兵 {cpInfo.threeSoldiers.length}</span> · <span className="neg">三鸦 {cpInfo.threeCrows.length}</span>
-            · <span style={{ color: "#4dd0e1" }}>光头光脚 {cpInfo.marubozu.length}</span> · <span className="muted">十字 {cpInfo.doji.length}</span>
+        <div className="tv-card">
+          <h3>蜡烛形态 · {symbol} <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>
+            · <span className="tv-pos">锤子 {cpInfo.hammer.length}</span> · <span className="tv-neg">流星 {cpInfo.shootingStar.length}</span>
+            · <span className="tv-pos">看涨吞没 {cpInfo.bullEngulf.length}</span> · <span className="tv-neg">看跌吞没 {cpInfo.bearEngulf.length}</span>
+            · <span className="tv-pos">三兵 {cpInfo.threeSoldiers.length}</span> · <span className="tv-neg">三鸦 {cpInfo.threeCrows.length}</span>
+            · <span style={{ color: "#4dd0e1" }}>光头光脚 {cpInfo.marubozu.length}</span> · <span className="tv-muted">十字 {cpInfo.doji.length}</span>
           </span></h3>
-          <div className="muted" style={{ fontSize: 12 }}>单/双/三根形态,客户端由 OHLC 算(Pine 风格本地计算)。锤子=长下影·小实体(看涨)、流星=长上影·小实体(看跌)、吞没=当前实体完全包住前一根(反向)、三兵/三鸦=三连阳/阴且每根开盘在前根实体内(强反转)、光头光脚(marubozu)=实体占满整根(强动量)、十字=开收几乎相等(犹豫)。箭头画在主图(绿▲=看涨/红▼=看跌/青·橙=动量/灰●=十字),随回放重算;形态密度反映震荡程度,需结合趋势/位置确认。</div>
+          <div className="tv-muted" style={{ fontSize: 12 }}>单/双/三根形态,客户端由 OHLC 算(Pine 风格本地计算)。锤子=长下影·小实体(看涨)、流星=长上影·小实体(看跌)、吞没=当前实体完全包住前一根(反向)、三兵/三鸦=三连阳/阴且每根开盘在前根实体内(强反转)、光头光脚(marubozu)=实体占满整根(强动量)、十字=开收几乎相等(犹豫)。箭头画在主图(绿▲=看涨/红▼=看跌/青·橙=动量/灰●=十字),随回放重算;形态密度反映震荡程度,需结合趋势/位置确认。</div>
         </div>
       )}
 
       {showPine && (
-        <div className="card">
-          <h3>自定义指标 · <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>Pine 风格表达式 · 本地编译成序列,画在独立子窗格,随回放重算</span></h3>
+        <div className="tv-card">
+          <h3>自定义指标 · <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>Pine 风格表达式 · 本地编译成序列,画在独立子窗格,随回放重算</span></h3>
           <div className="toolbar" style={{ flexWrap: "wrap", gap: 8, marginBottom: 8, alignItems: "center" }}>
             <input value={pineExpr} onChange={(e) => setPineExpr(e.target.value)} spellCheck={false}
               placeholder="例: close - sma(close, 50)" style={{ flex: 1, minWidth: 220, fontFamily: "monospace" }} />
             {pineInfo && pineInfo.stats ? (
-              <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+              <span className="tv-muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                 有效 {pineInfo.stats.n} 点 · 最新 <b>{pineInfo.stats.last.toFixed(2)}</b> · 最低 {pineInfo.stats.min.toFixed(2)} / 最高 {pineInfo.stats.max.toFixed(2)}
               </span>
             ) : pineInfo && pineInfo.error ? (
-              <span className="neg" style={{ fontSize: 12 }}>⚠ {pineInfo.error}</span>
+              <span className="tv-neg" style={{ fontSize: 12 }}>⚠ {pineInfo.error}</span>
             ) : null}
             {pineInfo && !pineInfo.error && (
               <label style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={showPineCross} onChange={(e) => setShowPineCross(e.target.checked)} />
-                标记过零 <span className="muted">(<span className="pos">↑{pineCrosses.filter((c) => c.dir > 0).length}</span>/<span className="neg">↓{pineCrosses.filter((c) => c.dir < 0).length}</span> 信号画在主图)</span>
+                标记过零 <span className="tv-muted">(<span className="tv-pos">↑{pineCrosses.filter((c) => c.dir > 0).length}</span>/<span className="tv-neg">↓{pineCrosses.filter((c) => c.dir < 0).length}</span> 信号画在主图)</span>
               </label>
             )}
           </div>
-          <div className="muted" style={{ fontSize: 12 }}>
+          <div className="tv-muted" style={{ fontSize: 12 }}>
             变量: <b>{PINE_VARS.join(" / ")}</b> · 函数: <b>{PINE_FUNCS.join(" / ")}</b> · 运算: + − * / ( ) 负号 · <b>序列[n]</b>(取 n 根前的值)。函数可<b>嵌套</b>(预热期自动跳过,内层 warmup 不再污染外层)。
             例:<code> close-close[5]</code>(=5 日动量)、<code> close[1]</code>(昨日收盘)、<code> ema(roc(close,12),9)</code>(变动率的平滑)、<code> sma(rsi(close,14),10)</code>(RSI 的平滑)、<code> ema(close,12)-ema(close,26)</code>(MACD 雏形)、<code> close-lowest(low,20)</code>(动量)、<code> roc(close,12)</code>(12 日变动率)、<code> change(close)</code>(逐根涨跌)、<code> hma(close,21)</code>(低滞后 Hull MA)、<code> obv-ema(obv,20)</code>(量能 OBV 动量)、<code> std(close,20)*2</code>(布林半宽)。
           </div>
@@ -1023,22 +1023,22 @@ export default function UsTerminalPage() {
       )}
 
       {fund && (
-        <div className="card">
-          <h3>基本面 · {symbol} <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 截面 {snap.length} 只 · {meta?.name}</span></h3>
-          <div className="stats" style={{ marginTop: 4 }}>
+        <div className="tv-card">
+          <h3>基本面 · {symbol} <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 截面 {snap.length} 只 · {meta?.name}</span></h3>
+          <div className="tv-stats" style={{ marginTop: 4 }}>
             {FUND_METRICS.map((m) => (
-              <div className="stat" key={m.key}>
-                <div className="muted" style={{ fontSize: 11 }}>{m.label}</div>
+              <div className="tv-stat" key={m.key}>
+                <div className="tv-muted" style={{ fontSize: 11 }}>{m.label}</div>
                 <div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{fmtFund(fund[m.key].v, m.key)}</div>
               </div>
             ))}
           </div>
-          <div className="muted" style={{ fontSize: 11, marginTop: 12, marginBottom: 6 }}>截面分位(在全市场中由低到高的位置,0%=最低)</div>
+          <div className="tv-muted" style={{ fontSize: 11, marginTop: 12, marginBottom: 6 }}>截面分位(在全市场中由低到高的位置,0%=最低)</div>
           {FUND_METRICS.map((m) => {
             const p = fund[m.key].pct;
             return (
               <div key={m.key} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span style={{ width: 52, fontSize: 11 }} className="muted">{m.label}</span>
+                <span style={{ width: 52, fontSize: 11 }} className="tv-muted">{m.label}</span>
                 <div style={{ position: "relative", flex: 1, height: 8, borderRadius: 4, background: "rgba(255,255,255,0.06)" }}>
                   {p != null && (
                     <div style={{ position: "absolute", left: 0, top: 0, height: 8, width: `${Math.max(2, p * 100)}%`, borderRadius: 4, background: "linear-gradient(90deg,#4f93e7,#64b5f6)" }} />

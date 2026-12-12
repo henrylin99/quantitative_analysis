@@ -144,7 +144,7 @@ export default function FundamentalScanTab({ mk = "us" }) {
   return (
     <div>
       <div className="toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-        <span className="muted" style={{ fontSize: 12 }}>筛选:</span>
+        <span className="tv-muted" style={{ fontSize: 12 }}>筛选:</span>
         {PRESETS.map((p) => (
           <button key={p.key} type="button" data-preset={p.key} title={p.title}
             className={preset === p.key ? "active" : ""}
@@ -154,7 +154,7 @@ export default function FundamentalScanTab({ mk = "us" }) {
         ))}
         <input placeholder="搜索代码/名称…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 8, width: 170 }} />
         {hasFilter && <button type="button" onClick={() => { setPreset(null); setTierFilter(null); setBucketFilter(null); }}>清除</button>}
-        <label className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+        <label className="tv-muted" style={{ fontSize: 12, marginLeft: "auto" }}>
           前
           <select value={String(topN)} onChange={(e) => setTopN(e.target.value === "all" ? null : Number(e.target.value))} style={{ margin: "0 6px" }}>
             <option value="20">20</option>
@@ -166,12 +166,12 @@ export default function FundamentalScanTab({ mk = "us" }) {
         </label>
       </div>
 
-      <div className="card" data-fund-overview>
-        <h3>基本面扫描 <span className="muted">截面 {tradeDate || "—"} · 快照级口径 · 点质量桶过滤</span></h3>
+      <div className="tv-card" data-fund-overview>
+        <h3>基本面扫描 <span className="tv-muted">截面 {tradeDate || "—"} · 快照级口径 · 点质量桶过滤</span></h3>
         <TierTiles tiers={FUND_TIERS} counts={tierCounts} total={rows.length}
           active={tierFilter} onToggle={setTierFilter} subtitles={FUND_SUBS} />
         <ScoreHistogram scores={augmented.map((r) => r._score)} posEnd />
-        <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+        <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>
           中位基本面分 {medScore != null ? medScore.toFixed(0) : "—"}
           · 质量 Top5:
           {topFund.map((r) => (
@@ -181,24 +181,24 @@ export default function FundamentalScanTab({ mk = "us" }) {
             </button>
           ))}
         </div>
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           港股无季度财务序列与财报日历——本页为当前截面快照打分（盈利能力/成长/股息/资产负债），
           营收增速全市场缺失未纳入；缺数据的分量自动跳过，不冒充 0。
         </div>
       </div>
 
-      <div className="card" data-fund-buckets>
-        <h3>质量指标分布 <span className="muted">点指标桶过滤(绿=好/红=差)</span></h3>
+      <div className="tv-card" data-fund-buckets>
+        <h3>质量指标分布 <span className="tv-muted">点指标桶过滤(绿=好/红=差)</span></h3>
         <BucketGroups groups={BUCKET_GROUPS} buckets={BUCKETS} counts={bucketCounts}
           active={bucketFilter} onToggle={setBucketFilter} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           ROE≥15%/净利率≥15%/增速≥10%/股息≥4%/负债≤40/流动比率≥2 视为优；缺数据的股票不计入对应桶。
         </div>
       </div>
 
-      <div className="card" data-fund-table>
+      <div className="tv-card" data-fund-table>
         <h3>基本面排名 · 点行跳个股页{hasFilter ? ` · 已筛 ${filtered.length}/${rows.length}` : ""}</h3>
-        {error ? <div className="muted" style={{ padding: 12 }}>加载失败：{error}</div>
+        {error ? <div className="tv-muted" style={{ padding: 12 }}>加载失败：{error}</div>
           : loaded ? (shown.length ? (
             <div className="scroll" style={{ maxHeight: 460 }}>
               <table className="data">
@@ -216,7 +216,7 @@ export default function FundamentalScanTab({ mk = "us" }) {
                   {shown.map((r) => (
                     <tr key={r.symbol} data-row={r.symbol} onClick={() => navigate(`/${mk}/${r.symbol}`)}>
                       <td><span style={{ fontWeight: 700 }}>{r.symbol}</span></td>
-                      <td className="muted" style={{ textAlign: "left" }}>{r.name}</td>
+                      <td className="tv-muted" style={{ textAlign: "left" }}>{r.name}</td>
                       {COLS.filter((c) => !["symbol", "name"].includes(c.key)).map((c) => (
                         <td key={c.key} className={cellCls(c.key, r[c.key])} style={{ textAlign: "right" }}>
                           {c.key === "_flags"
@@ -229,8 +229,8 @@ export default function FundamentalScanTab({ mk = "us" }) {
                 </tbody>
               </table>
             </div>
-          ) : <div className="muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
-          : <div className="spinner">加载中…</div>}
+          ) : <div className="tv-muted" style={{ padding: 12 }}>无满足条件的标的。</div>)
+          : <div className="tv-spinner">加载中…</div>}
       </div>
     </div>
   );

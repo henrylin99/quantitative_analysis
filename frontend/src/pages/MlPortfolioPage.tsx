@@ -23,8 +23,10 @@ import {
 } from '../api/mlFactor'
 import EChart from '../charts/EChart'
 import { useTheme } from '../theme/ThemeContext'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { downloadCsv, formatNumber, formatPercent, toLocalDate } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Briefcase } from 'lucide-react'
 
 const OPT_METHODS = [
   ['mean_variance', '均值-方差'],
@@ -290,30 +292,28 @@ export default function MlPortfolioPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>投资组合</h2>
-          <p className="desc">真实持仓管理 · 选股 + 优化一体化 · 再平衡</p>
-        </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>
+    <PageShell
+      title="投资组合"
+      subtitle="真实持仓管理 · 选股 + 优化一体化 · 再平衡"
+      actions={<>
+<button type="button" className="qt-btn primary qt-btn-sm" onClick={() => setShowCreate(true)}>
           + 创建组合
         </button>
-      </div>
-
+</>}
+    >
       {/* 组合优化工具 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             组合优化（选股 + 优化一体化）
           </h6>
         </div>
-        <div className="panel-body">
-          <div className="row g-3 align-items-end">
-            <div className="col-lg-3 col-md-6">
-              <label className="form-label">优化方法</label>
-              <select className="form-select" value={optMethod} onChange={(e) => setOptMethod(e.target.value)}>
+        <div className="qt-panel-body">
+          <div className="qt-grid qt-gap qt-items-end">
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <label className="qt-label">优化方法</label>
+              <select className="qt-select" value={optMethod} onChange={(e) => setOptMethod(e.target.value)}>
                 {OPT_METHODS.map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
@@ -321,9 +321,9 @@ export default function MlPortfolioPage() {
                 ))}
               </select>
             </div>
-            <div className="col-lg-3 col-md-6">
-              <label className="form-label">风险水平</label>
-              <select className="form-select" value={riskLevel} onChange={(e) => setRiskLevel(e.target.value as typeof riskLevel)}>
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <label className="qt-label">风险水平</label>
+              <select className="qt-select" value={riskLevel} onChange={(e) => setRiskLevel(e.target.value as typeof riskLevel)}>
                 {Object.entries(RISK_LEVELS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v.label}
@@ -331,12 +331,12 @@ export default function MlPortfolioPage() {
                 ))}
               </select>
             </div>
-            <div className="col-lg-3 col-md-6">
-              <label className="form-label">最大持股数（5-50）</label>
-              <input type="number" className="form-control" min={5} max={50} value={maxStocks} onChange={(e) => setMaxStocks(Number(e.target.value))} />
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <label className="qt-label">最大持股数（5-50）</label>
+              <input type="number" className="qt-input" min={5} max={50} value={maxStocks} onChange={(e) => setMaxStocks(Number(e.target.value))} />
             </div>
-            <div className="col-lg-3 col-md-6">
-              <button type="button" className="btn btn-primary w-100" disabled={optBusy} onClick={runOptimize}>
+            <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+              <button type="button" className="qt-btn primary qt-w-full" disabled={optBusy} onClick={runOptimize}>
                 {optBusy ? '优化中（打分+协方差+求解）…' : '⚖️ 优化组合'}
               </button>
             </div>
@@ -349,35 +349,35 @@ export default function MlPortfolioPage() {
           {optBusy && <Loading text="因子打分 → 收益定标 → 协方差估计 → 权重求解..." />}
           {optFallbackDate && !optBusy && (
             <div className="mt-3">
-              <span className="alert-note py-1">今日无因子数据，已回退至最近因子交易日 {optFallbackDate}</span>
+              <span className="qt-alert-note py-1">今日无因子数据，已回退至最近因子交易日 {optFallbackDate}</span>
             </div>
           )}
 
           {optResult && !optBusy && (
             <div className="mt-3">
-              <div className="stat-grid">
-                <div className="stat">
-                  <div className={`stat-value ${formatPercent((optResult.portfolio_optimization.portfolio_stats.expected_return ?? 0) * 100).startsWith('+') ? 'text-up' : 'text-down'}`}>
+              <div className="qt-kpistrip wrap">
+                <div className="qt-kpi">
+                  <div className={`qt-value ${formatPercent((optResult.portfolio_optimization.portfolio_stats.expected_return ?? 0) * 100).startsWith('+') ? 'text-up' : 'text-down'}`}>
                     {formatPercent((optResult.portfolio_optimization.portfolio_stats.expected_return ?? 0) * 100)}
                   </div>
-                  <div className="stat-label">预期收益率</div>
+                  <div className="qt-label">预期收益率</div>
                 </div>
-                <div className="stat">
-                  <div className="stat-value">{formatPercent((optResult.portfolio_optimization.portfolio_stats.volatility ?? 0) * 100)}</div>
-                  <div className="stat-label">组合波动率</div>
+                <div className="qt-kpi">
+                  <div className="qt-value">{formatPercent((optResult.portfolio_optimization.portfolio_stats.volatility ?? 0) * 100)}</div>
+                  <div className="qt-label">组合波动率</div>
                 </div>
-                <div className="stat">
-                  <div className="stat-value">{formatNumber(optResult.portfolio_optimization.portfolio_stats.sharpe_ratio, 2)}</div>
-                  <div className="stat-label">夏普比率</div>
+                <div className="qt-kpi">
+                  <div className="qt-value">{formatNumber(optResult.portfolio_optimization.portfolio_stats.sharpe_ratio, 2)}</div>
+                  <div className="qt-label">夏普比率</div>
                 </div>
-                <div className="stat">
-                  <div className="stat-value">{formatPercent((optResult.portfolio_optimization.portfolio_stats.max_weight ?? 0) * 100)}</div>
-                  <div className="stat-label">最大权重</div>
+                <div className="qt-kpi">
+                  <div className="qt-value">{formatPercent((optResult.portfolio_optimization.portfolio_stats.max_weight ?? 0) * 100)}</div>
+                  <div className="qt-label">最大权重</div>
                 </div>
               </div>
 
-              <div className="table-container mt-2" style={{ maxHeight: 380 }}>
-                <table className="data-table">
+              <div className="qt-table-wrap mt-2" style={{ maxHeight: 380 }}>
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>排名</th>
@@ -390,15 +390,15 @@ export default function MlPortfolioPage() {
                     {weights.map(([code, w], i) => (
                       <tr key={code}>
                         <td>
-                          <span className={`badge ${i < 3 ? 'text-bg-success' : i < 10 ? 'text-bg-primary' : 'text-bg-secondary'}`}>{i + 1}</span>
+                          <span className={`qt-chip ${i < 3 ? 'ok' : i < 10 ? 'accent' : ''}`}>{i + 1}</span>
                         </td>
                         <td>
                           <code>{code}</code>
                         </td>
                         <td className="num">{formatPercent(w * 100)}</td>
                         <td>
-                          <div className="progress" style={{ height: 6 }}>
-                            <div className="progress-bar" style={{ width: `${(w / maxWeight) * 100}%` }} />
+                          <div className="qt-progress" style={{ height: 6 }}>
+                            <div className="qt-progress-bar" style={{ width: `${(w / maxWeight) * 100}%` }} />
                           </div>
                         </td>
                       </tr>
@@ -407,30 +407,30 @@ export default function MlPortfolioPage() {
                 </table>
               </div>
 
-              <div className="d-flex gap-2 mt-3 flex-wrap">
-                <button type="button" className="btn btn-outline-primary btn-sm" onClick={previewRebalance} disabled={rebBusy || Object.keys(currentWeights).length === 0}>
+              <div className="qt-flex gap-2 mt-3 flex-wrap">
+                <button type="button" className="qt-btn accent qt-btn-sm" onClick={previewRebalance} disabled={rebBusy || Object.keys(currentWeights).length === 0}>
                   再平衡预览
                 </button>
-                <button type="button" className="btn btn-outline-primary btn-sm" onClick={saveAsPortfolio}>
+                <button type="button" className="qt-btn accent qt-btn-sm" onClick={saveAsPortfolio}>
                   保存为投资组合
                 </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={exportOptResult}>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={exportOptResult}>
                   导出结果 ↓
                 </button>
               </div>
 
               {rebalance && (
                 <div className="mt-3 p-3 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                  <div className="d-flex gap-2 flex-wrap mb-2">
-                    <span className="chip">换手率 · {formatPercent(rebalance.turnover * 100)}</span>
-                    <span className="chip">估算成本 · {formatPercent(rebalance.cost * 100)}</span>
-                    <span className="chip">{rebalance.instructions.length} 笔调整</span>
-                    <button type="button" className="btn btn-primary btn-sm ms-auto" onClick={applyRebalance}>
+                  <div className="qt-flex gap-2 flex-wrap mb-2">
+                    <span className="qt-chip">换手率 · {formatPercent(rebalance.turnover * 100)}</span>
+                    <span className="qt-chip">估算成本 · {formatPercent(rebalance.cost * 100)}</span>
+                    <span className="qt-chip">{rebalance.instructions.length} 笔调整</span>
+                    <button type="button" className="qt-btn primary qt-btn-sm ms-auto" onClick={applyRebalance}>
                       执行再平衡
                     </button>
                   </div>
-                  <div className="table-container" style={{ maxHeight: 240 }}>
-                    <table className="data-table">
+                  <div className="qt-table-wrap" style={{ maxHeight: 240 }}>
+                    <table className="qt-table">
                       <thead>
                         <tr>
                           <th>代码</th>
@@ -445,7 +445,7 @@ export default function MlPortfolioPage() {
                               <code>{code}</code>
                             </td>
                             <td>
-                              <span className={`badge ${diff > 0 ? 'text-bg-danger' : 'text-bg-success'}`}>
+                              <span className={`qt-chip ${diff > 0 ? 'err' : 'ok'}`}>
                                 {diff > 0 ? (currentWeights[code] ? '增持' : '买入') : '减持'}
                               </span>
                             </td>
@@ -463,33 +463,33 @@ export default function MlPortfolioPage() {
       </div>
 
       {/* 组合列表 */}
-      <div className="panel">
-        <div className="panel-head">
-          <h6 className="panel-title">
+      <div className="qt-panel">
+        <div className="qt-panel-head">
+          <h6 className="qt-panel-title">
             <span className="kicker" />
             组合列表
-            <span className="chip">{portfolios.length} 个</span>
+            <span className="qt-chip">{portfolios.length} 个</span>
           </h6>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={load}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={load}>
             ⟳ 刷新
           </button>
         </div>
-        <div className="panel-body">
+        <div className="qt-panel-body">
           {loading && <Loading text="加载组合..." />}
           {error && <ErrorState message={error} onRetry={load} />}
-          <div className="row g-3">
+          <div className="qt-grid qt-gap">
             {portfolios.map((p) => (
-              <div className="col-xl-4 col-md-6" key={p.portfolio_id}>
-                <div className="panel h-100" style={{ margin: 0 }}>
-                  <div className="panel-body">
-                    <div className="d-flex justify-content-between align-items-start mb-2">
+              <div className="qt-col-12 qt-col-xl-4 qt-col-md-6" key={p.portfolio_id}>
+                <div className="qt-panel qt-h-full" style={{ margin: 0 }}>
+                  <div className="qt-panel-body">
+                    <div className="qt-flex qt-justify-between qt-items-start mb-2">
                       <div>
                         <div style={{ fontWeight: 700, fontSize: 15.5 }}>{p.name}</div>
                         <code style={{ fontSize: 11.5 }}>{p.portfolio_id}</code>
                       </div>
-                      <span className="chip">{p.position_count} 持仓</span>
+                      <span className="qt-chip">{p.position_count} 持仓</span>
                     </div>
-                    <div className="d-flex gap-3 flex-wrap" style={{ fontSize: 13 }}>
+                    <div className="qt-flex gap-3 flex-wrap" style={{ fontSize: 13 }}>
                       <span>
                         现值 <b>{fmtAmount(p.current_value)}</b>
                       </span>
@@ -500,14 +500,14 @@ export default function MlPortfolioPage() {
                         最大权重 <b>{formatPercent(p.max_position_weight * 100)}</b>
                       </span>
                     </div>
-                    <div className="d-flex gap-2 mt-3">
-                      <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => openDetail(p.portfolio_id)}>
+                    <div className="qt-flex gap-2 mt-3">
+                      <button type="button" className="qt-btn accent qt-btn-sm" onClick={() => openDetail(p.portfolio_id)}>
                         详情
                       </button>
-                      <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => refreshPortfolioPrices(p.portfolio_id).then(() => window.alert('已触发实时价刷新'))}>
+                      <button type="button" className="qt-btn qt-btn-sm" onClick={() => refreshPortfolioPrices(p.portfolio_id).then(() => window.alert('已触发实时价刷新'))}>
                         刷新价格
                       </button>
-                      <button type="button" className="btn btn-outline-danger btn-sm ms-auto" onClick={() => handleDelete(p)}>
+                      <button type="button" className="qt-btn danger qt-btn-sm ms-auto" onClick={() => handleDelete(p)}>
                         删除
                       </button>
                     </div>
@@ -516,8 +516,8 @@ export default function MlPortfolioPage() {
               </div>
             ))}
             {!loading && !error && portfolios.length === 0 && (
-              <div className="col-12">
-                <EmptyState icon="💼" text="暂无组合，点击右上角创建" />
+              <div className="qt-col-12">
+                <EmptyState icon={Briefcase} title="暂无组合，点击右上角创建" />
               </div>
             )}
           </div>
@@ -526,43 +526,43 @@ export default function MlPortfolioPage() {
 
       {/* 创建组合 */}
       {showCreate && (
-        <div className="modal d-block" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={() => setShowCreate(false)}>
-          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
-              <div className="modal-header">
-                <h5 className="modal-title">创建组合（首个持仓）</h5>
-                <button type="button" className="btn-close" onClick={() => setShowCreate(false)} />
+        <div className="qt-modal" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={() => setShowCreate(false)}>
+          <div className="qt-modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="qt-modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
+              <div className="qt-modal-header">
+                <h5 className="qt-modal-title">创建组合（首个持仓）</h5>
+                <button type="button" className="qt-btn close" onClick={() => setShowCreate(false)} />
               </div>
-              <div className="modal-body">
-                <div className="row g-3">
-                  <div className="col-md-6">
-                    <label className="form-label">组合 ID</label>
-                    <input type="text" className="form-control" value={createForm.portfolio_id} onChange={(e) => setCreateForm({ ...createForm, portfolio_id: e.target.value })} />
+              <div className="qt-modal-body">
+                <div className="qt-grid qt-gap">
+                  <div className="qt-col-12 qt-col-md-6">
+                    <label className="qt-label">组合 ID</label>
+                    <input type="text" className="qt-input" value={createForm.portfolio_id} onChange={(e) => setCreateForm({ ...createForm, portfolio_id: e.target.value })} />
                   </div>
-                  <div className="col-md-6">
-                    <label className="form-label">股票代码</label>
-                    <input type="text" className="form-control" placeholder="000001.SZ" value={createForm.ts_code} onChange={(e) => setCreateForm({ ...createForm, ts_code: e.target.value.toUpperCase() })} />
+                  <div className="qt-col-12 qt-col-md-6">
+                    <label className="qt-label">股票代码</label>
+                    <input type="text" className="qt-input" placeholder="000001.SZ" value={createForm.ts_code} onChange={(e) => setCreateForm({ ...createForm, ts_code: e.target.value.toUpperCase() })} />
                   </div>
-                  <div className="col-md-4">
-                    <label className="form-label">持仓数量</label>
-                    <input type="number" className="form-control" value={createForm.position_size} onChange={(e) => setCreateForm({ ...createForm, position_size: e.target.value })} />
+                  <div className="qt-col-12 qt-col-md-4">
+                    <label className="qt-label">持仓数量</label>
+                    <input type="number" className="qt-input" value={createForm.position_size} onChange={(e) => setCreateForm({ ...createForm, position_size: e.target.value })} />
                   </div>
-                  <div className="col-md-4">
-                    <label className="form-label">平均成本</label>
-                    <input type="number" className="form-control" value={createForm.avg_cost} onChange={(e) => setCreateForm({ ...createForm, avg_cost: e.target.value })} />
+                  <div className="qt-col-12 qt-col-md-4">
+                    <label className="qt-label">平均成本</label>
+                    <input type="number" className="qt-input" value={createForm.avg_cost} onChange={(e) => setCreateForm({ ...createForm, avg_cost: e.target.value })} />
                   </div>
-                  <div className="col-md-4">
-                    <label className="form-label">行业</label>
-                    <input type="text" className="form-control" value={createForm.sector} onChange={(e) => setCreateForm({ ...createForm, sector: e.target.value })} />
+                  <div className="qt-col-12 qt-col-md-4">
+                    <label className="qt-label">行业</label>
+                    <input type="text" className="qt-input" value={createForm.sector} onChange={(e) => setCreateForm({ ...createForm, sector: e.target.value })} />
                   </div>
                 </div>
-                {createMsg && <div className="alert-note mt-3">{createMsg}</div>}
+                {createMsg && <div className="qt-alert-note mt-3">{createMsg}</div>}
               </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowCreate(false)}>
+              <div className="qt-modal-footer">
+                <button type="button" className="qt-btn" onClick={() => setShowCreate(false)}>
                   取消
                 </button>
-                <button type="button" className="btn btn-primary" onClick={handleCreate}>
+                <button type="button" className="qt-btn primary" onClick={handleCreate}>
                   创建
                 </button>
               </div>
@@ -574,51 +574,51 @@ export default function MlPortfolioPage() {
       {/* 组合详情 */}
       {detailLoading && <Loading text="加载组合详情..." />}
       {detail && !detailLoading && (
-        <div className="modal d-block" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={() => setDetail(null)}>
-          <div className="modal-dialog modal-xl modal-dialog-scrollable" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
-              <div className="modal-header">
-                <h5 className="modal-title">
+        <div className="qt-modal" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={() => setDetail(null)}>
+          <div className="qt-modal-dialog qt-modal-dialog-wide qt-modal-dialog-scrollable" onClick={(e) => e.stopPropagation()}>
+            <div className="qt-modal-content" style={{ background: 'var(--surface)', color: 'var(--text)' }}>
+              <div className="qt-modal-header">
+                <h5 className="qt-modal-title">
                   {detail.name} · <code>{detail.portfolio_id}</code>
                 </h5>
-                <button type="button" className="btn-close" onClick={() => setDetail(null)} />
+                <button type="button" className="qt-btn close" onClick={() => setDetail(null)} />
               </div>
-              <div className="modal-body">
-                <div className="stat-grid mb-3">
-                  <div className="stat">
-                    <div className="stat-value" style={{ fontSize: 18 }}>{fmtAmount(detail.metrics.total_market_value)}</div>
-                    <div className="stat-label">组合市值</div>
+              <div className="qt-modal-body">
+                <div className="qt-kpistrip wrap mb-3">
+                  <div className="qt-kpi">
+                    <div className="qt-value" style={{ fontSize: 18 }}>{fmtAmount(detail.metrics.total_market_value)}</div>
+                    <div className="qt-label">组合市值</div>
                   </div>
-                  <div className="stat">
-                    <div className={`stat-value ${detail.metrics.total_pnl_percentage >= 0 ? 'text-up' : 'text-down'}`} style={{ fontSize: 18 }}>
+                  <div className="qt-kpi">
+                    <div className={`qt-value ${detail.metrics.total_pnl_percentage >= 0 ? 'text-up' : 'text-down'}`} style={{ fontSize: 18 }}>
                       {formatPercent(detail.metrics.total_pnl_percentage)}
                     </div>
-                    <div className="stat-label">浮动收益率</div>
+                    <div className="qt-label">浮动收益率</div>
                   </div>
-                  <div className="stat">
-                    <div className="stat-value" style={{ fontSize: 18 }}>{detail.metrics.total_positions}</div>
-                    <div className="stat-label">持仓数量</div>
+                  <div className="qt-kpi">
+                    <div className="qt-value" style={{ fontSize: 18 }}>{detail.metrics.total_positions}</div>
+                    <div className="qt-label">持仓数量</div>
                   </div>
-                  <div className="stat">
-                    <div className="stat-value" style={{ fontSize: 18 }}>{formatPercent(detail.metrics.max_position_weight)}</div>
-                    <div className="stat-label">最大权重</div>
+                  <div className="qt-kpi">
+                    <div className="qt-value" style={{ fontSize: 18 }}>{formatPercent(detail.metrics.max_position_weight)}</div>
+                    <div className="qt-label">最大权重</div>
                   </div>
                 </div>
                 {curve && (
-                  <div className="panel mb-3" style={{ margin: 0 }}>
-                    <div className="panel-head">
-                      <h6 className="panel-title">
+                  <div className="qt-panel mb-3" style={{ margin: 0 }}>
+                    <div className="qt-panel-head">
+                      <h6 className="qt-panel-title">
                         <span className="kicker" />
                         组合市值曲线（收盘估值 · {curve.n_trades} 笔流水）
                       </h6>
                     </div>
-                    <div className="panel-body">
+                    <div className="qt-panel-body">
                       <EquityCurveChart curve={curve} />
                     </div>
                   </div>
                 )}
-                <div className="table-container" style={{ maxHeight: 420 }}>
-                  <table className="data-table">
+                <div className="qt-table-wrap" style={{ maxHeight: 420 }}>
+                  <table className="qt-table">
                     <thead>
                       <tr>
                         <th>持仓 ID</th>
@@ -644,7 +644,7 @@ export default function MlPortfolioPage() {
                           <td className="num">
                             <button
                               type="button"
-                              className="btn btn-outline-danger btn-sm"
+                              className="qt-btn danger qt-btn-sm"
                               onClick={async () => {
                                 if (!window.confirm(`删除持仓 ${pos.ts_code}？`)) return
                                 try {
@@ -666,17 +666,17 @@ export default function MlPortfolioPage() {
                 </div>
 
                 {/* 记账 + 交易流水 */}
-                <div className="panel mt-3" style={{ margin: 0 }}>
-                  <div className="panel-head">
-                    <h6 className="panel-title">
+                <div className="qt-panel mt-3" style={{ margin: 0 }}>
+                  <div className="qt-panel-head">
+                    <h6 className="qt-panel-title">
                       <span className="kicker" />
                       交易记账（账本为准，持仓随每笔成交更新）
                     </h6>
                   </div>
-                  <div className="panel-body">
-                    <div className="d-flex gap-2 flex-wrap align-items-end">
+                  <div className="qt-panel-body">
+                    <div className="qt-flex gap-2 flex-wrap qt-items-end">
                       <label style={{ fontSize: 12 }}>
-                        <div className="text-faint">代码</div>
+                        <div className="qt-text-faint">代码</div>
                         <input
                           list="portfolio-trade-codes"
                           value={tradeForm.ts_code}
@@ -691,7 +691,7 @@ export default function MlPortfolioPage() {
                         ))}
                       </datalist>
                       <label style={{ fontSize: 12 }}>
-                        <div className="text-faint">方向</div>
+                        <div className="qt-text-faint">方向</div>
                         <select
                           value={tradeForm.action}
                           onChange={(e) => setTradeForm({ ...tradeForm, action: e.target.value as 'buy' | 'sell' })}
@@ -701,7 +701,7 @@ export default function MlPortfolioPage() {
                         </select>
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        <div className="text-faint">数量（股）</div>
+                        <div className="qt-text-faint">数量（股）</div>
                         <input
                           type="number"
                           value={tradeForm.quantity}
@@ -710,7 +710,7 @@ export default function MlPortfolioPage() {
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        <div className="text-faint">价格</div>
+                        <div className="qt-text-faint">价格</div>
                         <input
                           type="number"
                           step="any"
@@ -720,7 +720,7 @@ export default function MlPortfolioPage() {
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        <div className="text-faint">费用</div>
+                        <div className="qt-text-faint">费用</div>
                         <input
                           type="number"
                           step="any"
@@ -730,23 +730,23 @@ export default function MlPortfolioPage() {
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        <div className="text-faint">日期</div>
+                        <div className="qt-text-faint">日期</div>
                         <input
                           type="date"
                           value={tradeForm.traded_at}
                           onChange={(e) => setTradeForm({ ...tradeForm, traded_at: e.target.value })}
                         />
                       </label>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={submitTrade}>
+                      <button type="button" className="qt-btn primary qt-btn-sm" onClick={submitTrade}>
                         记账
                       </button>
-                      {tradeMsg && <span className="text-faint" style={{ fontSize: 12 }}>{tradeMsg}</span>}
+                      {tradeMsg && <span className="qt-text-faint" style={{ fontSize: 12 }}>{tradeMsg}</span>}
                     </div>
-                    <div className="table-container mt-2" style={{ maxHeight: 260 }}>
+                    <div className="qt-table-wrap mt-2" style={{ maxHeight: 260 }}>
                       {trades.length === 0 ? (
-                        <div className="text-faint" style={{ fontSize: 12 }}>暂无流水（买入记账后自动建仓/加仓）</div>
+                        <div className="qt-text-faint" style={{ fontSize: 12 }}>暂无流水（买入记账后自动建仓/加仓）</div>
                       ) : (
-                        <table className="data-table">
+                        <table className="qt-table">
                           <thead>
                             <tr>
                               <th>#</th>
@@ -776,9 +776,9 @@ export default function MlPortfolioPage() {
                                 <td className="num">{formatNumber(t.quantity, 0)}</td>
                                 <td className="num">{formatNumber(t.price, 3)}</td>
                                 <td className="num">{formatNumber(t.fee, 2)}</td>
-                                <td className="text-faint" style={{ fontSize: 12 }}>{t.note || '--'}</td>
+                                <td className="qt-text-faint" style={{ fontSize: 12 }}>{t.note || '--'}</td>
                                 <td>
-                                  <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => removeTrade(t)}>
+                                  <button type="button" className="qt-btn danger qt-btn-sm" onClick={() => removeTrade(t)}>
                                     删
                                   </button>
                                 </td>
@@ -795,7 +795,7 @@ export default function MlPortfolioPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }
 

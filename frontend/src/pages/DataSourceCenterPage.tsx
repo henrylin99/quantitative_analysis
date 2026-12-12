@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleCheck, CircleX, Database, KeyRound, RefreshCw } from 'lucide-react'
 import { fetchSourceStatus, type SourceStatus } from '../api/market'
-import { Badge, Card, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
+import { Badge, Card, SectionTitle, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
+import { PageShell } from '../components/qt/PageShell'
 
 interface SourceMeta {
   key: keyof Omit<SourceStatus, 'checked_at'>
@@ -67,11 +68,10 @@ export default function DataSourceCenterPage() {
   const status = statusQuery.data
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="数据源中心"
-        subtitle="三个数据源的配置状态与健康探测 · 与数据管理页（任务执行）互补"
-        right={
+    <PageShell
+      title="数据源中心"
+      subtitle="三个数据源的配置状态与健康探测 · 与数据管理页（任务执行）互补"
+      actions={
           <button
             type="button"
             onClick={() => statusQuery.refetch()}
@@ -80,7 +80,8 @@ export default function DataSourceCenterPage() {
             <RefreshCw size={12} className={statusQuery.isFetching ? 'animate-spin' : ''} /> 重新探测
           </button>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       <div className="space-y-1.5 p-1.5">
         <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-3">
@@ -109,7 +110,7 @@ export default function DataSourceCenterPage() {
                     ))}
                   </div>
                   {'error' in (sourceStatus ?? {}) && (sourceStatus as SourceStatus['fuyao']).error ? (
-                    <div className="rounded-input border border-danger/25 bg-danger/8 px-2 py-1.5 text-2xs leading-4 text-danger">
+                    <div className="rounded-input border border-danger/25 bg-danger/[.08] px-2 py-1.5 text-2xs leading-4 qt-text-danger">
                       {(sourceStatus as SourceStatus['fuyao']).error}
                     </div>
                   ) : null}
@@ -161,6 +162,6 @@ export default function DataSourceCenterPage() {
           任一数据源不可用不影响其余数据源的下载作业。
         </Card>
       </div>
-    </div>
+    </PageShell>
   )
 }

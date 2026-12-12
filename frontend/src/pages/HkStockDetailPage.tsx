@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CandleChart from '../charts/candle/CandleChart'
 import { fetchHkStock, fetchHkStockHistory, type HkHistoryBar, type HkStockRow } from '../api/hkStock'
-import { ErrorState, Loading } from '../components/StateViews'
+import { ErrorState, Loading } from '../components/qt/States'
+import { PageShell } from '../components/qt/PageShell'
 
 const RANGES = [
   { key: '3m', label: '3月' },
@@ -244,89 +245,85 @@ export default function HkStockDetailPage() {
   const upDown = (chg ?? 0) >= 0 ? 'text-up' : 'text-down'
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>
-            {stock.name_zh || stock.name || stock.symbol}
-            <span className="text-muted" style={{ fontSize: 15, marginLeft: 10 }}>
+    <PageShell
+      title={<>{stock.name_zh || stock.name || stock.symbol}
+            <span className="qt-text-muted" style={{ fontSize: 15, marginLeft: 10 }}>
               {stock.symbol}
               {stock.name_zh && stock.name ? ` · ${stock.name}` : ''} · {stock.trade_date}
-            </span>
-          </h2>
-          <p className="desc">
+            </span></>}
+      subtitle={<>
             港股行情详情（雅虎财经离线快照，非实时）·{' '}
             <a href={`https://finance.yahoo.com/quote/${encodeURIComponent(stock.symbol)}/`} target="_blank" rel="noreferrer">
               Yahoo 行情 ↗
             </a>
-          </p>
-        </div>
-        <Link className="btn btn-outline-secondary btn-sm" to="/hk">
+          </>}
+      actions={
+        <Link className="qt-btn qt-btn-sm" to="/hk">
           ← 返回列表
         </Link>
-      </div>
-
-      <div className="panel">
-        <div className="panel-body stat-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+      }
+    >
+      <div className="qt-panel">
+        <div className="qt-panel-body qt-kpistrip wrap" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
           <div>
-            <div className={`stat-value ${upDown}`}>{stock.close?.toFixed(2) ?? '--'}</div>
-            <div className="stat-label">现价 (HKD)</div>
+            <div className={`qt-value ${upDown}`}>{stock.close?.toFixed(2) ?? '--'}</div>
+            <div className="qt-label">现价 (HKD)</div>
           </div>
           <div>
-            <div className={`stat-value ${upDown}`}>
+            <div className={`qt-value ${upDown}`}>
               {chg != null ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}` : '--'}
             </div>
-            <div className="stat-label">涨跌额</div>
+            <div className="qt-label">涨跌额</div>
           </div>
           <div>
-            <div className={`stat-value ${upDown}`}>{fmtPct(pct)}</div>
-            <div className="stat-label">涨跌幅</div>
+            <div className={`qt-value ${upDown}`}>{fmtPct(pct)}</div>
+            <div className="qt-label">涨跌幅</div>
           </div>
           <div>
-            <div className="stat-value">{stock.open?.toFixed(2) ?? '--'}</div>
-            <div className="stat-label">今开</div>
+            <div className="qt-value">{stock.open?.toFixed(2) ?? '--'}</div>
+            <div className="qt-label">今开</div>
           </div>
           <div>
-            <div className="stat-value">{stock.high?.toFixed(2) ?? '--'}</div>
-            <div className="stat-label">最高</div>
+            <div className="qt-value">{stock.high?.toFixed(2) ?? '--'}</div>
+            <div className="qt-label">最高</div>
           </div>
           <div>
-            <div className="stat-value">{stock.low?.toFixed(2) ?? '--'}</div>
-            <div className="stat-label">最低</div>
+            <div className="qt-value">{stock.low?.toFixed(2) ?? '--'}</div>
+            <div className="qt-label">最低</div>
           </div>
           <div>
-            <div className="stat-value">{stock.pre_close?.toFixed(2) ?? '--'}</div>
-            <div className="stat-label">昨收</div>
+            <div className="qt-value">{stock.pre_close?.toFixed(2) ?? '--'}</div>
+            <div className="qt-label">昨收</div>
           </div>
           <div>
-            <div className="stat-value">{fmtCount(stock.volume)}</div>
-            <div className="stat-label">成交量</div>
+            <div className="qt-value">{fmtCount(stock.volume)}</div>
+            <div className="qt-label">成交量</div>
           </div>
           <div>
-            <div className="stat-value">{fmtCount(stock.amount)}</div>
-            <div className="stat-label">成交额</div>
+            <div className="qt-value">{fmtCount(stock.amount)}</div>
+            <div className="qt-label">成交额</div>
           </div>
           <div>
-            <div className="stat-value">{fmtCount(stock.market_cap)}</div>
-            <div className="stat-label">总市值</div>
+            <div className="qt-value">{fmtCount(stock.market_cap)}</div>
+            <div className="qt-label">总市值</div>
           </div>
           <div>
-            <div className="stat-value">{stock.signal_score?.toFixed(1) ?? '--'}</div>
-            <div className="stat-label">综合评分</div>
+            <div className="qt-value">{stock.signal_score?.toFixed(1) ?? '--'}</div>
+            <div className="qt-label">综合评分</div>
           </div>
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-body">
-          <div className="d-flex justify-content-between align-items-center mb-2">
+      <div className="qt-panel">
+        <div className="qt-panel-body">
+          <div className="qt-flex qt-justify-between qt-items-center mb-2">
             <h5 className="mb-0">K 线行情</h5>
-            <div className="btn-group btn-group-sm">
+            <div className="qt-btn-group qt-btn-group-sm">
               {RANGES.map((r) => (
                 <button
                   key={r.key}
                   type="button"
-                  className={`btn ${range === r.key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  className={`qt-btn ${range === r.key ? 'primary' : ''}`}
                   onClick={() => setRange(r.key)}
                 >
                   {r.label}
@@ -338,52 +335,52 @@ export default function HkStockDetailPage() {
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-body">
+      <div className="qt-panel">
+        <div className="qt-panel-body">
           <h5>技术形态（当日）</h5>
-          <div className="d-flex flex-wrap gap-2">
+          <div className="qt-flex flex-wrap gap-2">
             {stock.ma20 != null && stock.close != null && (
-              <span className={`chip ${stock.close >= stock.ma20 ? 'text-up' : 'text-down'}`}>
+              <span className={`qt-chip ${stock.close >= stock.ma20 ? 'text-up' : 'text-down'}`}>
                 价格{stock.close >= stock.ma20 ? '站上' : '跌破'} MA20
                 {' '}({(((stock.close - stock.ma20) / stock.ma20) * 100).toFixed(1)}%)
               </span>
             )}
             {stock.ma60 != null && stock.close != null && (
-              <span className={`chip ${stock.close >= stock.ma60 ? 'text-up' : 'text-down'}`}>
+              <span className={`qt-chip ${stock.close >= stock.ma60 ? 'text-up' : 'text-down'}`}>
                 价格{stock.close >= stock.ma60 ? '站上' : '跌破'} MA60
                 {' '}({(((stock.close - stock.ma60) / stock.ma60) * 100).toFixed(1)}%)
               </span>
             )}
             {stock.vol_ratio_5 != null && (
-              <span className="chip">
+              <span className="qt-chip">
                 量比 {stock.vol_ratio_5.toFixed(2)}x ·{' '}
                 {stock.vol_ratio_5 >= 2 ? '显著放量' : stock.vol_ratio_5 >= 1.5 ? '温和放量' : stock.vol_ratio_5 <= 0.8 ? '缩量' : '量能正常'}
               </span>
             )}
             {activePatterns.length > 0 ? (
               activePatterns.map(([key, label]) => (
-                <span key={key} className="chip text-up">
+                <span key={key} className="qt-chip qt-text-up">
                   {label}
                 </span>
               ))
             ) : (
-              <span className="chip text-muted">当日无形态命中</span>
+              <span className="qt-chip qt-text-muted">当日无形态命中</span>
             )}
           </div>
         </div>
       </div>
 
       {GROUPS.map((group) => (
-        <div className="panel" key={group.title}>
-          <div className="panel-body">
+        <div className="qt-panel" key={group.title}>
+          <div className="qt-panel-body">
             <h5>{group.title}</h5>
-            <div className="row g-2">
+            <div className="qt-grid qt-gap-sm">
               {group.fields.map((f) => {
                 const val = stock[f.key]
                 return (
-                  <div className="col-6 col-md-3 col-xl-2" key={f.key}>
-                    <div className="d-flex justify-content-between border rounded px-2 py-1">
-                      <span className="text-muted" style={{ fontSize: 12 }}>
+                  <div className="qt-col-6 qt-col-md-3 qt-col-xl-2" key={f.key}>
+                    <div className="qt-flex qt-justify-between border rounded px-2 py-1">
+                      <span className="qt-text-muted" style={{ fontSize: 12 }}>
                         {f.label}
                       </span>
                       <span style={{ fontSize: 13, fontWeight: 600 }} className={valClass(val, f.format)}>
@@ -398,13 +395,13 @@ export default function HkStockDetailPage() {
         </div>
       ))}
 
-      <div className="panel">
-        <div className="panel-body">
+      <div className="qt-panel">
+        <div className="qt-panel-body">
           <h5>综合评分与形态标志</h5>
-          <div className="row g-2">
-            <div className="col-6 col-md-3 col-xl-2">
-              <div className="d-flex justify-content-between border rounded px-2 py-1">
-                <span className="text-muted" style={{ fontSize: 12 }}>综合评分</span>
+          <div className="qt-grid qt-gap-sm">
+            <div className="qt-col-6 qt-col-md-3 qt-col-xl-2">
+              <div className="qt-flex qt-justify-between border rounded px-2 py-1">
+                <span className="qt-text-muted" style={{ fontSize: 12 }}>综合评分</span>
                 <span style={{ fontSize: 13, fontWeight: 600 }} className={valClass(stock.signal_score, 'score')}>
                   {fmt(stock.signal_score, 'score')}
                 </span>
@@ -413,9 +410,9 @@ export default function HkStockDetailPage() {
             {Object.entries(PATTERN_LABELS).map(([key, label]) => {
               const val = stock[key]
               return (
-                <div className="col-6 col-md-3 col-xl-2" key={key}>
-                  <div className="d-flex justify-content-between border rounded px-2 py-1">
-                    <span className="text-muted" style={{ fontSize: 12 }}>{label}</span>
+                <div className="qt-col-6 qt-col-md-3 qt-col-xl-2" key={key}>
+                  <div className="qt-flex qt-justify-between border rounded px-2 py-1">
+                    <span className="qt-text-muted" style={{ fontSize: 12 }}>{label}</span>
                     <span style={{ fontSize: 13, fontWeight: 600 }} className={valClass(val, 'flag')}>
                       {fmt(val, 'flag')}
                     </span>
@@ -424,11 +421,11 @@ export default function HkStockDetailPage() {
               )
             })}
           </div>
-          <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
+          <p className="qt-text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
             综合评分由形态加权 + 动量/盈利分位加成 + 高估值扣分构成（0–100）。
           </p>
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }

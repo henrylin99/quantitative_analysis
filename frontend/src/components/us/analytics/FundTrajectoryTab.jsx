@@ -83,13 +83,13 @@ function Place({ label, symVal, q, fmt }) {
       : v >= (q["0.25"] ?? -Infinity) ? "P25–P50" : "P25 下方";
   return (
     <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", fontSize: 12 }}>
-      <span className="muted">{label}</span>
+      <span className="tv-muted">{label}</span>
       <span style={{ fontVariantNumeric: "tabular-nums" }}>
         <b>{fmt(v)}</b>
-        <span className="muted" style={{ fontSize: 10 }}>
+        <span className="tv-muted" style={{ fontSize: 10 }}>
           {" "}vs P25 {fmt(q?.["0.25"])} / 中位 {fmt(q?.["0.5"])} / P75 {fmt(q?.["0.75"])}
         </span>
-        <span className="muted" style={{ marginLeft: 6 }}>[{pos}]</span>
+        <span className="tv-muted" style={{ marginLeft: 6 }}>[{pos}]</span>
       </span>
     </div>
   );
@@ -124,8 +124,8 @@ export default function FundTrajectoryTab() {
   };
   const arrow = (k) => (k === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 
-  if (err) return <div className="spinner">基本面轨迹加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载基本面轨迹数据中…</div>;
+  if (err) return <div className="tv-spinner">基本面轨迹加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载基本面轨迹数据中…</div>;
 
   const hasSym = !!si;
   const latest = si?.latest || {};
@@ -137,7 +137,7 @@ export default function FundTrajectoryTab() {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         基本面轨迹 / 逐季财务（{data.n_stocks} 只标的，每家 {data.quarter_depth?.min}–{data.quarter_depth?.max} 个财季，
         {data.period_span}）· 个股
         <span style={{ marginLeft: 8 }}><SymbolSelect symbols={symbols} value={symbol} onChange={setSymbol} /></span>。
@@ -149,7 +149,7 @@ export default function FundTrajectoryTab() {
 
       {/* 选中个股最新季指标 */}
       {hasSym ? (
-        <div className="stats">
+        <div className="tv-stats">
           <Stat label="最新季营收" value={dollars(latest.revenue)} sub={latest.latest_period} />
           <Stat label="营收 YoY" value={signedPct1(latest.rev_yoy)}
             tone={num(latest.rev_yoy) >= 0 ? "pos" : "neg"} sub="同比上年同期" />
@@ -163,7 +163,7 @@ export default function FundTrajectoryTab() {
           <Stat label="财季数 / 排名" value={`${latest.n_quarters} / #${latest.rank}`} sub={`按营收 YoY · 共 ${ranking.length} 只`} />
         </div>
       ) : (
-        <div className="card muted">该标的无季度财务数据（quarterly 段无记录）。</div>
+        <div className="tv-card tv-muted">该标的无季度财务数据（quarterly 段无记录）。</div>
       )}
 
       {/* 逐季轨迹图 */}
@@ -214,7 +214,7 @@ export default function FundTrajectoryTab() {
 
       {/* 截面位置 */}
       {hasSym && (
-        <div className="card" style={{ marginTop: 12 }}>
+        <div className="tv-card" style={{ marginTop: 12 }}>
           <h3 style={{ marginBottom: 6 }}>截面位置 · {si.symbol} 在 {ranking.length} 只中的分位</h3>
           <Place label="营收 YoY" symVal={latest.rev_yoy} q={mkt.rev_yoy} fmt={(v) => (num(v) == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "%")} />
           <Place label="毛利率" symVal={latest.gross_margin} q={mkt.gross_margin} fmt={(v) => (num(v) == null ? "—" : (v * 100).toFixed(1) + "%")} />
@@ -224,36 +224,36 @@ export default function FundTrajectoryTab() {
 
       {/* Top5 榜 */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginTop: 12 }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最高营收增速 Top 5（YoY）</h3>
           {[...ranking].filter((r) => r.rev_yoy != null)
             .sort((a, b) => b.rev_yoy - a.rev_yoy).slice(0, 5)
             .map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                 onClick={() => setSymbol(r.symbol)}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-                <span className="pos">{(r.rev_yoy >= 0 ? "+" : "") + (r.rev_yoy * 100).toFixed(1) + "%"}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+                <span className="tv-pos">{(r.rev_yoy >= 0 ? "+" : "") + (r.rev_yoy * 100).toFixed(1) + "%"}</span>
               </div>
             ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最高净利率 Top 5</h3>
           {[...ranking].filter((r) => r.net_margin != null)
             .sort((a, b) => b.net_margin - a.net_margin).slice(0, 5)
             .map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                 onClick={() => setSymbol(r.symbol)}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-                <span className="pos">{(r.net_margin * 100).toFixed(1) + "%"}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+                <span className="tv-pos">{(r.net_margin * 100).toFixed(1) + "%"}</span>
               </div>
             ))}
         </div>
       </div>
 
       {/* 全票排名表 */}
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="tv-card" style={{ marginTop: 12 }}>
         <h3>全市场基本面排名 · 最新财季 · 列可排序（点行切换个股）</h3>
-        <div className="muted" style={{ fontSize: 11, marginBottom: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginBottom: 6 }}>
           默认按营收 YoY 降序（无上年同期者排末尾）。最新季为各公司自有财季期末日。
         </div>
         <div className="scroll" style={{ maxHeight: 460 }}>
@@ -275,10 +275,10 @@ export default function FundTrajectoryTab() {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
-                  <td className="muted">{r.latest_period}</td>
+                  <td className="tv-muted">{r.name}</td>
+                  <td className="tv-muted">{r.latest_period}</td>
                   <td>{dollars(r.revenue)}</td>
                   <td className={num(r.rev_yoy) < 0 ? "neg" : ""}>
                     {r.rev_yoy == null ? "—" : (r.rev_yoy >= 0 ? "+" : "") + (r.rev_yoy * 100).toFixed(1) + "%"}
@@ -292,7 +292,7 @@ export default function FundTrajectoryTab() {
                     {r.net_margin == null ? "—" : (r.net_margin * 100).toFixed(1) + "%"}
                   </td>
                   <td className={num(r.diluted_eps) < 0 ? "neg" : ""}>{epsFmt(r.diluted_eps)}</td>
-                  <td className="muted">{r.n_quarters}</td>
+                  <td className="tv-muted">{r.n_quarters}</td>
                 </tr>
               ))}
             </tbody>

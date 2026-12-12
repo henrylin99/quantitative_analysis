@@ -14,7 +14,8 @@ import {
   type PaperTrade,
 } from '../api/paperTrading'
 import { StockLink } from '../components/stock/StockLink'
-import { Badge, Card, Delta, KpiCell, PageHeader, SectionTitle } from '../components/ui'
+import { Badge, Card, Delta, KpiCell, SectionTitle } from '../components/ui'
+import { PageShell } from '../components/qt/PageShell'
 
 function fmtMoney(v: number | null | undefined): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '--'
@@ -205,15 +206,14 @@ export default function PaperTradingPage() {
   const alignment = alignmentQuery.data
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="模拟盘 Paper Trading"
-        subtitle={
+    <PageShell
+      title="模拟盘 Paper Trading"
+      subtitle={
           st
             ? `虚拟账户 ${st.account_id} · 建于 ${st.created_at} · 纯虚拟记账无券商接口 · 每日 18:30 信号 → 次日开盘成交`
             : '加载中…'
         }
-        right={
+      actions={
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -232,11 +232,12 @@ export default function PaperTradingPage() {
             </button>
           </div>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       <div className="space-y-1.5 p-1.5">
         {statusQuery.isError ? (
-          <Card className="p-4 text-xs text-danger">加载失败：{(statusQuery.error as Error).message}</Card>
+          <Card className="p-4 text-xs qt-text-danger">加载失败：{(statusQuery.error as Error).message}</Card>
         ) : null}
 
         {/* KPI 行 */}
@@ -342,7 +343,7 @@ export default function PaperTradingPage() {
                   type="button"
                   onClick={() => resetMutation.mutate()}
                   disabled={resetMutation.isPending}
-                  className="rounded-btn border border-danger/50 bg-danger/10 px-2.5 py-1 text-xs text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
+                  className="rounded-btn border border-danger/50 bg-danger/10 px-2.5 py-1 text-xs qt-text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
                 >
                   {resetMutation.isPending ? '重置中…' : '确认重置（清空持仓/流水）'}
                 </button>
@@ -354,13 +355,13 @@ export default function PaperTradingPage() {
                   取消
                 </button>
                 {resetMutation.isError ? (
-                  <span className="text-xs text-danger">{(resetMutation.error as Error).message}</span>
+                  <span className="text-xs qt-text-danger">{(resetMutation.error as Error).message}</span>
                 ) : null}
               </>
             )}
           </div>
         </Card>
       </div>
-    </div>
+    </PageShell>
   )
 }

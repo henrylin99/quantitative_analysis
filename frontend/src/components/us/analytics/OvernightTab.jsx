@@ -89,8 +89,8 @@ export default function OvernightTab({ mk = "us" }) {
   const vd = useMemo(() => regime(si), [si]);
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="spinner">隔夜数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载隔夜与跳空数据中…</div>;
+  if (err) return <div className="tv-spinner">隔夜数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载隔夜与跳空数据中…</div>;
 
   const top = ranking.slice(0, 5);
   const bottom = [...ranking].slice(-5).reverse();
@@ -116,7 +116,7 @@ export default function OvernightTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         隔夜与跳空 / <b>隔夜效应</b>（{data.n_names} 只标的，{data.n_days} 个交易日）。把每日收益拆成
         <b> 隔夜</b>（开盘/前收−1）与 <b>日内</b>（收盘/开盘−1），看收益是<b>盘外累积还是盘中赚取</b>。
         累积恒等：cum_total == cum_overnight · cum_intraday。滚动窗固定 {data.window} 日。
@@ -138,8 +138,8 @@ export default function OvernightTab({ mk = "us" }) {
       </ChartCard>
 
       {/* 市场统计行 */}
-      <div className="muted" style={{ fontSize: 11, margin: "10px 0 8px" }}>等权市场基准（全市场日收益均值，{mkt?.n ?? "—"} 日）</div>
-      <div className="stats">
+      <div className="tv-muted" style={{ fontSize: 11, margin: "10px 0 8px" }}>等权市场基准（全市场日收益均值，{mkt?.n ?? "—"} 日）</div>
+      <div className="tv-stats">
         <Stat label="年化隔夜" value={pct1(mkt?.ann_overnight)} tone={annTone(mkt?.ann_overnight)} sub="mean(隔夜)·252" />
         <Stat label="年化日内" value={pct1(mkt?.ann_intraday)} tone={annTone(mkt?.ann_intraday)} sub="mean(日内)·252" />
         <Stat label="年化总收益" value={pct1(mkt?.ann_total)} tone={annTone(mkt?.ann_total)} sub="mean(日收益)·252" />
@@ -151,10 +151,10 @@ export default function OvernightTab({ mk = "us" }) {
       {/* 个股统计行 */}
       {si && (
         <>
-          <div className="muted" style={{ fontSize: 11, margin: "10px 0 8px" }}>
+          <div className="tv-muted" style={{ fontSize: 11, margin: "10px 0 8px" }}>
             {si.symbol} · 滚动 {si.window} 日（{si.n} 个日收益）· 隔夜 Sharpe 排名 #{si.rank}/{data.n_stocks}
           </div>
-          <div className="stats">
+          <div className="tv-stats">
             <Stat label="年化隔夜" value={pct1(si.ann_overnight)} tone={annTone(si.ann_overnight)} sub="mean(隔夜)·252" />
             <Stat label="年化日内" value={pct1(si.ann_intraday)} tone={annTone(si.ann_intraday)} sub="mean(日内)·252" />
             <Stat label="年化总收益" value={pct1(si.ann_total)} tone={annTone(si.ann_total)} sub="mean(日收益)·252" />
@@ -175,7 +175,7 @@ export default function OvernightTab({ mk = "us" }) {
               { data: symIn, color: "#42a5f5", lineWidth: 2 },
               { data: symTot, color: "#ab47bc", lineWidth: 1 },
             ]} height={210} />
-          ) : <div className="muted" style={{ fontSize: 12 }}>选择标的。</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择标的。</div>}
         </ChartCard>
 
         <ChartCard title={`${si ? si.symbol : ""} 滚动隔夜 Sharpe（0 参考线）`}
@@ -185,31 +185,31 @@ export default function OvernightTab({ mk = "us" }) {
               { data: shLine, color: "#26a69a", lineWidth: 2 },
               { data: sh0, color: "#888", lineWidth: 1 },
             ]} height={210} />
-          ) : <div className="muted" style={{ fontSize: 12 }}>选择标的。</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择标的。</div>}
         </ChartCard>
       </div>
 
       {/* 方差分解 + 缺口统计 */}
       {si && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12, marginTop: 12 }}>
-          <div className="card" style={{ padding: 10 }}>
+          <div className="tv-card" style={{ padding: 10 }}>
             <h3 style={{ marginBottom: 6 }}>日收益方差分解（对数收益）</h3>
             <ShareBar label="隔夜份额" v={si.overnight_share} color="#ab47bc" />
             <ShareBar label="日内份额" v={si.intraday_share} color="#26a69a" />
             <ShareBar label="交叉项" v={si.cross_term} color="#ff9800" />
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
               三项之和 == 1。负交叉项 = 隔夜跳空后盘中反向回补（收益互相抵消）。
             </div>
           </div>
 
-          <div className="card" style={{ padding: 10 }}>
+          <div className="tv-card" style={{ padding: 10 }}>
             <h3 style={{ marginBottom: 6 }}>跳空统计</h3>
-            <div className="stats" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: 0 }}>
+            <div className="tv-stats" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: 0 }}>
               <Stat label="跳空频率" value={pct1(si.gap_freq)} sub="|开盘/前收−1|>1e-6" />
               <Stat label="回补率" value={pct1(si.fill_rate)} sub="上跳空:低≤前收" />
               <Stat label="平均幅度" value={pct1(si.mean_abs_gap)} sub="|跳空|均值" />
             </div>
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
               回补率高 = 跳空当日盘中常回到前收（均值回复）；低 = 跳空常延续（动量）。
             </div>
           </div>
@@ -218,23 +218,23 @@ export default function OvernightTab({ mk = "us" }) {
 
       {/* 隔夜 Sharpe 最高 / 最低 */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12, margin: "12px 0" }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>隔夜 Sharpe 最高 Top 5（盘外漂移最强）</h3>
           {top.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                 {r.name} · 年化隔夜 {pct1(r.ann_overnight)} · 回补 {pct1(r.fill_rate)}</span></span>
-              <span className="pos">Sharpe {sharpe(r.overnight_sharpe)}</span>
+              <span className="tv-pos">Sharpe {sharpe(r.overnight_sharpe)}</span>
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>隔夜 Sharpe 最低 Bottom 5（隔夜无溢价 / 负漂移）</h3>
           {bottom.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                 {r.name} · 年化隔夜 {pct1(r.ann_overnight)} · 回补 {pct1(r.fill_rate)}</span></span>
               <span className={r.overnight_sharpe < 0 ? "neg" : ""}>Sharpe {sharpe(r.overnight_sharpe)}</span>
             </div>
@@ -243,7 +243,7 @@ export default function OvernightTab({ mk = "us" }) {
       </div>
 
       {/* 全市场排名 */}
-      <div className="card">
+      <div className="tv-card">
         <h3>全市场隔夜效应排名 · 按隔夜 Sharpe 降序（rank 1 = 盘外漂移最强）</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -263,17 +263,17 @@ export default function OvernightTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td className={shTone(r.overnight_sharpe)}>{sharpe(r.overnight_sharpe)}</td>
                   <td className={shTone(r.intraday_sharpe)}>{sharpe(r.intraday_sharpe)}</td>
                   <td className={annTone(r.ann_overnight)}>{pct1(r.ann_overnight)}</td>
                   <td className={annTone(r.ann_intraday)}>{pct1(r.ann_intraday)}</td>
-                  <td className="muted">{share1(r.overnight_share)}</td>
-                  <td className="muted">{pct1(r.fill_rate)}</td>
-                  <td className="muted">{pct1(r.mean_abs_gap)}</td>
-                  <td className="muted">{r.n}</td>
+                  <td className="tv-muted">{share1(r.overnight_share)}</td>
+                  <td className="tv-muted">{pct1(r.fill_rate)}</td>
+                  <td className="tv-muted">{pct1(r.mean_abs_gap)}</td>
+                  <td className="tv-muted">{r.n}</td>
                 </tr>
               ))}
             </tbody>

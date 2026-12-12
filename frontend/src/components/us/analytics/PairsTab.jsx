@@ -37,10 +37,10 @@ function verdict(stats) {
 
 function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
@@ -129,27 +129,27 @@ export default function PairsTab({ mk = "us" }) {
           <select value={a} onChange={(e) => changeA(e.target.value)}>
             {(symbols.length ? symbols : [a]).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <span className="muted">/</span>
+          <span className="tv-muted">/</span>
           <span style={{ fontSize: 14 }}>标的 B</span>
           <select value={b} onChange={(e) => changeB(e.target.value)}>
             {(partners.length ? partners.map((p) => p.symbol) : [b]).map((s) => (
               <option key={s} value={s}>{s}{partners.find((p) => p.symbol === s) ? ` — ${partners.find((p) => p.symbol === s).name}` : ""}</option>
             ))}
           </select>
-          {detailLoading && <span className="muted" style={{ fontSize: 12 }}>计算协整中（逐伙伴 ADF）…</span>}
+          {detailLoading && <span className="tv-muted" style={{ fontSize: 12 }}>计算协整中（逐伙伴 ADF）…</span>}
         </div>
 
-        {detailErr && <div className="card neg" style={{ fontSize: 13 }}>配对详情加载失败：{detailErr}</div>}
-        {!pair && !detailLoading && <div className="spinner">加载配对详情中…</div>}
+        {detailErr && <div className="tv-card tv-neg" style={{ fontSize: 13 }}>配对详情加载失败：{detailErr}</div>}
+        {!pair && !detailLoading && <div className="tv-spinner">加载配对详情中…</div>}
 
         {pair && (
           <>
             <div className={`card ${vd.tone}`} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
               <div style={{ fontSize: 24, fontWeight: 700 }} className={vd.tone}>{pair.a}/{pair.b} · {vd.label}</div>
-              <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{vd.desc}</div>
+              <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{vd.desc}</div>
             </div>
 
-            <div className="stats" style={{ flexWrap: "wrap" }}>
+            <div className="tv-stats" style={{ flexWrap: "wrap" }}>
               <Stat label="对冲比 β" value={signed(pair.beta, 3)} sub="价格 OLS 斜率" />
               <Stat label="收益相关" value={fixed3(pair.corr)} tone={(pair.corr ?? 0) >= 0.5 ? "pos" : ""} sub="≠协整" />
               <Stat label="ADF t 统计量" value={signed(pair.tstat)} tone={tTone(pair.tstat)}
@@ -161,53 +161,53 @@ export default function PairsTab({ mk = "us" }) {
               <Stat label="共同交易日" value={pair.n} sub="价格对齐样本" />
             </div>
 
-            <div className="card">
+            <div className="tv-card">
               <h3>对冲价差 s = P<sub>a</sub> − (α+β·P<sub>b</sub>)（灰线 = 均值）</h3>
               <LineChart series={[
                 { data: spreadLine, color: "#26a69a", lineWidth: 2 },
                 { data: spreadMean, color: "#888", lineWidth: 1 },
               ]} height={200} />
-              <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+              <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
                 残差价差。围绕均值回归 = 可交易；发散 = 非协整。z 偏离 ±2σ 是建仓区。
               </div>
             </div>
 
-            <div className="card">
+            <div className="tv-card">
               <h3>价差 z-score（±2σ 带）</h3>
               <LineChart series={[
                 { data: zLine, color: "#ef5350", lineWidth: 2 },
                 { data: zUp, color: "#888", lineWidth: 1 },
                 { data: zDn, color: "#888", lineWidth: 1 },
               ]} height={200} />
-              <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+              <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
                 触及 +2 = 做空 A / 做多 B，触及 -2 = 反之；回归 0 时平仓。带越窄、回归越快 = 越好的配对。
               </div>
             </div>
 
-            <div className="card">
+            <div className="tv-card">
               <h3>归一化价格 · {pair.a}（红）vs {pair.b}（蓝），均起点 = 1</h3>
               <LineChart series={[
                 { data: priceA, color: "#ef5350", lineWidth: 2 },
                 { data: priceB, color: "#4f93e7", lineWidth: 1.5 },
               ]} height={200} />
-              <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+              <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
                 视觉上「同涨同跌」可能相关很高，但只要价差不平稳（非协整），统计套利就会亏——相关≠协整的直观体现。
               </div>
             </div>
 
-            <div className="card">
+            <div className="tv-card">
               <h3>{a} 的最佳协整伙伴 Top 5（ADF t 最负，点击切换 B）</h3>
               {topCoint.map((r) => (
                 <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
                   onClick={() => changeB(r.symbol)}>
-                  <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>
+                  <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>
                     {r.name} · 半衰期 {hlLabel(r.halflife)} · 相关 {fixed3(r.corr)}</span></span>
                   <span className={tTone(r.tstat)}>t {signed(r.tstat)}</span>
                 </div>
               ))}
             </div>
 
-            <div className="card">
+            <div className="tv-card">
               <h3>{a} 的全部协整伙伴排名 · 按 ADF t 升序（rank 1 = 最强协整）</h3>
               <div className="scroll" style={{ maxHeight: 460 }}>
                 <table className="data">
@@ -225,15 +225,15 @@ export default function PairsTab({ mk = "us" }) {
                   <tbody>
                     {sortedPartners.map((r) => (
                       <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => changeB(r.symbol)}>
-                        <td className="muted">{r.rank}</td>
+                        <td className="tv-muted">{r.rank}</td>
                         <td><b>{r.symbol}</b></td>
-                        <td className="muted">{r.name}</td>
+                        <td className="tv-muted">{r.name}</td>
                         <td className={tTone(r.tstat)}>{signed(r.tstat)}</td>
-                        <td className="muted">{hlLabel(r.halflife)}</td>
-                        <td className="muted">{fixed3(r.corr)}</td>
-                        <td className="muted">{signed(r.beta, 3)}</td>
+                        <td className="tv-muted">{hlLabel(r.halflife)}</td>
+                        <td className="tv-muted">{fixed3(r.corr)}</td>
+                        <td className="tv-muted">{signed(r.beta, 3)}</td>
                         <td className={zTone(r.spread_z)}>{signed(r.spread_z)}</td>
-                        <td className="muted">{r.n}</td>
+                        <td className="tv-muted">{r.n}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -249,25 +249,25 @@ export default function PairsTab({ mk = "us" }) {
   // ---------------------------------------------------------- 扫描视图 ----
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         配对交易 / 协整扫描。回答「<b>两只股票对冲后的价差是否平稳（均值回归）</b>」。
         后端在价格水平上拟合 P<sub>a</sub>=α+β·P<sub>b</sub>，残差即价差，再做 ADF 检验；
         预筛条件 |收益相关| ≥ {scan?.min_corr ?? 0.30}（协整几乎必然伴随高收益相关）。
         <b>相关系数（收益层面）≠ 协整（价格层面）</b>。点击任意一行加载该配对的价差 / z-score 图与检验细节。
       </div>
 
-      {scanErr && <div className="card neg" style={{ fontSize: 13 }}>协整扫描加载失败：{scanErr}</div>}
-      {!scan && !scanErr && <div className="spinner">扫描全池协整配对中…</div>}
+      {scanErr && <div className="tv-card tv-neg" style={{ fontSize: 13 }}>协整扫描加载失败：{scanErr}</div>}
+      {!scan && !scanErr && <div className="tv-spinner">扫描全池协整配对中…</div>}
 
       {scan && (
         <>
-          <div className="stats" style={{ flexWrap: "wrap" }}>
+          <div className="tv-stats" style={{ flexWrap: "wrap" }}>
             <Stat label="池内标的" value={scan.n_names} sub={`候选对 ${scan.n_pairs_candidates}`} />
             <Stat label="进入 ADF 配对" value={scan.n_pairs_tested} sub={`按 |corr| 降序截断（上限 ${scan.max_adf_pairs}）`} />
             <Stat label="展示 Top" value={scan.pairs?.length ?? 0} sub="按 ADF t 升序（最协整在前）" />
           </div>
 
-          <div className="card">
+          <div className="tv-card">
             <h3>全池协整配对扫描 Top（点击行查看价差详情）</h3>
             <div className="scroll" style={{ maxHeight: 560 }}>
               <table className="data">
@@ -287,23 +287,23 @@ export default function PairsTab({ mk = "us" }) {
                 <tbody>
                   {sortRows(scan.pairs || [], sortKey, sortDir).map((r) => (
                     <tr key={`${r.symbol_a}|${r.symbol_b}`} style={{ cursor: "pointer" }} onClick={() => openPair(r)}>
-                      <td className="muted">{r.rank}</td>
+                      <td className="tv-muted">{r.rank}</td>
                       <td><b>{r.symbol_a}</b></td>
-                      <td className="muted">{r.name_a}</td>
+                      <td className="tv-muted">{r.name_a}</td>
                       <td><b>{r.symbol_b}</b></td>
-                      <td className="muted">{r.name_b}</td>
+                      <td className="tv-muted">{r.name_b}</td>
                       <td className={tTone(r.tstat)}>{signed(r.tstat)}</td>
-                      <td className="muted">{hlLabel(r.halflife)}</td>
-                      <td className="muted">{signed(r.beta, 3)}</td>
-                      <td className="muted">{fixed3(r.corr)}</td>
+                      <td className="tv-muted">{hlLabel(r.halflife)}</td>
+                      <td className="tv-muted">{signed(r.beta, 3)}</td>
+                      <td className="tv-muted">{fixed3(r.corr)}</td>
                       <td className={zTone(r.spread_z)}>{signed(r.spread_z)}</td>
-                      <td className="muted">{r.n}</td>
+                      <td className="tv-muted">{r.n}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
               ADF t ≤ -3.37 视为协整（价差平稳、可统计套利）；-3.37 ~ -2.86 边缘；&gt; -2.86 非协整。
             </div>
           </div>

@@ -65,8 +65,8 @@ export default function RelStrengthTab({ mk = "us" }) {
   // 所选标的的汇总（symbol_info 不可用时从排名行取）。
   const symRow = useMemo(() => ranking.find((r) => r.symbol === symbol) || null, [ranking, symbol]);
 
-  if (err) return <div className="spinner">相对强度数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载相对强度数据中…</div>;
+  if (err) return <div className="tv-spinner">相对强度数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载相对强度数据中…</div>;
 
   const indexLine = toLine(data.index);
   const breadthLine = toLine(data.breadth);
@@ -82,14 +82,14 @@ export default function RelStrengthTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         相对强度排名（{data.n_stocks} 只标的，{data.n_days} 个交易日）。基准 = <b>标的池等权指数</b>（剔除权重股偏置）。
         回答「<b>剔除大盘 beta 后谁在真正领涨/领跌</b>」——一只涨 5% 但市场涨 10% 的标的，是跑输的。
       </div>
 
       <RegimeBanner label={reg.label} tone={reg.tone} desc={reg.desc} />
 
-      <div className="stats">
+      <div className="tv-stats">
         <Stat label={`市场等权（${period}日）`} value={signedPct1(data.mkt_ret_period)}
           tone={data.mkt_ret_period > 0 ? "pos" : data.mkt_ret_period < 0 ? "neg" : ""} sub="平均股票基准" />
         <Stat label="中位相对收益" value={signedPct1(data.median_rs_ret)}
@@ -114,7 +114,7 @@ export default function RelStrengthTab({ mk = "us" }) {
       </div>
 
       {/* 所选标的汇总（从排名行取，路由未透出逐日 RS 线） */}
-      <div className="card" style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+      <div className="tv-card" style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
         <span style={{ fontSize: 14 }}>个股相对强度</span>
         <select value={symbol} onChange={(e) => setSymbol(e.target.value)}>
           {ranking.map((r) => <option key={r.symbol} value={r.symbol}>{r.symbol} — {r.name}</option>)}
@@ -122,7 +122,7 @@ export default function RelStrengthTab({ mk = "us" }) {
         {symRow ? (
           <>
             <b style={{ fontSize: 16 }}>{symRow.symbol}</b>
-            <span className="muted">{symRow.name}</span>
+            <span className="tv-muted">{symRow.name}</span>
             <Stat label="相对收益" value={signedPct1(symRow.rs_ret)}
               tone={symRow.rs_ret > 0 ? "pos" : symRow.rs_ret < 0 ? "neg" : ""} />
             <Stat label="绝对收益" value={signedPct1(symRow.abs_ret)}
@@ -133,33 +133,33 @@ export default function RelStrengthTab({ mk = "us" }) {
               sub={`RS 比率 vs MA${data.ma_trend ?? 20}`} />
             <Stat label="现价" value={price2(symRow.close)} />
           </>
-        ) : <span className="muted" style={{ fontSize: 12 }}>标的不在排名中。</span>}
+        ) : <span className="tv-muted" style={{ fontSize: 12 }}>标的不在排名中。</span>}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginBottom: 12 }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>领涨 Top 5（相对收益）</h3>
           {leaders.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-              <span className="pos">{signedPct1(r.rs_ret)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+              <span className="tv-pos">{signedPct1(r.rs_ret)}</span>
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>领跌 Bottom 5（相对收益）</h3>
           {laggards.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-              <span className="neg">{signedPct1(r.rs_ret)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+              <span className="tv-neg">{signedPct1(r.rs_ret)}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全市场相对强度排名 · 周期可调
           <select value={period} onChange={(e) => setPeriod(+e.target.value)} style={{ marginLeft: 8 }}>
             {PERIOD_OPTS.map((p) => <option key={p} value={p}>{p} 日</option>)}
@@ -182,9 +182,9 @@ export default function RelStrengthTab({ mk = "us" }) {
                 const tl = trendLabel(r.trend);
                 return (
                   <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                    <td className="muted">{r.rank}</td>
+                    <td className="tv-muted">{r.rank}</td>
                     <td><b>{r.symbol}</b></td>
-                    <td className="muted">{r.name}</td>
+                    <td className="tv-muted">{r.name}</td>
                     <td className={r.rs_ret > 0 ? "pos" : r.rs_ret < 0 ? "neg" : ""}>{signedPct1(r.rs_ret)}</td>
                     <td className={r.abs_ret > 0 ? "pos" : r.abs_ret < 0 ? "neg" : ""}>{signedPct1(r.abs_ret)}</td>
                     <td>{num(r.rs_ratio)?.toFixed(3) ?? "—"}</td>

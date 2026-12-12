@@ -10,8 +10,9 @@ import {
   type RankTrendPoint,
 } from '../api/market'
 import { StockLink } from '../components/stock/StockLink'
-import { Card, EmptyState, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
+import { Card, EmptyState, SectionTitle, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
+import { PageShell } from '../components/qt/PageShell'
 
 const PERIODS = [
   { key: 'day', label: '当日' },
@@ -302,11 +303,10 @@ export default function HotStocksPage() {
   const skyrocket = hotQuery.data?.skyrocket ?? []
 
   return (
-    <div className="app-root min-h-full">
-      <PageHeader
-        title="热股榜单"
-        subtitle="同花顺热股榜 / 飙升榜 / 历史排行（按市场关注度排序）"
-        right={
+    <PageShell
+      title="热股榜单"
+      subtitle="同花顺热股榜 / 飙升榜 / 历史排行（按市场关注度排序）"
+      actions={
           <div className="flex items-center gap-1.5">
             <div className="flex items-center gap-1">
               {PERIODS.map((item) => (
@@ -334,11 +334,12 @@ export default function HotStocksPage() {
             </button>
           </div>
         }
-      />
+      className="app-root min-h-full"
+    >
 
       {view !== 'history' && hotQuery.isError ? (
         <div className="p-1.5">
-          <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs text-danger">
+          <Card className="border-danger/30 bg-danger/5 px-4 py-3 text-xs qt-text-danger">
             热股榜加载失败：{(hotQuery.error as Error)?.message ?? '未知错误'}
             <button type="button" className="ml-2 underline" onClick={() => hotQuery.refetch()}>
               重试
@@ -388,6 +389,6 @@ export default function HotStocksPage() {
           </Card>
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

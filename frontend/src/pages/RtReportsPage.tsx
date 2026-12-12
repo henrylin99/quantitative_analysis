@@ -16,8 +16,10 @@ import {
   type ReportSubscription,
 } from '../api/realtime'
 import { fetchPortfolios } from '../api/mlFactor'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatDateTime, formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { FileText, Mail, PieChart } from 'lucide-react'
 
 const TABS = [
   { key: 'reports', label: '报告列表' },
@@ -44,22 +46,22 @@ function SectionRenderer({ section }: { section: ReportSection }) {
           }
     return (
       <div className="mb-3">
-        <div className="side-group-label">{section.title ?? '图表'}</div>
+        <div className="qt-side-group-label">{section.title ?? '图表'}</div>
         <EChart option={option} height={260} />
       </div>
     )
   }
   if (section.type === 'metrics' && Array.isArray(content)) {
     return (
-      <div className="row g-2 mb-3">
+      <div className="qt-grid qt-gap-sm mb-3">
         {(content as { value: number; format?: string; label: string }[]).map((m, i) => (
-          <div className="col-md-3 col-6" key={i}>
-            <div className="stat" style={{ padding: '10px 12px' }}>
-              <div className="stat-value" style={{ fontSize: 17 }}>
+          <div className="qt-col-md-3 qt-col-6" key={i}>
+            <div className="qt-kpi" style={{ padding: '10px 12px' }}>
+              <div className="qt-value" style={{ fontSize: 17 }}>
                 {formatNumber(m.value, 2)}
                 {m.format === 'percent' ? '%' : ''}
               </div>
-              <div className="stat-label">{m.label}</div>
+              <div className="qt-label">{m.label}</div>
             </div>
           </div>
         ))}
@@ -74,9 +76,9 @@ function SectionRenderer({ section }: { section: ReportSection }) {
     const cols = table.columns ?? (rows[0] ? Object.keys(rows[0]).map((k) => ({ label: k, key: k })) : [])
     return (
       <div className="mb-3">
-        <div className="side-group-label">{section.title ?? '表格'}</div>
-        <div className="table-container" style={{ maxHeight: 260 }}>
-          <table className="data-table">
+        <div className="qt-side-group-label">{section.title ?? '表格'}</div>
+        <div className="qt-table-wrap" style={{ maxHeight: 260 }}>
+          <table className="qt-table">
             <thead>
               <tr>
                 {cols.map((c) => (
@@ -100,7 +102,7 @@ function SectionRenderer({ section }: { section: ReportSection }) {
   }
   return (
     <div className="mb-3">
-      {section.title && <div className="side-group-label">{section.title}</div>}
+      {section.title && <div className="qt-side-group-label">{section.title}</div>}
       <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.8 }}>{String(content ?? '')}</div>
     </div>
   )
@@ -210,22 +212,20 @@ export default function RtReportsPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>报告管理</h2>
-          <p className="desc">报告生成 / 模板 / 订阅 / 统计</p>
-        </div>
-        <div className="d-flex gap-2 align-items-end flex-wrap">
-          <input className="form-control form-control-sm w-auto" placeholder="报告名称（可空）" value={genName} onChange={(e) => setGenName(e.target.value)} />
-          <select className="form-select form-select-sm w-auto" value={genType} onChange={(e) => setGenType(e.target.value)}>
+    <PageShell
+      title="报告管理"
+      subtitle="报告生成 / 模板 / 订阅 / 统计"
+      actions={<>
+<div className="qt-flex gap-2 qt-items-end flex-wrap">
+          <input className="qt-input qt-input-sm w-auto" placeholder="报告名称（可空）" value={genName} onChange={(e) => setGenName(e.target.value)} />
+          <select className="qt-select qt-select-sm w-auto" value={genType} onChange={(e) => setGenType(e.target.value)}>
             {REPORT_TYPES.map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
             ))}
           </select>
-          <select className="form-select form-select-sm w-auto" value={genTemplate} onChange={(e) => setGenTemplate(e.target.value)}>
+          <select className="qt-select qt-select-sm w-auto" value={genTemplate} onChange={(e) => setGenTemplate(e.target.value)}>
             <option value="">默认模板</option>
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
@@ -234,7 +234,7 @@ export default function RtReportsPage() {
             ))}
           </select>
           {portfolioReport && (
-            <select className="form-select form-select-sm w-auto" value={genPid} onChange={(e) => setGenPid(e.target.value)}>
+            <select className="qt-select qt-select-sm w-auto" value={genPid} onChange={(e) => setGenPid(e.target.value)}>
               <option value="">选择组合</option>
               {(Array.isArray(portfolios) ? portfolios : []).map((p) => (
                 <option key={p.portfolio_id} value={p.portfolio_id}>
@@ -243,64 +243,64 @@ export default function RtReportsPage() {
               ))}
             </select>
           )}
-          <button type="button" className="btn btn-primary btn-sm" disabled={genBusy || (portfolioReport && !genPid)} onClick={handleGenerate}>
+          <button type="button" className="qt-btn primary qt-btn-sm" disabled={genBusy || (portfolioReport && !genPid)} onClick={handleGenerate}>
             {genBusy ? '生成中…' : '生成报告'}
           </button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setTab('templates')}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={() => setTab('templates')}>
             新建模板
           </button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setTab('subs')}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={() => setTab('subs')}>
             新建订阅
           </button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={loadAll}>
+          <button type="button" className="qt-btn qt-btn-sm" onClick={loadAll}>
             ⟳ 刷新
           </button>
         </div>
-      </div>
-
-      {msg && <div className="alert-note mb-3">{msg}</div>}
+</>}
+    >
+      {msg && <div className="qt-alert-note mb-3">{msg}</div>}
       {loading && <Loading text="加载报告数据..." />}
       {error && <ErrorState message={error} onRetry={loadAll} />}
 
       {stats && !loading && (
-        <div className="stat-grid">
-          <div className="stat">
-            <div className="stat-value">{stats.reports.total}</div>
-            <div className="stat-label">总报告</div>
+        <div className="qt-kpistrip wrap">
+          <div className="qt-kpi">
+            <div className="qt-value">{stats.reports.total}</div>
+            <div className="qt-label">总报告</div>
             <div className="sub">成功率 {formatNumber(stats.reports.success_rate, 1)}%</div>
           </div>
-          <div className="stat">
-            <div className="stat-value">{stats.templates.total}</div>
-            <div className="stat-label">总模板</div>
+          <div className="qt-kpi">
+            <div className="qt-value">{stats.templates.total}</div>
+            <div className="qt-label">总模板</div>
           </div>
-          <div className="stat">
-            <div className="stat-value">{stats.subscriptions.total}</div>
-            <div className="stat-label">总订阅</div>
+          <div className="qt-kpi">
+            <div className="qt-value">{stats.subscriptions.total}</div>
+            <div className="qt-label">总订阅</div>
           </div>
-          <div className="stat">
-            <div className="stat-value">{formatNumber(stats.reports.success_rate, 1)}%</div>
-            <div className="stat-label">报告成功率</div>
+          <div className="qt-kpi">
+            <div className="qt-value">{formatNumber(stats.reports.success_rate, 1)}%</div>
+            <div className="qt-label">报告成功率</div>
           </div>
         </div>
       )}
 
-      <div className="seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
+      <div className="qt-seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
         {TABS.map((t) => (
-          <button key={t.key} type="button" className={`seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+          <button key={t.key} type="button" className={`qt-seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}
       </div>
 
       {tab === 'reports' && (
-        <div className="panel">
-          <div className="panel-head">
-            <h6 className="panel-title">
+        <div className="qt-panel">
+          <div className="qt-panel-head">
+            <h6 className="qt-panel-title">
               <span className="kicker" />
               报告列表
-              <span className="chip">{filteredReports.length} 份</span>
+              <span className="qt-chip">{filteredReports.length} 份</span>
             </h6>
-            <select className="form-select form-select-sm w-auto" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <select className="qt-select qt-select-sm w-auto" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option value="">全部类型</option>
               {[...new Set([...REPORT_TYPES, ...reports.map((r) => r.report_type)])].map((t) => (
                 <option key={t} value={t}>
@@ -309,13 +309,13 @@ export default function RtReportsPage() {
               ))}
             </select>
           </div>
-          <div className="panel-body d-flex flex-column gap-2">
+          <div className="qt-panel-body qt-flex qt-flex-col gap-2">
             {filteredReports.map((r) => (
               <div key={r.id} className="p-3 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                <div className="d-flex align-items-center gap-2 flex-wrap" role="button" onClick={() => setExpanded(expanded === r.id ? null : r.id)} style={{ cursor: 'pointer' }}>
+                <div className="qt-flex qt-items-center gap-2 flex-wrap" role="button" onClick={() => setExpanded(expanded === r.id ? null : r.id)} style={{ cursor: 'pointer' }}>
                   <b>{r.report_name}</b>
-                  <span className="chip">{r.report_type}</span>
-                  <span className={`badge ${r.report_status === 'completed' ? 'text-bg-success' : r.report_status === 'failed' ? 'text-bg-danger' : 'text-bg-secondary'}`}>
+                  <span className="qt-chip">{r.report_type}</span>
+                  <span className={`qt-chip ${r.report_status === 'completed' ? 'ok' : r.report_status === 'failed' ? 'err' : ''}`}>
                     {r.report_status}
                   </span>
                   <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{formatDateTime(r.generated_at)}</span>
@@ -323,9 +323,9 @@ export default function RtReportsPage() {
                 </div>
                 {expanded === r.id && (
                   <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-                    <div className="d-flex gap-2 mb-3 justify-content-end">
+                    <div className="qt-flex gap-2 mb-3 qt-justify-end">
                       <button
-                        className="btn btn-sm btn-outline-secondary"
+                        className="qt-btn qt-btn-sm"
                         onClick={(e) => {
                           e.stopPropagation()
                           exportReport(r.id, 'pdf').catch((err) => {
@@ -338,7 +338,7 @@ export default function RtReportsPage() {
                         导出 PDF
                       </button>
                       <button
-                        className="btn btn-sm btn-outline-secondary"
+                        className="qt-btn qt-btn-sm"
                         onClick={(e) => {
                           e.stopPropagation()
                           exportReport(r.id, 'html').catch((err) =>
@@ -352,34 +352,34 @@ export default function RtReportsPage() {
                     {(r.report_content?.sections ?? []).map((sec, i) => (
                       <SectionRenderer section={sec} key={i} />
                     ))}
-                    {(r.report_content?.sections ?? []).length === 0 && <EmptyState icon="📄" text="报告内容为空" />}
+                    {(r.report_content?.sections ?? []).length === 0 && <EmptyState icon={FileText} title="报告内容为空" />}
                   </div>
                 )}
               </div>
             ))}
-            {filteredReports.length === 0 && <EmptyState icon="📄" text="暂无报告，点击右上角「生成报告」" />}
+            {filteredReports.length === 0 && <EmptyState icon={FileText} title="暂无报告，点击右上角「生成报告」" />}
           </div>
         </div>
       )}
 
       {tab === 'templates' && (
         <>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 新建模板
               </h6>
             </div>
-            <div className="panel-body">
-              <div className="row g-3 align-items-end">
-                <div className="col-lg-3 col-md-6">
-                  <label className="form-label">模板名称</label>
-                  <input type="text" className="form-control" value={tplForm.template_name} onChange={(e) => setTplForm({ ...tplForm, template_name: e.target.value })} />
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end">
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+                  <label className="qt-label">模板名称</label>
+                  <input type="text" className="qt-input" value={tplForm.template_name} onChange={(e) => setTplForm({ ...tplForm, template_name: e.target.value })} />
                 </div>
-                <div className="col-lg-3 col-md-6">
-                  <label className="form-label">模板类型</label>
-                  <select className="form-select" value={tplForm.template_type} onChange={(e) => setTplForm({ ...tplForm, template_type: e.target.value })}>
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+                  <label className="qt-label">模板类型</label>
+                  <select className="qt-select" value={tplForm.template_type} onChange={(e) => setTplForm({ ...tplForm, template_type: e.target.value })}>
                     {REPORT_TYPES.map((t) => (
                       <option key={t} value={t}>
                         {t}
@@ -387,28 +387,28 @@ export default function RtReportsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-4 col-md-6">
-                  <label className="form-label">描述</label>
-                  <input type="text" className="form-control" value={tplForm.description} onChange={(e) => setTplForm({ ...tplForm, description: e.target.value })} />
+                <div className="qt-col-12 qt-col-lg-4 qt-col-md-6">
+                  <label className="qt-label">描述</label>
+                  <input type="text" className="qt-input" value={tplForm.description} onChange={(e) => setTplForm({ ...tplForm, description: e.target.value })} />
                 </div>
-                <div className="col-lg-2 col-md-6">
-                  <button type="button" className="btn btn-primary w-100" onClick={handleCreateTemplate}>
+                <div className="qt-col-12 qt-col-lg-2 qt-col-md-6">
+                  <button type="button" className="qt-btn primary qt-w-full" onClick={handleCreateTemplate}>
                     创建模板
                   </button>
                 </div>
               </div>
             </div>
           </div>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 模板列表
-                <span className="chip">{templates.length} 个</span>
+                <span className="qt-chip">{templates.length} 个</span>
               </h6>
             </div>
-            <div className="panel-body tight table-container">
-              <table className="data-table">
+            <div className="qt-panel-body tight qt-table-wrap">
+              <table className="qt-table">
                 <thead>
                   <tr>
                     <th>ID</th>
@@ -435,25 +435,25 @@ export default function RtReportsPage() {
 
       {tab === 'subs' && (
         <>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 新建订阅
               </h6>
-              <button type="button" className="btn btn-outline-primary btn-sm" onClick={handleDispatch}>
+              <button type="button" className="qt-btn accent qt-btn-sm" onClick={handleDispatch}>
                 立即分发
               </button>
             </div>
-            <div className="panel-body">
-              <div className="row g-3 align-items-end">
-                <div className="col-lg-2 col-md-6">
-                  <label className="form-label">订阅名称</label>
-                  <input type="text" className="form-control" value={subForm.subscription_name} onChange={(e) => setSubForm({ ...subForm, subscription_name: e.target.value })} />
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end">
+                <div className="qt-col-12 qt-col-lg-2 qt-col-md-6">
+                  <label className="qt-label">订阅名称</label>
+                  <input type="text" className="qt-input" value={subForm.subscription_name} onChange={(e) => setSubForm({ ...subForm, subscription_name: e.target.value })} />
                 </div>
-                <div className="col-lg-3 col-md-6">
-                  <label className="form-label">模板</label>
-                  <select className="form-select" value={subForm.template_id} onChange={(e) => setSubForm({ ...subForm, template_id: e.target.value })}>
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+                  <label className="qt-label">模板</label>
+                  <select className="qt-select" value={subForm.template_id} onChange={(e) => setSubForm({ ...subForm, template_id: e.target.value })}>
                     <option value="">选择模板</option>
                     {templates.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -462,32 +462,32 @@ export default function RtReportsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-3 col-md-6">
-                  <label className="form-label">邮箱</label>
-                  <input type="email" className="form-control" value={subForm.subscriber_email} onChange={(e) => setSubForm({ ...subForm, subscriber_email: e.target.value })} />
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-6">
+                  <label className="qt-label">邮箱</label>
+                  <input type="email" className="qt-input" value={subForm.subscriber_email} onChange={(e) => setSubForm({ ...subForm, subscriber_email: e.target.value })} />
                 </div>
-                <div className="col-lg-2 col-md-6">
-                  <label className="form-label">通知渠道</label>
-                  <input type="text" className="form-control" value={subForm.channels} onChange={(e) => setSubForm({ ...subForm, channels: e.target.value })} />
+                <div className="qt-col-12 qt-col-lg-2 qt-col-md-6">
+                  <label className="qt-label">通知渠道</label>
+                  <input type="text" className="qt-input" value={subForm.channels} onChange={(e) => setSubForm({ ...subForm, channels: e.target.value })} />
                 </div>
-                <div className="col-lg-2 col-md-6">
-                  <button type="button" className="btn btn-primary w-100" onClick={handleCreateSub}>
+                <div className="qt-col-12 qt-col-lg-2 qt-col-md-6">
+                  <button type="button" className="qt-btn primary qt-w-full" onClick={handleCreateSub}>
                     创建订阅
                   </button>
                 </div>
               </div>
             </div>
           </div>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 订阅列表
-                <span className="chip">{subs.length} 条</span>
+                <span className="qt-chip">{subs.length} 条</span>
               </h6>
             </div>
-            <div className="panel-body tight table-container">
-              <table className="data-table">
+            <div className="qt-panel-body tight qt-table-wrap">
+              <table className="qt-table">
                 <thead>
                   <tr>
                     <th>名称</th>
@@ -507,23 +507,23 @@ export default function RtReportsPage() {
                   ))}
                 </tbody>
               </table>
-              {subs.length === 0 && <EmptyState icon="📨" text="暂无订阅" />}
+              {subs.length === 0 && <EmptyState icon={Mail} title="暂无订阅" />}
             </div>
           </div>
         </>
       )}
 
       {tab === 'stats' && (
-        <div className="row g-3">
-          <div className="col-lg-6">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+        <div className="qt-grid qt-gap">
+          <div className="qt-col-12 qt-col-lg-6">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   报告类型分布
                 </h6>
               </div>
-              <div className="panel-body">
+              <div className="qt-panel-body">
                 {Object.keys(stats?.report_type_stats ?? {}).length > 0 ? (
                   <EChart
                     option={{
@@ -534,28 +534,28 @@ export default function RtReportsPage() {
                     height={340}
                   />
                 ) : (
-                  <EmptyState icon="📊" text="暂无统计" />
+                  <EmptyState icon={PieChart} title="暂无统计" />
                 )}
               </div>
             </div>
           </div>
-          <div className="col-lg-6">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12 qt-col-lg-6">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   统计概览
                 </h6>
               </div>
-              <div className="panel-body d-flex gap-2 flex-wrap">
-                <span className="chip">报告完成 {stats?.reports.completed ?? '--'} / 失败 {stats?.reports.failed ?? '--'}</span>
-                <span className="chip">活跃模板 {stats?.templates.active ?? '--'}</span>
-                <span className="chip">活跃订阅 {stats?.subscriptions.active ?? '--'}</span>
+              <div className="qt-panel-body qt-flex gap-2 flex-wrap">
+                <span className="qt-chip">报告完成 {stats?.reports.completed ?? '--'} / 失败 {stats?.reports.failed ?? '--'}</span>
+                <span className="qt-chip">活跃模板 {stats?.templates.active ?? '--'}</span>
+                <span className="qt-chip">活跃订阅 {stats?.subscriptions.active ?? '--'}</span>
               </div>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

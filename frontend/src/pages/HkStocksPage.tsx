@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { fetchHkMeta, fetchHkStocks, type HkStockRow } from '../api/hkStock'
-import { EmptyState, ErrorState, TableSkeleton } from '../components/StateViews'
+import { EmptyState, ErrorState, TableSkeleton } from '../components/qt/States'
 import SyncButton from '../components/SyncButton'
+import { PageShell } from '../components/qt/PageShell'
+import { Search } from 'lucide-react'
 
 const PAGE_SIZE = 50
 
@@ -159,39 +161,37 @@ export default function HkStocksPage() {
   const columns = expanded ? [...DEFAULT_COLUMNS, ...EXTRA_COLUMNS] : DEFAULT_COLUMNS
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>港股行情</h2>
-          <p className="desc">港交所核心股票池行情与技术指标，数据来自雅虎财经离线快照（约 15 分钟延迟，非实时）</p>
-        </div>
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          {data && <span className="chip">共 {data.total} 只</span>}
-          <span className="chip">最新数据日期 {tradeDate ?? '--'}</span>
+    <PageShell
+      title="港股行情"
+      subtitle="港交所核心股票池行情与技术指标，数据来自雅虎财经离线快照（约 15 分钟延迟，非实时）"
+      actions={<>
+<div className="qt-flex qt-items-center gap-2 flex-wrap">
+          {data && <span className="qt-chip">共 {data.total} 只</span>}
+          <span className="qt-chip">最新数据日期 {tradeDate ?? '--'}</span>
           <SyncButton market="hk" onSynced={refreshAll} />
         </div>
-      </div>
-
-      <div className="panel">
-        <div className="panel-body">
-          <form className="row g-3 align-items-end" onSubmit={handleSearch}>
-            <div className="col-md-4">
-              <label className="form-label">关键字</label>
+</>}
+    >
+      <div className="qt-panel">
+        <div className="qt-panel-body">
+          <form className="qt-grid qt-gap qt-items-end" onSubmit={handleSearch}>
+            <div className="qt-col-12 qt-col-md-4">
+              <label className="qt-label">关键字</label>
               <input
                 type="text"
-                className="form-control"
+                className="qt-input"
                 placeholder="代码 / 名称，如 0700 或 腾讯"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
               />
             </div>
-            <div className="col-md-4 d-flex gap-2">
-              <button type="submit" className="btn btn-primary" style={{ minWidth: 96 }}>
+            <div className="qt-col-12 qt-col-md-4 qt-flex gap-2">
+              <button type="submit" className="qt-btn primary" style={{ minWidth: 96 }}>
                 搜索
               </button>
               <button
                 type="button"
-                className="btn btn-outline-secondary"
+                className="qt-btn"
                 onClick={() => {
                   setKeyword('')
                   setAppliedKeyword('')
@@ -206,8 +206,8 @@ export default function HkStocksPage() {
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-body tight table-container">
+      <div className="qt-panel">
+        <div className="qt-panel-body tight qt-table-wrap">
           {error ? (
             <div className="p-3">
               <ErrorState message={error} onRetry={() => load(offset, appliedKeyword, sortBy, sortAsc)} />
@@ -216,7 +216,7 @@ export default function HkStocksPage() {
             <TableSkeleton rows={10} />
           ) : (
             <>
-              <table className="data-table">
+              <table className="qt-table">
                 <thead>
                   <tr>
                     {columns.map((col, idx) => {
@@ -269,7 +269,7 @@ export default function HkStocksPage() {
                               <td key={col.key} style={{ fontWeight: 600 }}>
                                 {row.name_zh || row.name || '--'}
                                 {row.name_zh && row.name && (
-                                  <div className="text-muted" style={{ fontSize: 11, fontWeight: 400 }}>
+                                  <div className="qt-text-muted" style={{ fontSize: 11, fontWeight: 400 }}>
                                     {row.name}
                                   </div>
                                 )}
@@ -290,40 +290,40 @@ export default function HkStocksPage() {
                   ) : (
                     <tr>
                       <td colSpan={columns.length}>
-                        <EmptyState icon="🔍" text="没有符合条件的港股" />
+                        <EmptyState icon={Search} title="没有符合条件的港股" />
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
-              <div className="d-flex justify-content-between align-items-center py-3">
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setExpanded((v) => !v)}>
+              <div className="qt-flex qt-justify-between qt-items-center py-3">
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setExpanded((v) => !v)}>
                   {expanded ? '收起扩展列' : '更多列'}
                 </button>
                 {totalPages > 1 && (
                   <nav>
-                    <ul className="pagination pagination-sm mb-0">
-                      <li className={`page-item ${page <= 1 ? 'disabled' : ''}`}>
+                    <ul className="qt-pagination qt-pagination-sm mb-0">
+                      <li className={`qt-page-item ${page <= 1 ? 'disabled' : ''}`}>
                         <button
-                          className="page-link"
+                          className="qt-page-link"
                           onClick={() => load(offset - PAGE_SIZE, appliedKeyword, sortBy, sortAsc)}
                         >
                           上一页
                         </button>
                       </li>
                       {pageButtons().map((p) => (
-                        <li key={p} className={`page-item ${p === page ? 'active' : ''}`}>
+                        <li key={p} className={`qt-page-item ${p === page ? 'active' : ''}`}>
                           <button
-                            className="page-link"
+                            className="qt-page-link"
                             onClick={() => load((p - 1) * PAGE_SIZE, appliedKeyword, sortBy, sortAsc)}
                           >
                             {p}
                           </button>
                         </li>
                       ))}
-                      <li className={`page-item ${page >= totalPages ? 'disabled' : ''}`}>
+                      <li className={`qt-page-item ${page >= totalPages ? 'disabled' : ''}`}>
                         <button
-                          className="page-link"
+                          className="qt-page-link"
                           onClick={() => load(offset + PAGE_SIZE, appliedKeyword, sortBy, sortAsc)}
                         >
                           下一页
@@ -338,11 +338,11 @@ export default function HkStocksPage() {
         </div>
       </div>
 
-      <p className="text-muted" style={{ fontSize: 12 }}>
+      <p className="qt-text-muted" style={{ fontSize: 12 }}>
         股票池与数据处理移植自 hk_stock_screener 项目（雅虎财经 2 年日线 + 技术指标/形态/财务字段）。
         点击行查看 <Link to="/hk">详情</Link>：K 线行情与技术指标。
       </p>
-    </div>
+    </PageShell>
   )
 }
 

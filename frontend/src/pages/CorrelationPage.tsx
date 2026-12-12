@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import EChart from '../charts/EChart'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchCorrelation, type CorrelationResult } from '../api/insights'
 import { formatNumber, pctClass } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { Puzzle } from 'lucide-react'
 
 interface PickedStock {
   ts_code: string
@@ -112,26 +114,24 @@ export default function CorrelationPage() {
   }, [result, palette])
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>组合相关性</h2>
-          <p className="desc">自选组合日收益相关性矩阵 + 等权净值 + 风险贡献分解（后复权口径）</p>
-        </div>
-        {result && !result.error && result.avg_corr != null && (
-          <span className="chip">平均相关系数 {result.avg_corr}</span>
+    <PageShell
+      title="组合相关性"
+      subtitle="自选组合日收益相关性矩阵 + 等权净值 + 风险贡献分解（后复权口径）"
+      actions={<>
+{result && !result.error && result.avg_corr != null && (
+          <span className="qt-chip">平均相关系数 {result.avg_corr}</span>
         )}
-      </div>
-
-      <div className="panel mb-3">
-        <div className="panel-body">
-          <div className="d-flex gap-2 align-items-center flex-wrap">
+</>}
+    >
+      <div className="qt-panel mb-3">
+        <div className="qt-panel-body">
+          <div className="qt-flex gap-2 qt-items-center flex-wrap">
             {picked.map((p) => (
-              <span className="chip" key={p.ts_code}>
+              <span className="qt-chip" key={p.ts_code}>
                 {p.name ? `${p.name} · ` : ''}{p.ts_code}
                 <button
                   type="button"
-                  className="btn btn-link btn-sm p-0 ms-1"
+                  className="qt-btn ghost qt-btn-sm p-0 ms-1"
                   style={{ color: 'inherit', textDecoration: 'none' }}
                   onClick={() => removeStock(p.ts_code)}
                 >
@@ -140,30 +140,30 @@ export default function CorrelationPage() {
               </span>
             ))}
             {picked.length < 12 && (
-              <span className="d-flex gap-2 align-items-center">
+              <span className="qt-flex gap-2 qt-items-center">
                 <input
                   type="text"
-                  className="form-control form-control-sm"
+                  className="qt-input qt-input-sm"
                   style={{ width: 140 }}
                   placeholder="加代码如 601318"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && addStock()}
                 />
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={addStock}>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={addStock}>
                   添加
                 </button>
               </span>
             )}
-            <span className="d-flex gap-2 align-items-center ms-auto">
-              <div className="seg" role="group">
+            <span className="qt-flex gap-2 qt-items-center ms-auto">
+              <div className="qt-seg" role="group">
                 {[60, 120, 250].map((n) => (
-                  <button key={n} type="button" className={`seg-item ${days === n ? 'active' : ''}`} onClick={() => setDays(n)}>
+                  <button key={n} type="button" className={`qt-seg-item ${days === n ? 'active' : ''}`} onClick={() => setDays(n)}>
                     {n}日
                   </button>
                 ))}
               </div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={run} disabled={loading}>
+              <button type="button" className="qt-btn primary qt-btn-sm" onClick={run} disabled={loading}>
                 计算相关性
               </button>
             </span>
@@ -173,46 +173,46 @@ export default function CorrelationPage() {
 
       {error && <ErrorState message={error} onRetry={run} />}
       {loading && <Loading />}
-      {!loading && !error && (!result || result.error) && <EmptyState icon="🧩" text={result?.error ?? '添加至少 2 只股票后计算'} />}
+      {!loading && !error && (!result || result.error) && <EmptyState icon={Puzzle} title={result?.error ?? '添加至少 2 只股票后计算'} />}
 
       {!loading && !error && result && !result.error && (
-        <div className="row g-3">
-          <div className="col-lg-7">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+        <div className="qt-grid qt-gap">
+          <div className="qt-col-12 qt-col-lg-7">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   相关性矩阵（{result.start_date} ~ {result.end_date}，{result.days} 个交易日）
                 </h6>
               </div>
-              <div className="panel-body">
+              <div className="qt-panel-body">
                 <EChart option={heatOption!} height={Math.max(320, result.codes.length * 48 + 100)} />
               </div>
             </div>
           </div>
-          <div className="col-lg-5">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12 qt-col-lg-5">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   等权组合净值
                 </h6>
               </div>
-              <div className="panel-body">
+              <div className="qt-panel-body">
                 <EChart option={navOption!} height={Math.max(320, result.codes.length * 48 + 100)} />
               </div>
             </div>
           </div>
-          <div className="col-12">
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   单票风险收益与风险贡献
                 </h6>
               </div>
-              <div className="panel-body tight table-container" style={{ maxHeight: 460 }}>
-                <table className="data-table">
+              <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 460 }}>
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>股票</th>
@@ -232,7 +232,7 @@ export default function CorrelationPage() {
                         <td className={`num ${pctClass(row.cum_return)}`}>{formatNumber(row.cum_return, 2)}</td>
                         <td className="num">{formatNumber(row.ann_vol, 2)}</td>
                         <td className="num">{formatNumber(row.sharpe, 2)}</td>
-                        <td className="num text-down">{formatNumber(row.max_drawdown, 2)}</td>
+                        <td className="num qt-text-down">{formatNumber(row.max_drawdown, 2)}</td>
                         <td className="num">{formatNumber(row.risk_contrib, 1)}</td>
                       </tr>
                     ))}
@@ -243,6 +243,6 @@ export default function CorrelationPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

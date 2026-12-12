@@ -1,15 +1,21 @@
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { lazy, Suspense, useEffect, Component, type ReactNode } from 'react'
-import {
-  Activity, AlarmClock, BookOpen, Bot, Brain, Briefcase, ChartCandlestick, Coins, Compass, Crosshair, Database, Dna,
-   Factory, FileText, Flag, Flame, FlaskConical, Globe, HeartPulse, Home,
-  LayoutDashboard, LayoutGrid, Layers, Lightbulb, List, Medal, MessageSquare, Moon, DollarSign,
-  Newspaper, PieChart, Plug, Radar, Radio, Search, Shield, Star, Sun, Timer,
-  TrendingUp, Trophy, Wallet, Zap,
-  type LucideIcon,
-} from 'lucide-react'
-import { ThemeProvider, useTheme } from './theme/ThemeContext'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, Component, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, Star } from 'lucide-react'
+import { ThemeProvider } from './theme/ThemeContext'
+import { DensityProvider } from './theme/DensityContext'
+import { CommandPalette, StatusBar, TopBar } from './components/qt'
+import { HOME_ITEM, NAV_GROUPS, findNavGroup, findNavItem, type NavItem } from './nav/navigation'
 import { markRouteVisited } from './lib/onboarding'
+import {
+  pushRecent,
+  readFavorites,
+  readRecent,
+  readSidebarCollapsed,
+  toggleFavorite,
+  writeSidebarCollapsed,
+} from './lib/shell'
+import { fetchIndices, fetchSourceStatus, type IndexQuote, type SourceStatus } from './api/market'
+import { fetchDataJobRuns, type DataJobRun } from './api/dataJobs'
 
 // 全部页面按路由 lazy 分割：echarts / lightweight-charts 等重组件随页面 chunk 加载，首屏只拉入口
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -83,140 +89,6 @@ const TutorialPage = lazy(() => import('./pages/TutorialPage'))
 /** 旧版 Flask 前端地址：开发态 Vite 与 Flask 不同端口，直接指向 5000；构建产物由 Flask 同源托管时为空串 */
 export const OLD_SITE_BASE = import.meta.env.DEV ? 'http://127.0.0.1:5000' : ''
 
-interface NavLeaf {
-  to: string
-  label: string
-  icon: LucideIcon
-  end?: boolean
-}
-
-interface NavGroup {
-  label: string
-  items: NavLeaf[]
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: '概览',
-    items: [
-      { to: '/', label: '首页', icon: Home, end: true },
-      { to: '/tutorial', label: '使用教程', icon: BookOpen },
-    ],
-  },
-  {
-    label: '核心分析',
-    items: [
-      { to: '/stocks', label: '股票列表', icon: List },
-      { to: '/analysis', label: '技术分析', icon: Activity },
-      { to: '/screen', label: '选股筛选', icon: Search },
-    ],
-  },
-  {
-    label: '多因子模型',
-    items: [
-      { to: '/ml-factor', label: '因子管理', icon: Dna, end: true },
-      { to: '/ml-factor/strategies', label: '策略管理', icon: Crosshair },
-      { to: '/ml-factor/models', label: '模型管理', icon: Bot },
-      { to: '/ml-factor/scoring', label: '股票评分', icon: Medal },
-      { to: '/ml-factor/portfolio', label: '投资组合', icon: Briefcase },
-      { to: '/ml-factor/analysis', label: '分析报告', icon: PieChart },
-      { to: '/ml-factor/backtest', label: '组合回测', icon: Flag },
-      { to: '/ml-factor/factor-lab', label: '因子实验室', icon: FlaskConical },
-      { to: '/ml-factor/signal-lab', label: '信号实验室', icon: Radio },
-    ],
-  },
-  {
-    label: '实时分析',
-    items: [
-      { to: '/realtime-analysis/indicators', label: '技术指标', icon: Timer },
-      { to: '/realtime-analysis/signals', label: '交易信号', icon: Zap },
-      { to: '/realtime-analysis/monitor', label: '实时监控', icon: Radio },
-      { to: '/realtime-analysis/auction', label: '竞价与异动', icon: AlarmClock },
-      { to: '/realtime-analysis/risk', label: '风险管理', icon: Shield },
-      { to: '/realtime-analysis/reports', label: '报告管理', icon: FileText },
-      { to: '/realtime-analysis/websocket', label: '推送管理', icon: Plug },
-    ],
-  },
-  {
-    label: '市场',
-    items: [
-      { to: '/market/dashboard', label: '市场看板', icon: LayoutDashboard },
-      { to: '/market/watchlist', label: '自选行情', icon: Star },
-      { to: '/market/limit-up', label: '连板天梯', icon: Flame },
-      { to: '/market/hot', label: '热股榜单', icon: TrendingUp },
-      { to: '/market/concepts', label: '概念分析', icon: Lightbulb },
-      { to: '/market/industries', label: '行业分析', icon: Factory },
-      { to: '/market/dragon-tiger', label: '龙虎榜', icon: Trophy },
-      { to: '/funds', label: '基金列表', icon: Wallet },
-      { to: '/research', label: '研报中心', icon: Newspaper },
-      { to: '/paper-trading', label: '模拟盘', icon: Bot },
-    ],
-  },
-  {
-    label: '港股',
-    items: [
-      { to: '/hk', label: '港股行情', icon: Globe, end: true },
-      { to: '/hk/analytics/market', label: '市场统计', icon: TrendingUp },
-      { to: '/hk/analytics/risk', label: '个股风险', icon: Shield },
-      { to: '/hk/screener', label: '港股扫描器', icon: Search },
-    ],
-  },
-  {
-    label: '美股',
-    items: [
-      { to: '/us', label: '美股行情', icon: DollarSign, end: true },
-      { to: '/us/terminal', label: 'K线终端', icon: ChartCandlestick },
-      { to: '/us/heatmap', label: '市场热力图', icon: LayoutGrid },
-      { to: '/us/portfolio', label: '组合分析', icon: PieChart },
-      { to: '/us/analytics/market', label: '市场统计', icon: TrendingUp },
-      { to: '/us/analytics/risk', label: '个股风险', icon: Shield },
-      { to: '/us/analytics/fund', label: '基本面与事件', icon: Briefcase },
-      { to: '/us/screener', label: '美股扫描器', icon: Search },
-    ],
-  },
-  {
-    label: '试用工具',
-    items: [
-      { to: '/heatmap', label: '板块热力图', icon: LayoutGrid },
-      { to: '/pattern-screen', label: '形态选股', icon: Crosshair },
-      { to: '/moneyflow', label: '资金流统计', icon: Coins },
-      { to: '/market-brief', label: '市场简报', icon: Newspaper },
-      { to: '/financial-health', label: '财务健康', icon: HeartPulse },
-      { to: '/stock-radar', label: '个股雷达', icon: Radar },
-      { to: '/stock-panorama', label: '个股全景', icon: Layers },
-      { to: '/feature-intro', label: '功能介绍', icon: BookOpen },
-    ],
-  },
-  {
-    label: '数据洞察',
-    items: [
-      { to: '/insights/valuation', label: '估值分位', icon: TrendingUp },
-      { to: '/insights/moneyflow', label: '资金流深历史', icon: Coins },
-      { to: '/insights/peer', label: '同业对比', icon: Layers },
-      { to: '/insights/correlation', label: '组合相关性', icon: PieChart },
-      { to: '/insights/intraday', label: '日内统计', icon: Timer },
-      { to: '/insights/events', label: '事件复盘', icon: AlarmClock },
-    ],
-  },
-  {
-    label: 'AI 助手',
-    items: [
-      { to: '/ai-workbench', label: 'AI 工作台', icon: Brain },
-      { to: '/text2sql', label: '智能查数', icon: MessageSquare },
-    ],
-  },
-  {
-    label: '数据',
-    items: [
-      { to: '/data-management', label: '数据管理', icon: Database },
-      { to: '/datasources', label: '数据源中心', icon: Compass },
-    ],
-  },
-]
-
-/** 暂时从侧边栏隐藏的分组：路由仍可直达，恢复入口时把分组标签从这里移除即可 */
-const HIDDEN_NAV_GROUPS = new Set(['试用工具'])
-
 /** 路由切换后回到页首，避免长列表页跳转后停留在旧滚动位置 */
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -236,7 +108,7 @@ function RouteVisitRecorder() {
 }
 
 /** 路由级渲染崩溃兜底：单页异常显示错误卡片，而不是整个应用白屏 */
-class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+class RouteErrorBoundary extends Component<{ children: ReactNode }> {
   state = { error: null as Error | null }
 
   static getDerivedStateFromError(error: Error) {
@@ -246,18 +118,18 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Err
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div className="page-head">
-        <div className="panel">
-          <div className="panel-body">
-            <h5>页面渲染出错</h5>
-            <p className="text-muted" style={{ wordBreak: 'break-all' }}>
+      <div className="qt-page">
+        <div className="qt-panel">
+          <div className="qt-panel-body">
+            <h5 style={{ fontSize: 14, margin: '0 0 6px' }}>页面渲染出错</h5>
+            <p style={{ color: 'hsl(var(--qt-fg-2))', wordBreak: 'break-all', fontSize: 12, margin: '0 0 10px' }}>
               {this.state.error.message || '未知错误'}
             </p>
-            <div className="d-flex gap-2">
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => this.setState({ error: null })}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="qt-btn primary" onClick={() => this.setState({ error: null })}>
                 重试
               </button>
-              <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => window.location.reload()}>
+              <button type="button" className="qt-btn" onClick={() => window.location.reload()}>
                 刷新页面
               </button>
             </div>
@@ -272,8 +144,8 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Err
 function RouteFallback() {
   return (
     <div className="route-fallback" role="status">
-      <div className="spinner-border spinner-fit" aria-hidden />
-      <span className="visually-hidden">加载中...</span>
+      <div className="qt-spinner" aria-hidden />
+      <span className="qt-sr-only">加载中...</span>
     </div>
   )
 }
@@ -282,44 +154,259 @@ function LazyRoute({ children }: { children: ReactNode }) {
   return <Suspense fallback={<RouteFallback />}>{children}</Suspense>
 }
 
-function Shell() {
-  const { mode, toggle } = useTheme()
+/** 侧栏单条入口（带收藏星标） */
+function NavRow({
+  item,
+  favorite,
+  onToggleFavorite,
+}: {
+  item: NavItem
+  favorite: boolean
+  onToggleFavorite: () => void
+}) {
   return (
-    <>
+    <div className="qt-nav-row">
+      <NavLink
+        to={item.to}
+        end={item.end}
+        title={item.label}
+        className={({ isActive }) => 'qt-nav-link' + (isActive ? ' active' : '')}
+      >
+        <span className="ico">
+          <item.icon size={13} strokeWidth={1.8} aria-hidden />
+        </span>
+        <span className="truncate">{item.label}</span>
+      </NavLink>
+      <button
+        type="button"
+        className={'qt-nav-fav' + (favorite ? ' on' : '')}
+        onClick={onToggleFavorite}
+        title={favorite ? '取消收藏' : '收藏到侧栏顶部'}
+        aria-label={favorite ? '取消收藏' : '收藏'}
+      >
+        <Star size={11} fill={favorite ? 'currentColor' : 'none'} />
+      </button>
+    </div>
+  )
+}
+
+function Shell() {
+  const location = useLocation()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => readSidebarCollapsed())
+  const [favorites, setFavorites] = useState<string[]>(() => readFavorites())
+  const [recent, setRecent] = useState<string[]>(() => readRecent())
+  const [sourceStatus, setSourceStatus] = useState<SourceStatus | null>(null)
+  const [indices, setIndices] = useState<IndexQuote[]>([])
+  const [latency, setLatency] = useState<number | null>(null)
+  const [jobRun, setJobRun] = useState<DataJobRun | null>(null)
+
+  const currentGroup = useMemo(() => findNavGroup(location.pathname), [location.pathname])
+  const [openGroups, setOpenGroups] = useState<string[]>(() =>
+    currentGroup ? [currentGroup.label] : ['行情'],
+  )
+
+  // 只在路由变化时展开所在分组：若监听 openGroups 自身，用户手动折叠后会被立刻复原
+  const lastPathRef = useRef(location.pathname)
+  useEffect(() => {
+    if (location.pathname === lastPathRef.current) return
+    lastPathRef.current = location.pathname
+    if (!currentGroup) return
+    setOpenGroups((groups) =>
+      groups.includes(currentGroup.label) ? groups : [...groups, currentGroup.label],
+    )
+  }, [currentGroup, location.pathname])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if ((event.metaKey || event.ctrlKey) && key === 'k') {
+        event.preventDefault()
+        setPaletteOpen(true)
+      } else if ((event.metaKey || event.ctrlKey) && key === 'b') {
+        event.preventDefault()
+        setCollapsed((value) => {
+          writeSidebarCollapsed(!value)
+          return !value
+        })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    setRecent(pushRecent(location.pathname))
+  }, [location.pathname])
+
+  useEffect(() => {
+    setMobileNavOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    let alive = true
+    const load = () => {
+      const started = performance.now()
+      fetchSourceStatus()
+        .then((data) => {
+          if (alive) setSourceStatus(data)
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (alive) setLatency(Math.round(performance.now() - started))
+        })
+      fetchIndices()
+        .then((data) => {
+          if (alive) setIndices(data.indices ?? [])
+        })
+        .catch(() => {})
+      fetchDataJobRuns(3)
+        .then((data) => {
+          if (alive) setJobRun(data.runs?.[0] ?? null)
+        })
+        .catch(() => {})
+    }
+    load()
+    const timer = window.setInterval(load, 60_000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  const toggleGroup = (label: string) => {
+    setOpenGroups((groups) =>
+      groups.includes(label) ? groups.filter((item) => item !== label) : [...groups, label],
+    )
+  }
+
+  const onToggleFavorite = (path: string) => {
+    setFavorites(toggleFavorite(path))
+  }
+
+  const groups = collapsed
+    ? NAV_GROUPS.filter((group) => group.label === currentGroup?.label)
+    : NAV_GROUPS
+
+  return (
+    <div className="qt-shell">
       <ScrollToTop />
       <RouteVisitRecorder />
-      <aside className="app-sidebar">
-        <NavLink className="brand" to="/">
-          <span className="brand-mark">Q</span>
-          <span className="brand-text">
-            量化分析系统
-            <small>QUANT TERMINAL</small>
-          </span>
-        </NavLink>
-        <nav className="side-nav">
-          {NAV_GROUPS.filter((group) => !HIDDEN_NAV_GROUPS.has(group.label)).map((group) => (
-            <div className="side-group" key={group.label}>
-              <div className="side-group-label">{group.label}</div>
-              {group.items.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className="side-link">
-                  <span className="ico">
-                    <item.icon size={15} strokeWidth={1.8} aria-hidden />
-                  </span>
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-foot">
-          <button type="button" className="theme-toggle" onClick={toggle}>
-            <span className="ico">{mode === 'dark' ? <Sun size={15} strokeWidth={1.8} aria-hidden /> : <Moon size={15} strokeWidth={1.8} aria-hidden />}</span>
-            {mode === 'dark' ? '浅色模式' : '深色模式'}
-          </button>
+      <TopBar
+        onOpenPalette={() => setPaletteOpen(true)}
+        onToggleSidebar={() => {
+          if (window.matchMedia('(max-width: 860px)').matches) {
+            setMobileNavOpen(true)
+            return
+          }
+          setCollapsed((value) => {
+            writeSidebarCollapsed(!value)
+            return !value
+          })
+        }}
+        sourceStatus={sourceStatus}
+        indices={indices}
+      />
+
+      <div className="qt-body">
+        <nav
+          className={'qt-sidebar' + (collapsed ? ' collapsed' : '') + (mobileNavOpen ? ' drawer' : '')}
+          aria-label="主导航"
+        >
+        <div className="qt-nav-section">
+          <NavRow
+            item={HOME_ITEM}
+            favorite={favorites.includes(HOME_ITEM.to)}
+            onToggleFavorite={() => onToggleFavorite(HOME_ITEM.to)}
+          />
         </div>
-      </aside>
-      <div className="app-body">
-        <main className="app-main">
+
+        {favorites.length > 0 ? (
+          <div className="qt-nav-section">
+            {!collapsed ? (
+              <div className="qt-nav-head">
+                <span>收藏</span>
+                <span className="count">{favorites.length}</span>
+              </div>
+            ) : null}
+            {favorites.map((path) => {
+              const item = findNavItem(path)
+              if (!item) return null
+              return (
+                <NavRow
+                  key={path}
+                  item={item}
+                  favorite
+                  onToggleFavorite={() => onToggleFavorite(path)}
+                />
+              )
+            })}
+          </div>
+        ) : null}
+
+        {!collapsed && recent.length > 0 ? (
+          <div className="qt-nav-section">
+            <div className="qt-nav-head">
+              <span>最近访问</span>
+              <span className="count">{recent.length}</span>
+            </div>
+            {recent.slice(0, 4).map((path) => {
+              const item = findNavItem(path)
+              if (!item) return null
+              return (
+                <NavRow
+                  key={path}
+                  item={item}
+                  favorite={favorites.includes(path)}
+                  onToggleFavorite={() => onToggleFavorite(path)}
+                />
+              )
+            })}
+          </div>
+        ) : null}
+
+        {groups.map((group) => {
+          // 收起为图标栏时始终展示当前分组入口，避免折叠后侧栏空白
+          const open = collapsed || openGroups.includes(group.label)
+          let lastSection = ''
+          return (
+            <div className="qt-nav-section" key={group.label}>
+              {!collapsed ? (
+                <button
+                  type="button"
+                  className="qt-nav-head"
+                  onClick={() => toggleGroup(group.label)}
+                  aria-expanded={open}
+                >
+                  <span>{group.label}</span>
+                  <span className="count">
+                    {open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                  </span>
+                </button>
+              ) : null}
+              {open
+                ? group.items.map((item) => {
+                    const showSection = Boolean(item.section) && item.section !== lastSection
+                    if (item.section) lastSection = item.section
+                    return (
+                      <div key={item.to}>
+                        {showSection ? <div className="qt-nav-sub">{item.section}</div> : null}
+                        <NavRow
+                          item={item}
+                          favorite={favorites.includes(item.to)}
+                          onToggleFavorite={() => onToggleFavorite(item.to)}
+                        />
+                      </div>
+                    )
+                  })
+                : null}
+            </div>
+          )
+        })}
+        </nav>
+
+        <main className="qt-main">
           <RouteErrorBoundary>
             <Routes>
             <Route path="/" element={<LazyRoute><HomePage /></LazyRoute>} />
@@ -505,14 +592,23 @@ function Shell() {
           </RouteErrorBoundary>
         </main>
       </div>
-    </>
+
+      {mobileNavOpen ? (
+        <div className="qt-drawer-backdrop" onClick={() => setMobileNavOpen(false)} />
+      ) : null}
+
+      <StatusBar sourceStatus={sourceStatus} routePath={location.pathname} latency={latency} jobRun={jobRun} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </div>
   )
 }
 
 export default function App() {
   return (
     <ThemeProvider>
-      <Shell />
+      <DensityProvider>
+        <Shell />
+      </DensityProvider>
     </ThemeProvider>
   )
 }

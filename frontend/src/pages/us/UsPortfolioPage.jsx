@@ -199,18 +199,18 @@ export default function UsPortfolioPage() {
 
   return (
     <div className="us-tv">
-      <div className="card" style={{ padding: "10px 12px", marginBottom: 14 }} data-pf-select>
+      <div className="tv-card" style={{ padding: "10px 12px", marginBottom: 14 }} data-pf-select>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span className="muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>已选 <b data-sel-count={sel.length}>{sel.length}</b>/8:</span>
-          {sel.length === 0 && <span className="muted" style={{ fontSize: 12 }}>点击下方候选加入组合</span>}
+          <span className="tv-muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>已选 <b data-sel-count={sel.length}>{sel.length}</b>/8:</span>
+          {sel.length === 0 && <span className="tv-muted" style={{ fontSize: 12 }}>点击下方候选加入组合</span>}
           {sel.map((sym, i) => (
-            <span key={sym} className="chip" data-sel-chip={sym} style={{ borderColor: COLORS[i % COLORS.length] }}>
+            <span key={sym} className="tv-chip" data-sel-chip={sym} style={{ borderColor: COLORS[i % COLORS.length] }}>
               <i style={{ background: COLORS[i % COLORS.length] }} />{sym}
               <button onClick={() => remove(sym)} title="移除">×</button>
             </span>
           ))}
           {mean != null && (
-            <span className="muted" style={{ marginLeft: "auto", fontSize: 12, whiteSpace: "nowrap" }}>
+            <span className="tv-muted" style={{ marginLeft: "auto", fontSize: 12, whiteSpace: "nowrap" }}>
               平均相关性 <b className={mean > 0.5 ? "neg" : "pos"} data-mean={mean.toFixed(2)}>{mean.toFixed(2)}</b>{" "}
               {mean > 0.5 ? "(趋同,分散度低)" : mean < 0.2 ? "(较分散)" : "(中等)"}
             </span>
@@ -219,7 +219,7 @@ export default function UsPortfolioPage() {
         <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索代码或名称…" style={{ width: 180 }} data-pf-search />
           <button onClick={clearAll} disabled={!sel.length}>清空</button>
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="tv-muted" style={{ fontSize: 12 }}>
             {atCap ? "已达 8 只上限,移除一个再添加" : `候选 ${candidates.length}${query ? " (已筛选)" : ""}`}
           </span>
         </div>
@@ -230,34 +230,34 @@ export default function UsPortfolioPage() {
               {s.symbol}
             </button>
           ))}
-          {candidates.length === 0 && <span className="muted" style={{ fontSize: 12 }}>无匹配候选。</span>}
-          {candidates.length > 80 && <span className="muted" style={{ fontSize: 12, alignSelf: "center" }}>+{candidates.length - 80} 更多,细化搜索</span>}
+          {candidates.length === 0 && <span className="tv-muted" style={{ fontSize: 12 }}>无匹配候选。</span>}
+          {candidates.length > 80 && <span className="tv-muted" style={{ fontSize: 12, alignSelf: "center" }}>+{candidates.length - 80} 更多,细化搜索</span>}
         </div>
       </div>
 
-      <div className="card">
-        <h3>相对表现 · 全部以共同起始日归一化至 100 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 白线=等权组合</span></h3>
-        {allLines.length ? <LineChart series={allLines} height={260} /> : <div className="muted">点击上方候选加入组合。</div>}
+      <div className="tv-card">
+        <h3>相对表现 · 全部以共同起始日归一化至 100 <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 白线=等权组合</span></h3>
+        {allLines.length ? <LineChart series={allLines} height={260} /> : <div className="tv-muted">点击上方候选加入组合。</div>}
       </div>
 
       {ddStats && (
-        <div className="card">
-          <h3>回撤曲线 · 等权组合逐点低于历史峰值的幅度 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 水下(underwater)图 · 0%=创新高,谷底=最大回撤</span></h3>
+        <div className="tv-card">
+          <h3>回撤曲线 · 等权组合逐点低于历史峰值的幅度 <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 水下(underwater)图 · 0%=创新高,谷底=最大回撤</span></h3>
           <LineChart series={[{ color: "#ef5350", lineWidth: 2, data: portDD.map((p) => ({ time: p.time, value: p.value * 100 })) }]} height={180} />
-          <div className="stats" style={{ marginTop: 8 }}>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>最大回撤</div><div className="neg" data-dd-max={ddStats.max} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(Math.abs(ddStats.max) * 100).toFixed(1)}%</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>当前回撤</div><div className={ddStats.cur < -0.001 ? "neg" : "pos"} data-dd-cur={ddStats.cur} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(Math.abs(ddStats.cur) * 100).toFixed(1)}%</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>最长水下</div><div data-dd-longest={ddStats.longest} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{ddStats.longest} 根</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>已连水</div><div className="muted" data-dd-currun={ddStats.curRun} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{ddStats.curRun} 根</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>窗口</div><div className="muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{ddStats.n} 根</div></div>
+          <div className="tv-stats" style={{ marginTop: 8 }}>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>最大回撤</div><div className="tv-neg" data-dd-max={ddStats.max} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(Math.abs(ddStats.max) * 100).toFixed(1)}%</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>当前回撤</div><div className={ddStats.cur < -0.001 ? "neg" : "pos"} data-dd-cur={ddStats.cur} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{(Math.abs(ddStats.cur) * 100).toFixed(1)}%</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>最长水下</div><div data-dd-longest={ddStats.longest} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{ddStats.longest} 根</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>已连水</div><div className="tv-muted" data-dd-currun={ddStats.curRun} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{ddStats.curRun} 根</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>窗口</div><div className="tv-muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{ddStats.n} 根</div></div>
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>把组合净值逐点对比其历史最高点:跌破峰值即为"水下"(红色下沉),回到 0%=收复前高。曲线显示分散化表里那个单一最大回撤数字<b>发生在何时、持续多久</b>——长而深的谷(长期水下)比尖锐但快速恢复的回撤更难承受。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>把组合净值逐点对比其历史最高点:跌破峰值即为"水下"(红色下沉),回到 0%=收复前高。曲线显示分散化表里那个单一最大回撤数字<b>发生在何时、持续多久</b>——长而深的谷(长期水下)比尖锐但快速恢复的回撤更难承受。</div>
         </div>
       )}
 
       {perfRows.some((r) => r.perf) && (
-        <div className="card">
-          <h3>分散化收益 · 共同窗口内 年化波动/Sharpe/Beta <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 等权组合 vs 各成员</span></h3>
+        <div className="tv-card">
+          <h3>分散化收益 · 共同窗口内 年化波动/Sharpe/Beta <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 等权组合 vs 各成员</span></h3>
           <table className="data">
             <thead>
               <tr>
@@ -284,14 +284,14 @@ export default function UsPortfolioPage() {
               ))}
             </tbody>
           </table>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{diversificationNote(perfRows)}</div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Beta(基准=等权组合) 衡量各成员对组合的系统风险贡献:&gt;1 放大组合波动,&lt;1 起稳定/分散作用。组合自身 Beta=1。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>{diversificationNote(perfRows)}</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 4 }}>Beta(基准=等权组合) 衡量各成员对组合的系统风险贡献:&gt;1 放大组合波动,&lt;1 起稳定/分散作用。组合自身 Beta=1。</div>
         </div>
       )}
 
       {varRows && (
-        <div className="card">
-          <h3>风险价值 VaR/CVaR · 1 日 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 95% 置信 · 历史 vs 正态参数 · CVaR=条件期望损失(预期缺口)</span></h3>
+        <div className="tv-card">
+          <h3>风险价值 VaR/CVaR · 1 日 <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 95% 置信 · 历史 vs 正态参数 · CVaR=条件期望损失(预期缺口)</span></h3>
           <table className="data">
             <thead>
               <tr>
@@ -308,22 +308,22 @@ export default function UsPortfolioPage() {
                 return (
                   <tr key={r.symbol} style={r.isPort ? { background: "rgba(255,255,255,0.06)", fontWeight: 700 } : undefined}>
                     <td className="sym">{r.symbol}</td>
-                    <td className="neg" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.hv == null ? "—" : (r.hv * 100).toFixed(1) + "%"}</td>
-                    <td className="neg" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.pv == null ? "—" : (r.pv * 100).toFixed(1) + "%"}</td>
-                    <td className="neg" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.cv == null ? "—" : (r.cv * 100).toFixed(1) + "%"}</td>
+                    <td className="tv-neg" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.hv == null ? "—" : (r.hv * 100).toFixed(1) + "%"}</td>
+                    <td className="tv-neg" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.pv == null ? "—" : (r.pv * 100).toFixed(1) + "%"}</td>
+                    <td className="tv-neg" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.cv == null ? "—" : (r.cv * 100).toFixed(1) + "%"}</td>
                     <td className={ratio == null ? "muted" : ratio > 1.15 ? "neg" : ratio < 0.9 ? "pos" : ""} style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{ratio == null ? "—" : ratio.toFixed(2)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>VaR 回答"95% 的日子里亏损不超过多少",CVaR 回答"一旦落入最坏 5%,平均亏多少"——CVaR 恒 ≥ VaR,更能反映尾部深度。历史法直接取实测分位(不假设分布),参数法用正态假设(均值−1.645σ);<b>历史/参数 &gt; 1</b> 说明真实尾部比正态更深(肥尾),参数法会低估极端亏损。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>VaR 回答"95% 的日子里亏损不超过多少",CVaR 回答"一旦落入最坏 5%,平均亏多少"——CVaR 恒 ≥ VaR,更能反映尾部深度。历史法直接取实测分位(不假设分布),参数法用正态假设(均值−1.645σ);<b>历史/参数 &gt; 1</b> 说明真实尾部比正态更深(肥尾),参数法会低估极端亏损。</div>
         </div>
       )}
 
       {frontierPts.length >= 2 && (
-        <div className="card">
-          <h3>风险-收益前沿 · 各成员 年化收益 vs 年化波动 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 左上=高回报低风险(优) / 右下=高风险低回报(劣) · 白点=等权组合 · 橙线=有效前沿</span></h3>
+        <div className="tv-card">
+          <h3>风险-收益前沿 · 各成员 年化收益 vs 年化波动 <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 左上=高回报低风险(优) / 右下=高风险低回报(劣) · 白点=等权组合 · 橙线=有效前沿</span></h3>
           <div data-frontier={frontierPts.length}>
             <ScatterChart
               points={[
@@ -336,41 +336,41 @@ export default function UsPortfolioPage() {
             />
           </div>
           {ef && (
-            <div className="stats" style={{ marginTop: 8 }}>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>最小方差</div><div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>σ {(ef.minVar.x).toFixed(1)}% · R {(ef.minVar.y).toFixed(1)}%</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>最大夏普</div><div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{ef.maxSharpe ? `Sharpe ${ef.maxSharpe.sharpe.toFixed(2)} · σ ${ef.maxSharpe.x.toFixed(1)}%` : "—"}</div></div>
-              <div className="stat"><div className="muted" style={{ fontSize: 11 }}>等权组合</div><div className="muted" style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{(() => { const p = perfRows.find((r) => r.isPort); return p && p.perf ? `σ ${(p.perf.vol * 100).toFixed(1)}%` : "—"; })()}</div></div>
+            <div className="tv-stats" style={{ marginTop: 8 }}>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>最小方差</div><div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>σ {(ef.minVar.x).toFixed(1)}% · R {(ef.minVar.y).toFixed(1)}%</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>最大夏普</div><div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{ef.maxSharpe ? `Sharpe ${ef.maxSharpe.sharpe.toFixed(2)} · σ ${ef.maxSharpe.x.toFixed(1)}%` : "—"}</div></div>
+              <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>等权组合</div><div className="tv-muted" style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{(() => { const p = perfRows.find((r) => r.isPort); return p && p.perf ? `σ ${(p.perf.vol * 100).toFixed(1)}%` : "—"; })()}</div></div>
             </div>
           )}
-          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>橙线为<b>有效前沿</b>(闭式解,允许做空):同一期望收益下可达的最低风险轨迹,故它一定在所有成员/等权点的左上方——任何落在曲线右下方的点(含被占优的成员)都可被前沿上同收益更低风险的组合替代。最小方差点=全曲线风险最低;最大夏普点=风险调整后收益最优(切点)。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 6 }}>橙线为<b>有效前沿</b>(闭式解,允许做空):同一期望收益下可达的最低风险轨迹,故它一定在所有成员/等权点的左上方——任何落在曲线右下方的点(含被占优的成员)都可被前沿上同收益更低风险的组合替代。最小方差点=全曲线风险最低;最大夏普点=风险调整后收益最优(切点)。</div>
         </div>
       )}
 
       {rollStats && (
-        <div className="card">
-          <h3>相关性随时间 · 60 根滚动平均两两相关 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· {rollStats.elevated ? <span className="neg">当前相关性偏高(高于历史均值+1σ)</span> : <span className="pos">当前相关性处于常态</span>}</span></h3>
+        <div className="tv-card">
+          <h3>相关性随时间 · 60 根滚动平均两两相关 <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· {rollStats.elevated ? <span className="tv-neg">当前相关性偏高(高于历史均值+1σ)</span> : <span className="tv-pos">当前相关性处于常态</span>}</span></h3>
           <LineChart series={[{ color: rollStats.elevated ? "#ef5350" : "#4f93e7", lineWidth: 2, data: rollCorr }]} height={200} />
-          <div className="stats" style={{ marginTop: 8 }}>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>当前</div><div className={rollStats.cur > 0.5 ? "neg" : rollStats.cur < 0.2 ? "pos" : ""} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.cur.toFixed(2)}</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>历史均值</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.avg.toFixed(2)}</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>区间</div><div className="muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.min.toFixed(2)} ~ {rollStats.max.toFixed(2)}</div></div>
-            <div className="stat"><div className="muted" style={{ fontSize: 11 }}>波动 σ</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.sd.toFixed(2)}</div></div>
+          <div className="tv-stats" style={{ marginTop: 8 }}>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>当前</div><div className={rollStats.cur > 0.5 ? "neg" : rollStats.cur < 0.2 ? "pos" : ""} style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.cur.toFixed(2)}</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>历史均值</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.avg.toFixed(2)}</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>区间</div><div className="tv-muted" style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.min.toFixed(2)} ~ {rollStats.max.toFixed(2)}</div></div>
+            <div className="tv-stat"><div className="tv-muted" style={{ fontSize: 11 }}>波动 σ</div><div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{rollStats.sd.toFixed(2)}</div></div>
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>静态矩阵是整段历史的一个平均;这条线显示组合内部相关性的<b>时变</b>:上升=成员趋同(分散失效,常见于暴跌)、下降=趋异。当前 {rollStats.cur.toFixed(2)} {rollStats.elevated ? "明显高于常态,分散效果正在减弱" : "处于常态区间"}。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>静态矩阵是整段历史的一个平均;这条线显示组合内部相关性的<b>时变</b>:上升=成员趋同(分散失效,常见于暴跌)、下降=趋异。当前 {rollStats.cur.toFixed(2)} {rollStats.elevated ? "明显高于常态,分散效果正在减弱" : "处于常态区间"}。</div>
         </div>
       )}
 
       {betaLines.length >= 2 && (
-        <div className="card">
-          <h3>Beta 随时间 · 60 根滚动 各成员 vs 等权组合 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· β&gt;1 放大组合 / β&lt;1 稳定 · 当前 <b className={ampCount > betaValid / 2 ? "neg" : "pos"} data-amp={ampCount} data-amp-total={betaValid}>{ampCount}/{betaValid}</b> 成员放大</span></h3>
+        <div className="tv-card">
+          <h3>Beta 随时间 · 60 根滚动 各成员 vs 等权组合 <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· β&gt;1 放大组合 / β&lt;1 稳定 · 当前 <b className={ampCount > betaValid / 2 ? "neg" : "pos"} data-amp={ampCount} data-amp-total={betaValid}>{ampCount}/{betaValid}</b> 成员放大</span></h3>
           <LineChart series={betaLines} height={200} />
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>每条线是一只成员相对等权组合的滚动 Beta:上升=该成员对组合的系统风险贡献增大(更放大波动)。等权组合各成员 Beta 之和恒等于成员数(均值恒为 1),但<b>单个成员</b>的 Beta 时变——看谁在放大、谁在稳定。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>每条线是一只成员相对等权组合的滚动 Beta:上升=该成员对组合的系统风险贡献增大(更放大波动)。等权组合各成员 Beta 之和恒等于成员数(均值恒为 1),但<b>单个成员</b>的 Beta 时变——看谁在放大、谁在稳定。</div>
         </div>
       )}
 
       {sel.length >= 2 && (
-        <div className="card">
-          <h3>相关性矩阵 · 日收益 Pearson r <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>· 蓝=正相关(同涨同跌) / 红=负相关 / 暗≈0(无关,最利于分散)</span></h3>
+        <div className="tv-card">
+          <h3>相关性矩阵 · 日收益 Pearson r <span className="tv-muted" style={{ fontSize: 12, fontWeight: 400 }}>· 蓝=正相关(同涨同跌) / 红=负相关 / 暗≈0(无关,最利于分散)</span></h3>
           <div className="scroll" style={{ maxHeight: 380, overflowX: "auto" }}>
             <table className="data">
               <thead>
@@ -393,7 +393,7 @@ export default function UsPortfolioPage() {
               </tbody>
             </table>
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>大量暗/红格(低或负相关)→ 组合分散良好;全蓝格 → 持仓高度趋同,等于重复押注同一驱动因子。</div>
+          <div className="tv-muted" style={{ fontSize: 12, marginTop: 8 }}>大量暗/红格(低或负相关)→ 组合分散良好;全蓝格 → 持仓高度趋同,等于重复押注同一驱动因子。</div>
         </div>
       )}
     </div>

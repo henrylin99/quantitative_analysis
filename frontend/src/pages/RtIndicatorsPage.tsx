@@ -10,8 +10,10 @@ import {
   type IndicatorStats,
   type SupportedIndicator,
 } from '../api/realtime'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
 import { formatIndicatorValue, formatNumber } from '../utils/format'
+import { PageShell } from '../components/qt/PageShell'
+import { PieChart, TrendingDown } from 'lucide-react'
 
 const TABS = [
   { key: 'calc', label: '指标计算' },
@@ -148,52 +150,50 @@ export default function RtIndicatorsPage() {
   }, [stats])
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>实时技术指标（数据来源--通达信）</h2>
-          <p className="desc">基于分钟数据的多周期指标计算、对比与统计</p>
-        </div>
-        <div className="seg" role="group" style={{ flexWrap: 'wrap' }}>
+    <PageShell
+      title="实时技术指标（数据来源--通达信）"
+      subtitle="基于分钟数据的多周期指标计算、对比与统计"
+      actions={<>
+<div className="qt-seg" role="group" style={{ flexWrap: 'wrap' }}>
           {TABS.map((t) => (
-            <button key={t.key} type="button" className={`seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+            <button key={t.key} type="button" className={`qt-seg-item ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
               {t.label}
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="alert-note" style={{ marginBottom: 16 }}>
+</>}
+    >
+      <div className="qt-alert-note" style={{ marginBottom: 16 }}>
         ⚠️ 通达信分钟线接口已停止服务，分钟数据暂无法更新，本页结果基于历史存量数据。后续如有好用的免费接口会给大家接入。
       </div>
 
       {tab === 'calc' && (
         <>
-          <div className="panel">
-            <div className="panel-head">
-              <h6 className="panel-title">
+          <div className="qt-panel">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 计算配置
-                <span className="chip">已选 {selInds.size} / {indicators.length} 个指标</span>
+                <span className="qt-chip">已选 {selInds.size} / {indicators.length} 个指标</span>
               </h6>
-              <div className="d-flex gap-2">
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setSelInds(new Set(indicators.map((i) => i.code)))}>
+              <div className="qt-flex gap-2">
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setSelInds(new Set(indicators.map((i) => i.code)))}>
                   全选
                 </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setSelInds(new Set())}>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setSelInds(new Set())}>
                   清空
                 </button>
               </div>
             </div>
-            <div className="panel-body">
-              <div className="row g-3 align-items-end mb-2">
-                <div className="col-lg-3 col-md-4 col-6">
-                  <label className="form-label">股票代码</label>
-                  <input type="text" className="form-control" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end mb-2">
+                <div className="qt-col-lg-3 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">股票代码</label>
+                  <input type="text" className="qt-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                 </div>
-                <div className="col-lg-2 col-md-3 col-6">
-                  <label className="form-label">周期</label>
-                  <select className="form-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+                <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">周期</label>
+                  <select className="qt-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
                     {PERIODS.map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -201,20 +201,20 @@ export default function RtIndicatorsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-2 col-md-3 col-6">
-                  <label className="form-label">回看天数（1-90）</label>
-                  <input type="number" className="form-control" min={1} max={90} value={lookback} onChange={(e) => setLookback(Number(e.target.value))} />
+                <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">回看天数（1-90）</label>
+                  <input type="number" className="qt-input" min={1} max={90} value={lookback} onChange={(e) => setLookback(Number(e.target.value))} />
                 </div>
-                <div className="col-lg-3 col-md-4">
-                  <button type="button" className="btn btn-primary w-100" disabled={calcBusy || selInds.size === 0} onClick={runCalc}>
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-4">
+                  <button type="button" className="qt-btn primary qt-w-full" disabled={calcBusy || selInds.size === 0} onClick={runCalc}>
                     {calcBusy ? '计算中…' : '计算指标'}
                   </button>
                 </div>
               </div>
-              <div className="d-flex gap-2 flex-wrap">
+              <div className="qt-flex gap-2 flex-wrap">
                 {indicators.map((ind) => (
-                  <label key={ind.code} className="d-inline-flex align-items-center gap-1" style={{ fontSize: 13, cursor: 'pointer' }} title={ind.description}>
-                    <input type="checkbox" className="form-check-input mt-0" checked={selInds.has(ind.code)} onChange={() => toggle(selInds, setSelInds, ind.code)} />
+                  <label key={ind.code} className="qt-inline-flex qt-items-center gap-1" style={{ fontSize: 13, cursor: 'pointer' }} title={ind.description}>
+                    <input type="checkbox" className="qt-check mt-0" checked={selInds.has(ind.code)} onChange={() => toggle(selInds, setSelInds, ind.code)} />
                     {ind.name}
                   </label>
                 ))}
@@ -224,16 +224,16 @@ export default function RtIndicatorsPage() {
           {calcBusy && <Loading text="计算并入库指标..." />}
           {calcError && <ErrorState message={calcError} onRetry={runCalc} />}
           {calcResult && !calcBusy && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   计算结果
-                  <span className="chip">{calcResult.total_indicators} 指标 · {calcResult.data_points} 点 · 入库 {calcResult.stored_records} 条</span>
+                  <span className="qt-chip">{calcResult.total_indicators} 指标 · {calcResult.data_points} 点 · 入库 {calcResult.stored_records} 条</span>
                 </h6>
               </div>
-              <div className="panel-body tight table-container" style={{ maxHeight: 400 }}>
-                <table className="data-table">
+              <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 400 }}>
+                <table className="qt-table">
                   <thead>
                     <tr>
                       <th>指标</th>
@@ -261,26 +261,26 @@ export default function RtIndicatorsPage() {
 
       {tab === 'multi' && (
         <>
-          <div className="panel">
-            <div className="panel-body">
-              <div className="row g-3 align-items-end">
-                <div className="col-lg-3 col-md-4 col-6">
-                  <label className="form-label">股票代码</label>
-                  <input type="text" className="form-control" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+          <div className="qt-panel">
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end">
+                <div className="qt-col-lg-3 qt-col-md-4 qt-col-6">
+                  <label className="qt-label">股票代码</label>
+                  <input type="text" className="qt-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                 </div>
-                <div className="col-lg-5 col-md-6">
-                  <label className="form-label">周期</label>
-                  <div className="d-flex gap-3">
+                <div className="qt-col-12 qt-col-lg-5 qt-col-md-6">
+                  <label className="qt-label">周期</label>
+                  <div className="qt-flex gap-3">
                     {PERIODS.map((p) => (
-                      <label key={p} className="d-inline-flex align-items-center gap-1" style={{ fontSize: 13, cursor: 'pointer' }}>
-                        <input type="checkbox" className="form-check-input mt-0" checked={mpPeriods.has(p)} onChange={() => toggle(mpPeriods, setMpPeriods, p)} />
+                      <label key={p} className="qt-inline-flex qt-items-center gap-1" style={{ fontSize: 13, cursor: 'pointer' }}>
+                        <input type="checkbox" className="qt-check mt-0" checked={mpPeriods.has(p)} onChange={() => toggle(mpPeriods, setMpPeriods, p)} />
                         {p}
                       </label>
                     ))}
                   </div>
                 </div>
-                <div className="col-lg-3 col-md-4">
-                  <button type="button" className="btn btn-primary w-100" disabled={mpBusy || mpPeriods.size === 0} onClick={runMulti}>
+                <div className="qt-col-12 qt-col-lg-3 qt-col-md-4">
+                  <button type="button" className="qt-btn primary qt-w-full" disabled={mpBusy || mpPeriods.size === 0} onClick={runMulti}>
                     {mpBusy ? '分析中…' : '多周期分析'}
                   </button>
                 </div>
@@ -290,19 +290,19 @@ export default function RtIndicatorsPage() {
           {mpBusy && <Loading text="逐周期计算..." />}
           {mpError && <ErrorState message={mpError} onRetry={runMulti} />}
           {mpResult && !mpBusy && (
-            <div className="row g-3">
+            <div className="qt-grid qt-gap">
               {Object.entries(mpResult.data ?? {}).map(([p, r]) => (
-                <div className="col-lg-6" key={p}>
-                  <div className="panel h-100">
-                    <div className="panel-head">
-                      <h6 className="panel-title">
+                <div className="qt-col-12 qt-col-lg-6" key={p}>
+                  <div className="qt-panel qt-h-full">
+                    <div className="qt-panel-head">
+                      <h6 className="qt-panel-title">
                         <span className="kicker" />
                         {p}
-                        <span className={`badge ${r.success ? 'text-bg-success' : 'text-bg-secondary'}`}>{r.success ? `${r.total_indicators} 指标` : '无数据'}</span>
+                        <span className={`qt-chip ${r.success ? 'ok' : ''}`}>{r.success ? `${r.total_indicators} 指标` : '无数据'}</span>
                       </h6>
                     </div>
-                    <div className="panel-body tight table-container" style={{ maxHeight: 300 }}>
-                      <table className="data-table">
+                    <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 300 }}>
+                      <table className="qt-table">
                         <tbody>
                           {Object.entries(r.latest_values ?? {}).map(([name, v]) => (
                             <tr key={name}>
@@ -330,16 +330,16 @@ export default function RtIndicatorsPage() {
 
       {tab === 'compare' && (
         <>
-          <div className="panel">
-            <div className="panel-body">
-              <div className="row g-3 align-items-end">
-                <div className="col-lg-4 col-md-6">
-                  <label className="form-label">多股票代码（逗号分隔）</label>
-                  <input type="text" className="form-control" value={cmpCodes} onChange={(e) => setCmpCodes(e.target.value.toUpperCase())} />
+          <div className="qt-panel">
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap qt-items-end">
+                <div className="qt-col-12 qt-col-lg-4 qt-col-md-6">
+                  <label className="qt-label">多股票代码（逗号分隔）</label>
+                  <input type="text" className="qt-input" value={cmpCodes} onChange={(e) => setCmpCodes(e.target.value.toUpperCase())} />
                 </div>
-                <div className="col-lg-2 col-md-3 col-6">
-                  <label className="form-label">周期</label>
-                  <select className="form-select" value={cmpPeriod} onChange={(e) => setCmpPeriod(e.target.value)}>
+                <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">周期</label>
+                  <select className="qt-select" value={cmpPeriod} onChange={(e) => setCmpPeriod(e.target.value)}>
                     {PERIODS.map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -347,9 +347,9 @@ export default function RtIndicatorsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-3 col-md-3 col-6">
-                  <label className="form-label">指标</label>
-                  <select className="form-select" value={cmpIndicator} onChange={(e) => setCmpIndicator(e.target.value)}>
+                <div className="qt-col-lg-3 qt-col-md-3 qt-col-6">
+                  <label className="qt-label">指标</label>
+                  <select className="qt-select" value={cmpIndicator} onChange={(e) => setCmpIndicator(e.target.value)}>
                     {indicators.map((i) => (
                       <option key={i.code} value={i.code}>
                         {i.name}
@@ -357,8 +357,8 @@ export default function RtIndicatorsPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-lg-2 col-md-3">
-                  <button type="button" className="btn btn-primary w-100" disabled={cmpBusy} onClick={runCompare}>
+                <div className="qt-col-12 qt-col-lg-2 qt-col-md-3">
+                  <button type="button" className="qt-btn primary qt-w-full" disabled={cmpBusy} onClick={runCompare}>
                     {cmpBusy ? '对比中…' : '开始对比'}
                   </button>
                 </div>
@@ -368,16 +368,16 @@ export default function RtIndicatorsPage() {
           {cmpBusy && <Loading text="生成对比序列..." />}
           {cmpError && <ErrorState message={cmpError} onRetry={runCompare} />}
           {cmpResult && !cmpBusy && (
-            <div className="panel">
-              <div className="panel-head">
-                <h6 className="panel-title">
+            <div className="qt-panel">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   对比结果 · {cmpResult.indicator_name}
-                  <span className="chip">{cmpResult.period_type}</span>
+                  <span className="qt-chip">{cmpResult.period_type}</span>
                 </h6>
               </div>
-              <div className="panel-body">
-                {cmpOption ? <EChart option={cmpOption} height={420} /> : <EmptyState icon="📉" text={cmpResult.empty_state?.message ?? '暂无对比数据'} />}
+              <div className="qt-panel-body">
+                {cmpOption ? <EChart option={cmpOption} height={420} /> : <EmptyState icon={TrendingDown} title={cmpResult.empty_state?.message ?? '暂无对比数据'} />}
               </div>
             </div>
           )}
@@ -385,53 +385,53 @@ export default function RtIndicatorsPage() {
       )}
 
       {tab === 'stats' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+        <div className="qt-grid qt-gap">
+          <div className="qt-col-12 qt-col-lg-4">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   统计概览
                 </h6>
               </div>
-              <div className="panel-body d-flex gap-2 flex-wrap">
-                <span className="chip">总记录 {formatNumber(stats?.total_records ?? null, 0)}</span>
-                <span className="chip">股票数 {formatNumber(stats?.total_stocks ?? null, 0)}</span>
-                <span className="chip">最早 {stats?.earliest_time ?? '--'}</span>
-                <span className="chip">最新 {stats?.latest_time ?? '--'}</span>
+              <div className="qt-panel-body qt-flex gap-2 flex-wrap">
+                <span className="qt-chip">总记录 {formatNumber(stats?.total_records ?? null, 0)}</span>
+                <span className="qt-chip">股票数 {formatNumber(stats?.total_stocks ?? null, 0)}</span>
+                <span className="qt-chip">最早 {stats?.earliest_time ?? '--'}</span>
+                <span className="qt-chip">最新 {stats?.latest_time ?? '--'}</span>
               </div>
             </div>
           </div>
-          <div className="col-lg-4">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12 qt-col-lg-4">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   支持的指标
                 </h6>
               </div>
-              <div className="panel-body d-flex gap-1 flex-wrap">
+              <div className="qt-panel-body qt-flex gap-1 flex-wrap">
                 {indicators.map((i) => (
-                  <span className="chip" key={i.code} title={i.description}>
+                  <span className="qt-chip" key={i.code} title={i.description}>
                     {i.name}
                   </span>
                 ))}
               </div>
             </div>
           </div>
-          <div className="col-lg-4">
-            <div className="panel h-100">
-              <div className="panel-head">
-                <h6 className="panel-title">
+          <div className="qt-col-12 qt-col-lg-4">
+            <div className="qt-panel qt-h-full">
+              <div className="qt-panel-head">
+                <h6 className="qt-panel-title">
                   <span className="kicker" />
                   指标分布
                 </h6>
               </div>
-              <div className="panel-body">{statsPieOption ? <EChart option={statsPieOption} height={320} /> : <EmptyState icon="📊" text="暂无统计" />}</div>
+              <div className="qt-panel-body">{statsPieOption ? <EChart option={statsPieOption} height={320} /> : <EmptyState icon={PieChart} title="暂无统计" />}</div>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

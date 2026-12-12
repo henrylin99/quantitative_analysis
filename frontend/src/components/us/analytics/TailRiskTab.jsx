@@ -36,20 +36,20 @@ function regime(stats) {
 
 function Stat({ label, value, tone = "", sub = "" }) {
   return (
-    <div className="stat">
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
+    <div className="tv-stat">
+      <div className="tv-muted" style={{ fontSize: 11 }}>{label}</div>
       <div className={tone} style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div className="muted" style={{ fontSize: 10 }}>{sub}</div>}
+      {sub && <div className="tv-muted" style={{ fontSize: 10 }}>{sub}</div>}
     </div>
   );
 }
 
 function ChartCard({ title, desc, children }) {
   return (
-    <div className="card">
+    <div className="tv-card">
       <h3 style={{ marginBottom: 4 }}>{title}</h3>
       {children}
-      {desc && <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>{desc}</div>}
+      {desc && <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>{desc}</div>}
     </div>
   );
 }
@@ -78,8 +78,8 @@ export default function TailRiskTab({ mk = "us" }) {
   const ranking = data?.ranking || [];
   const sorted = useMemo(() => sortRows(ranking, sortKey, sortDir), [ranking, sortKey, sortDir]);
 
-  if (err) return <div className="card neg" style={{ fontSize: 13 }}>尾部风险数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载尾部风险数据中…</div>;
+  if (err) return <div className="tv-card tv-neg" style={{ fontSize: 13 }}>尾部风险数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载尾部风险数据中…</div>;
 
   const mktVar = toLine(data.var95_series);
   const mktCvar = toLine(data.cvar95_series);
@@ -96,7 +96,7 @@ export default function TailRiskTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         尾部风险与收益分布（{data.n_stocks} 只标的，{data.n_days} 个交易日，滚动 {data.window} 日）。
         回答「<b>收益分布的尾部有多厚、偏哪边</b>」——两只波动率相同的股票，尾部可以截然不同：
         左偏+厚尾=偶发崩盘（风险被波动率低估）；对称+薄尾=平稳。CVaR（预期缺口）恒 ≥ VaR。
@@ -104,10 +104,10 @@ export default function TailRiskTab({ mk = "us" }) {
 
       <div className={`card ${reg.tone}`} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <div style={{ fontSize: 26, fontWeight: 700 }} className={reg.tone}>{reg.label}</div>
-        <div className="muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
+        <div className="tv-muted" style={{ flex: 1, minWidth: 260, fontSize: 12 }}>{reg.desc}</div>
       </div>
 
-      <div className="stats" style={{ flexWrap: "wrap" }}>
+      <div className="tv-stats" style={{ flexWrap: "wrap" }}>
         <Stat label="偏度" value={signed(data.skew)} tone={tailTone(data.skew)} sub="第三标准化矩" />
         <Stat label="超额峰度" value={signed(data.excess_kurt, 1)} tone={kurtTone(data.excess_kurt)} sub="第四矩−3，厚尾度" />
         <Stat label="95% VaR" value={pct1(data.var95)} tone="neg" sub="5% 分位日损失" />
@@ -116,7 +116,7 @@ export default function TailRiskTab({ mk = "us" }) {
         <Stat label="市场 Sortino" value={signed(data.sortino)} tone={sortinoTone(data.sortino)} sub="年化收益÷下行偏差" />
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>
           市场滚动 95% VaR / CVaR（日度损失） · 窗口
           <select value={window_} onChange={(e) => setWindow(+e.target.value)} style={{ marginLeft: 8 }}>
@@ -127,49 +127,49 @@ export default function TailRiskTab({ mk = "us" }) {
           { data: mktCvar, color: "#ef5350", lineWidth: 2 },
           { data: mktVar, color: "#ff9800", lineWidth: 1.5 },
         ]} height={200} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           滚动窗口的 5% 分位损失（VaR，橙）与最坏 5% 日均损失（CVaR，红）。CVaR 恒 ≥ VaR——尾部均值；
           市场 CVaR {pct1(data.cvar95)} &gt; VaR {pct1(data.var95)} 说明尾部比正态厚。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>市场滚动偏度 / 超额峰度（窗口 {data.window} 日）</h3>
         <LineChart series={[
           { data: mktKurt, color: "#7e57c2", lineWidth: 2 },
           { data: mktSkew, color: "#42a5f5", lineWidth: 1.5 },
         ]} height={200} />
-        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+        <div className="tv-muted" style={{ fontSize: 11, marginTop: 6 }}>
           蓝=偏度（左偏&lt;0=崩盘倾向）、紫=超额峰度（&gt;0=厚尾）。峰度长期 &gt;0 = 股票收益恒是厚尾分布，
           正态假设会系统性低估极端日。
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>最高 / 最低尾部风险（按 95% CVaR，后端排名）</h3>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
           <div>
-            <div className="neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 崩盘倾向 Top 5（CVaR 最高）</div>
+            <div className="tv-neg" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▲ 崩盘倾向 Top 5（CVaR 最高）</div>
             {highTail.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-                <span className="neg">{pct1(r.cvar95)}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+                <span className="tv-neg">{pct1(r.cvar95)}</span>
               </div>
             ))}
           </div>
           <div>
-            <div className="pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 尾部最薄 Bottom 5（CVaR 最低）</div>
+            <div className="tv-pos" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>▼ 尾部最薄 Bottom 5（CVaR 最低）</div>
             {lowTail.map((r) => (
               <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-                <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-                <span className="pos">{pct1(r.cvar95)}</span>
+                <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+                <span className="tv-pos">{pct1(r.cvar95)}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全池尾部风险排名 · 按 95% CVaR（预期缺口）降序 · 窗口可调</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -188,14 +188,14 @@ export default function TailRiskTab({ mk = "us" }) {
             <tbody>
               {sorted.map((r) => (
                 <tr key={r.symbol}>
-                  <td className="muted">{r.rank}</td>
+                  <td className="tv-muted">{r.rank}</td>
                   <td><b>{r.symbol}</b></td>
-                  <td className="muted">{r.name}</td>
+                  <td className="tv-muted">{r.name}</td>
                   <td className={tailTone(r.skew)}>{signed(r.skew)}</td>
                   <td className={kurtTone(r.excess_kurt)}>{signed(r.excess_kurt, 1)}</td>
-                  <td className="neg">{pct1(r.var95)}</td>
-                  <td className="neg">{pct1(r.cvar95)}</td>
-                  <td className="neg">{pct1(r.max_loss)}</td>
+                  <td className="tv-neg">{pct1(r.var95)}</td>
+                  <td className="tv-neg">{pct1(r.cvar95)}</td>
+                  <td className="tv-neg">{pct1(r.max_loss)}</td>
                   <td>{pct1(r.downside_dev)}</td>
                   <td className={sortinoTone(r.sortino)}>{signed(r.sortino)}</td>
                 </tr>

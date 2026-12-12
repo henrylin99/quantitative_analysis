@@ -9,7 +9,9 @@ import {
   updatePushConfig,
   type PushConfig,
 } from '../api/realtime'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, Loading } from '../components/qt/States'
+import { PageShell } from '../components/qt/PageShell'
+import { Plug, ScrollText } from 'lucide-react'
 
 const PUSH_TYPES = ['market_data', 'indicators', 'signals', 'monitor', 'risk_alerts', 'portfolio', 'news']
 
@@ -159,65 +161,63 @@ export default function RtWebsocketPage() {
   }, [pushConfig])
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>推送管理</h2>
-          <p className="desc">SocketIO 实时连接 · 订阅与推送服务控制</p>
-        </div>
-        <span className={`badge ${connected ? 'text-bg-success' : 'text-bg-danger'}`}>{connected ? '已连接' : '未连接'}</span>
-      </div>
-
+    <PageShell
+      title="推送管理"
+      subtitle="SocketIO 实时连接 · 订阅与推送服务控制"
+      actions={<>
+<span className={`qt-chip ${connected ? 'ok' : 'err'}`}>{connected ? '已连接' : '未连接'}</span>
+</>}
+    >
       {error && <ErrorState message={error} />}
 
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat-value">{conns?.total_clients ?? '--'}</div>
-          <div className="stat-label">在线客户端</div>
+      <div className="qt-kpistrip wrap">
+        <div className="qt-kpi">
+          <div className="qt-value">{conns?.total_clients ?? '--'}</div>
+          <div className="qt-label">在线客户端</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{conns?.total_rooms ?? '--'}</div>
-          <div className="stat-label">活跃房间</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{conns?.total_rooms ?? '--'}</div>
+          <div className="qt-label">活跃房间</div>
         </div>
-        <div className="stat">
-          <div className={`stat-value ${pushRunning ? 'text-up' : ''}`} style={{ fontSize: 18 }}>
+        <div className="qt-kpi">
+          <div className={`qt-value ${pushRunning ? 'text-up' : ''}`} style={{ fontSize: 18 }}>
             {pushRunning ? '推送中' : '已停止'}
           </div>
-          <div className="stat-label">推送服务</div>
+          <div className="qt-label">推送服务</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{msgCount}</div>
-          <div className="stat-label">累计消息</div>
+        <div className="qt-kpi">
+          <div className="qt-value">{msgCount}</div>
+          <div className="qt-label">累计消息</div>
         </div>
       </div>
 
-      <div className="row g-3">
-        <div className="col-lg-6">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+      <div className="qt-grid qt-gap">
+        <div className="qt-col-12 qt-col-lg-6">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 推送服务
               </h6>
-              <div className="d-flex gap-2">
-                <button type="button" className={`btn btn-sm ${pushRunning ? 'btn-outline-danger' : 'btn-primary'}`} onClick={togglePush}>
+              <div className="qt-flex gap-2">
+                <button type="button" className={`qt-btn qt-btn-sm ${pushRunning ? 'danger' : 'primary'}`} onClick={togglePush}>
                   {pushRunning ? '停止推送' : '启动推送'}
                 </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleTest}>
+                <button type="button" className="qt-btn qt-btn-sm" onClick={handleTest}>
                   测试连接
                 </button>
               </div>
             </div>
-            <div className="panel-body">
+            <div className="qt-panel-body">
               {configTypes.length === 0 && <Loading text="加载推送配置..." />}
-              <div className="d-flex flex-column gap-2">
+              <div className="qt-flex qt-flex-col gap-2">
                 {configTypes.map((type) => (
-                  <div key={type} className="d-flex align-items-center gap-3 p-2 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                  <div key={type} className="qt-flex qt-items-center gap-3 p-2 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
                     <code style={{ minWidth: 130 }}>{type}</code>
-                    <label className="d-flex align-items-center gap-1" style={{ fontSize: 12.5, cursor: 'pointer' }}>
+                    <label className="qt-flex qt-items-center gap-1" style={{ fontSize: 12.5, cursor: 'pointer' }}>
                       <input
                         type="checkbox"
-                        className="form-check-input mt-0"
+                        className="qt-check mt-0"
                         checked={pushConfig[type]?.enabled ?? false}
                         onChange={(e) => updateConfig(type, { enabled: e.target.checked })}
                       />
@@ -225,7 +225,7 @@ export default function RtWebsocketPage() {
                     </label>
                     <input
                       type="number"
-                      className="form-control form-control-sm"
+                      className="qt-input qt-input-sm"
                       style={{ width: 100 }}
                       min={10}
                       max={3600}
@@ -240,20 +240,20 @@ export default function RtWebsocketPage() {
           </div>
         </div>
 
-        <div className="col-lg-6">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+        <div className="qt-col-12 qt-col-lg-6">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 订阅管理
-                {clientId && <span className="chip">{clientId.slice(0, 12)}…</span>}
+                {clientId && <span className="qt-chip">{clientId.slice(0, 12)}…</span>}
               </h6>
             </div>
-            <div className="panel-body">
-              <div className="row g-2 align-items-end">
-                <div className="col-6">
-                  <label className="form-label">推送类型</label>
-                  <select className="form-select" value={subType} onChange={(e) => setSubType(e.target.value)}>
+            <div className="qt-panel-body">
+              <div className="qt-grid qt-gap-sm qt-items-end">
+                <div className="qt-col-6">
+                  <label className="qt-label">推送类型</label>
+                  <select className="qt-select" value={subType} onChange={(e) => setSubType(e.target.value)}>
                     {PUSH_TYPES.map((t) => (
                       <option key={t} value={t}>
                         {t}
@@ -261,22 +261,22 @@ export default function RtWebsocketPage() {
                     ))}
                   </select>
                 </div>
-                <div className="col-6">
-                  <label className="form-label">股票代码（可选）</label>
-                  <input type="text" className="form-control" placeholder="留空 = 全部" value={subSymbol} onChange={(e) => setSubSymbol(e.target.value.toUpperCase())} />
+                <div className="qt-col-6">
+                  <label className="qt-label">股票代码（可选）</label>
+                  <input type="text" className="qt-input" placeholder="留空 = 全部" value={subSymbol} onChange={(e) => setSubSymbol(e.target.value.toUpperCase())} />
                 </div>
               </div>
-              <div className="d-flex gap-2 mt-3">
-                <button type="button" className="btn btn-primary btn-sm" disabled={!connected} onClick={doSubscribe}>
+              <div className="qt-flex gap-2 mt-3">
+                <button type="button" className="qt-btn primary qt-btn-sm" disabled={!connected} onClick={doSubscribe}>
                   订阅
                 </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!connected} onClick={doUnsubscribe}>
+                <button type="button" className="qt-btn qt-btn-sm" disabled={!connected} onClick={doUnsubscribe}>
                   退订
                 </button>
               </div>
-              <div className="d-flex gap-1 flex-wrap mt-3">
+              <div className="qt-flex gap-1 flex-wrap mt-3">
                 {subs.map((s) => (
-                  <span className="chip" key={s}>
+                  <span className="qt-chip" key={s}>
                     {s}
                   </span>
                 ))}
@@ -286,42 +286,42 @@ export default function RtWebsocketPage() {
           </div>
         </div>
 
-        <div className="col-lg-5">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+        <div className="qt-col-12 qt-col-lg-5">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 实时数据（最近 10 条）
               </h6>
             </div>
-            <div className="panel-body d-flex flex-column gap-2" style={{ maxHeight: 420, overflowY: 'auto' }}>
+            <div className="qt-panel-body qt-flex qt-flex-col gap-2" style={{ maxHeight: 420, overflowY: 'auto' }}>
               {liveData.map((d, i) => (
                 <div key={i} className="p-2 rounded" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', fontSize: 12 }}>
-                  <div className="d-flex justify-content-between">
+                  <div className="qt-flex qt-justify-between">
                     <b>{d.event}</b>
                     <span style={{ color: 'var(--text-faint)' }}>{d.time}</span>
                   </div>
                   <code style={{ fontSize: 10.5, wordBreak: 'break-all' }}>{d.text}</code>
                 </div>
               ))}
-              {liveData.length === 0 && <EmptyState icon="🔌" text="等待实时数据…（先启动推送并订阅）" />}
+              {liveData.length === 0 && <EmptyState icon={Plug} title="等待实时数据…（先启动推送并订阅）" />}
             </div>
           </div>
         </div>
 
-        <div className="col-lg-7">
-          <div className="panel h-100">
-            <div className="panel-head">
-              <h6 className="panel-title">
+        <div className="qt-col-12 qt-col-lg-7">
+          <div className="qt-panel qt-h-full">
+            <div className="qt-panel-head">
+              <h6 className="qt-panel-title">
                 <span className="kicker" />
                 消息日志
-                <span className="chip">{logs.length} 条</span>
+                <span className="qt-chip">{logs.length} 条</span>
               </h6>
-              <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setLogs([])}>
+              <button type="button" className="qt-btn qt-btn-sm" onClick={() => setLogs([])}>
                 清空
               </button>
             </div>
-            <div className="panel-body" style={{ maxHeight: 420, overflowY: 'auto' }}>
+            <div className="qt-panel-body" style={{ maxHeight: 420, overflowY: 'auto' }}>
               {logs.map((l, i) => (
                 <div key={i} style={{ fontSize: 12, fontFamily: 'ui-monospace, monospace', lineHeight: 1.7 }}>
                   <span style={{ color: 'var(--text-faint)' }}>{l.time}</span>{' '}
@@ -330,12 +330,12 @@ export default function RtWebsocketPage() {
                   </span>
                 </div>
               ))}
-              {logs.length === 0 && <EmptyState icon="📜" text="暂无日志" />}
+              {logs.length === 0 && <EmptyState icon={ScrollText} title="暂无日志" />}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </PageShell>
   )
 }
 

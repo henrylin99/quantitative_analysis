@@ -64,8 +64,8 @@ export default function PersistenceTab({ mk = "us" }) {
   );
   const sorted = useMemo(() => sortRows(ranked, sortKey, sortDir), [ranked, sortKey, sortDir]);
 
-  if (err) return <div className="spinner">持续性数据加载失败：{err}</div>;
-  if (!data) return <div className="spinner">加载持续性数据中…</div>;
+  if (err) return <div className="tv-spinner">持续性数据加载失败：{err}</div>;
+  if (!data) return <div className="tv-spinner">加载持续性数据中…</div>;
 
   const mktAcf = toLine(data.mkt_acf_series);
   const mktVr = toLine(data.mkt_vr_series);
@@ -83,7 +83,7 @@ export default function PersistenceTab({ mk = "us" }) {
 
   return (
     <div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+      <div className="tv-muted" style={{ fontSize: 12, marginBottom: 8 }}>
         均值回归与持续性（{data.n_stocks} 只标的，{data.n_days} 个交易日）。回答「<b>日收益是否记得自己的过去</b>」。
         核心恒等 <b>VR(2) = 1 + ρ(1)</b>（Lo 1988）：&gt;1 趋势 / &lt;1 均值回归 / ≈1 随机游走。
         同样的波动率，一只票可能均值回归（涨跌交替），另一只可能趋势持续（动量延续）。
@@ -91,7 +91,7 @@ export default function PersistenceTab({ mk = "us" }) {
 
       <RegimeBanner label={reg.label} tone={reg.tone} desc={reg.desc} />
 
-      <div className="stats">
+      <div className="tv-stats">
         <Stat label="市场 ρ(1)" value={rho(data.rho1)} tone={data.rho1 != null && data.rho1 >= 0 ? "pos" : "neg"} sub="一阶自相关" />
         <Stat label="市场 VR(2)" value={vr(data.vr2)} tone={data.vr2 != null && data.vr2 >= 1 ? "pos" : "neg"}
           sub={data.vr2 != null ? "偏离随机 " + rho(data.vr2 - 1) : ""} />
@@ -119,14 +119,14 @@ export default function PersistenceTab({ mk = "us" }) {
           desc="红 = 该标的各滞后期自相关；蓝 = 市场。红为负且低于蓝=该标的更偏均值回归。">
           <div style={{ marginBottom: 6, display: "flex", gap: 8, alignItems: "center" }}>
             <SymbolSelect symbols={symbols} value={symbol} onChange={setSymbol} />
-            {symInfo && <span className="muted" style={{ fontSize: 12 }}>{symInfo.name}</span>}
+            {symInfo && <span className="tv-muted" style={{ fontSize: 12 }}>{symInfo.name}</span>}
           </div>
           {symInfo ? (
             <LineChart series={[
               { data: toLine(symInfo.acf_series), color: "#ef5350", lineWidth: 2 },
               { data: toLine(symInfo.mkt_acf_series), color: "#4f93e7", lineWidth: 1.5 },
             ]} height={200} />
-          ) : <div className="muted" style={{ fontSize: 12 }}>选择一只标的查看其自相关结构。</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择一只标的查看其自相关结构。</div>}
         </ChartCard>
 
         <ChartCard title="个股方差比 vs 市场"
@@ -136,14 +136,14 @@ export default function PersistenceTab({ mk = "us" }) {
               { data: toLine(symInfo.vr_series), color: "#ef5350", lineWidth: 2 },
               { data: toLine(symInfo.mkt_vr_series), color: "#4f93e7", lineWidth: 1.5 },
             ]} height={200} />
-          ) : <div className="muted" style={{ fontSize: 12 }}>选择一只标的。</div>}
+          ) : <div className="tv-muted" style={{ fontSize: 12 }}>选择一只标的。</div>}
         </ChartCard>
       </div>
 
       {symInfo && (
-        <div className="card" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center", margin: "12px 0" }}>
+        <div className="tv-card" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center", margin: "12px 0" }}>
           <b style={{ fontSize: 16 }}>{symInfo.symbol}</b>
-          <span className="muted">{symInfo.name}</span>
+          <span className="tv-muted">{symInfo.name}</span>
           <Stat label="ρ(1)" value={rho(symInfo.rho1)} tone={symInfo.rho1 != null && symInfo.rho1 >= 0 ? "pos" : "neg"} />
           <Stat label="VR(2)" value={vr(symInfo.vr2)} tone={symInfo.vr2 != null && symInfo.vr2 >= 1 ? "pos" : "neg"} />
           <Stat label="Hurst" value={fixed3(symInfo.hurst)}
@@ -153,29 +153,29 @@ export default function PersistenceTab({ mk = "us" }) {
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginBottom: 12 }}>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最均值回归 Top 5（VR(2) 最低）</h3>
           {mostRevert.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-              <span className="muted">{rho(r.rho1)} / VR {vr(r.vr2)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+              <span className="tv-muted">{rho(r.rho1)} / VR {vr(r.vr2)}</span>
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="tv-card">
           <h3 style={{ marginBottom: 6 }}>最趋势持续 Top 5（VR(2) 最高）</h3>
           {mostTrend.map((r) => (
             <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", cursor: "pointer" }}
               onClick={() => setSymbol(r.symbol)}>
-              <span><b>{r.symbol}</b> <span className="muted" style={{ fontSize: 11 }}>{r.name}</span></span>
-              <span className="muted">{rho(r.rho1)} / VR {vr(r.vr2)}</span>
+              <span><b>{r.symbol}</b> <span className="tv-muted" style={{ fontSize: 11 }}>{r.name}</span></span>
+              <span className="tv-muted">{rho(r.rho1)} / VR {vr(r.vr2)}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="card">
+      <div className="tv-card">
         <h3>全市场持续性排名 · 按 |ρ(1)| 降序（持续性最强在前）</h3>
         <div className="scroll" style={{ maxHeight: 460 }}>
           <table className="data">
@@ -194,14 +194,14 @@ export default function PersistenceTab({ mk = "us" }) {
                 const vr5 = r.vr && r.vr[1], vr10 = r.vr && r.vr[2];
                 return (
                   <tr key={r.symbol} style={{ cursor: "pointer" }} onClick={() => setSymbol(r.symbol)}>
-                    <td className="muted">{r.rank}</td>
+                    <td className="tv-muted">{r.rank}</td>
                     <td><b>{r.symbol}</b></td>
-                    <td className="muted">{r.name}</td>
+                    <td className="tv-muted">{r.name}</td>
                     <td>{fixed3(r.abs_rho1)}</td>
                     <td className={r.rho1 != null && r.rho1 >= 0 ? "pos" : "neg"}>{rho(r.rho1)}</td>
                     <td className={r.vr2 != null && r.vr2 >= 1 ? "pos" : "neg"}>{vr(r.vr2)}</td>
-                    <td className="muted">{vr(vr5)}/{vr(vr10)}</td>
-                    <td className="muted">{fixed3(r.hurst)}</td>
+                    <td className="tv-muted">{vr(vr5)}/{vr(vr10)}</td>
+                    <td className="tv-muted">{fixed3(r.hurst)}</td>
                   </tr>
                 );
               })}
