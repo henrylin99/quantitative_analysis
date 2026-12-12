@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -121,8 +121,25 @@ export default function AiWorkbenchPage() {
   const abortRef = useRef<((reason?: string) => void) | null>(null)
   const chatEndRef = useRef<HTMLDivElement | null>(null)
   const chatScrollRef = useRef<HTMLDivElement | null>(null)
+  // 聊天列高度按「视口底 - 列在文档中的实际起点」动态计算：
+  // 固定 calc(100vh-24px) 会忽略页头高度，初始把输入框顶到折叠线以下
+  const chatColRef = useRef<HTMLDivElement | null>(null)
+  const [chatColH, setChatColH] = useState<number | undefined>(undefined)
   // 吸底跟随：用户在底部附近时才自动滚，上翻回看即停止，不再拽滚动条
   const stickBottomRef = useRef(true)
+
+  useLayoutEffect(() => {
+    const el = chatColRef.current
+    if (!el) return
+    const calc = () => {
+      const rect = el.getBoundingClientRect()
+      const docTop = rect.top + window.scrollY
+      setChatColH(Math.max(420, window.innerHeight - docTop - 12))
+    }
+    calc()
+    window.addEventListener('resize', calc)
+    return () => window.removeEventListener('resize', calc)
+  }, [])
   // 沉淀：看板 + 常用查询 + 已存策略
   const [boards, setBoards] = useState<AiBoard[]>([])
   const [savedQueries, setSavedQueries] = useState<AiSavedQuery[]>([])
@@ -340,6 +357,7 @@ export default function AiWorkbenchPage() {
     <PageShell
       title="AI 工作台"
     >
+      <div className="qt-grid">
       {/* 会话列表 + 看板 */}
       <div className="qt-col-12 qt-col-lg-3">
         <div className="qt-flex qt-flex-col gap-3 qt-h-full">
@@ -444,12 +462,13 @@ export default function AiWorkbenchPage() {
 
       {/* 聊天区：sticky 长驻视口并撑满屏高——左栏滚动时输入框不跟随页面滚走，且贴近视口底部 */}
       <div
+        ref={chatColRef}
         className="qt-col-12 qt-col-lg-9"
         style={{
           position: 'sticky',
           top: 12,
-          alignSelf: 'flex-start',
-          height: 'calc(100vh - 24px)',
+          alignSelf: 'start',
+          height: chatColH,
           display: 'flex',
         }}
       >
@@ -584,6 +603,7 @@ export default function AiWorkbenchPage() {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </PageShell>
   )

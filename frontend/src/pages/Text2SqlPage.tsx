@@ -92,7 +92,7 @@ export default function Text2SqlPage() {
         <div className="qt-panel-body">
           <textarea
             className="qt-input"
-            rows={2}
+            rows={3}
             placeholder="例如：查询市盈率最低的10只银行股（最多 500 字，回车或点击按钮查询）"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
