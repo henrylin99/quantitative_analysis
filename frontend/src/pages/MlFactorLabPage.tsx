@@ -293,14 +293,14 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
               <label className="qt-label">单边费率(bps)</label>
               <input type="number" className="qt-input" min={0} step="1" value={costBps} onChange={(e) => setCostBps(e.target.value)} />
             </div>
-            <div className="qt-col-6 qt-col-md-1 qt-flex qt-flex-col qt-justify-end">
-              <label className="qt-label qt-flex qt-items-center gap-1 mb-1">
+            <div className="qt-col-6 qt-col-md-1">
+              <label className="qt-label">行业中性</label>
+              <label className="qt-flex qt-items-center gap-2" style={{ height: 'var(--qt-control-h)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={industryNeutral}
                   onChange={(e) => setIndustryNeutral(e.target.checked)}
                 />
-                行业中性
               </label>
             </div>
             <div className="qt-col-6 qt-col-md-1">
@@ -316,13 +316,8 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
                 onChange={(e) => setVolTarget(e.target.value)}
               />
             </div>
-            <div className="qt-col-6 qt-col-md-2 qt-flex gap-2">
-              <button type="button" className="qt-btn primary qt-flex-1" disabled={status === 'running'} onClick={submit}>
-                {status === 'running' ? '回测中…' : '运行回测'}
-              </button>
-            </div>
           </div>
-          <div className="mt-2 qt-flex gap-2">
+          <div className="mt-2 qt-flex qt-items-center gap-2">
             {[
               [90, '近3个月'],
               [180, '近半年'],
@@ -333,6 +328,15 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              className="qt-btn primary"
+              style={{ marginLeft: 'auto' }}
+              disabled={status === 'running'}
+              onClick={submit}
+            >
+              {status === 'running' ? '回测中…' : '运行回测'}
+            </button>
           </div>
         </div>
       </div>
