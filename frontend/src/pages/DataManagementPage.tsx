@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  aggregateMinuteData,
   buildWideTable,
   fetchMinuteMarketSyncStatus,
   runMinuteMarketSync,
@@ -9,24 +8,18 @@ import {
   fetchDataJobRuns,
   fetchFactorValuesAudit,
   fetchInitStatus,
-  fetchMinuteQuality,
-  fetchMinuteStats,
-  fetchMinuteSyncStatus,
   fetchPipelineStatus,
   fetchStorageOverview,
   fetchWideTableStatus,
   runFactorValuesCleanup,
   runPipeline,
   submitDataJob,
-  syncMinuteData,
-  syncMinuteMultiple,
   type DataJobDef,
   type DataJobRun,
   type FactorValuesAudit,
   type FactorValuesCleanupResult,
   type InitStatus,
   type MinuteMarketSyncProgress,
-  type MinuteStats,
   type PipelineStatus,
   type StorageOverview,
   type WideTableStatus,
@@ -34,11 +27,10 @@ import {
 import { extractApiError } from '../api/client'
 import { DataInitPanel } from '../components/DataInitPanel'
 import { EmptyState, ErrorState } from '../components/qt/States'
-import { formatBytes, formatDateTime, formatNumber, toLocalDate } from '../utils/format'
+import { formatBytes, formatDateTime, toLocalDate } from '../utils/format'
 import { PageShell } from '../components/qt/PageShell'
 import { Database } from 'lucide-react'
 
-const PERIODS = ['5min', '15min', '30min', '60min']
 const RUN_BADGE: Record<string, string> = {
   pending: '',
   queued: 'accent',
@@ -58,9 +50,6 @@ export default function DataManagementPage() {
   // —— 初始化状态 ——
   const [initStatus, setInitStatus] = useState<InitStatus | null>(null)
 
-  // —— 分钟统计 ——
-  const [stats, setStats] = useState<MinuteStats | null>(null)
-
   // —— 大宽表 ——
   const [wideTable, setWideTable] = useState<WideTableStatus | null>(null)
   const [wideBusy, setWideBusy] = useState(false)
@@ -77,36 +66,15 @@ export default function DataManagementPage() {
   const [jobError, setJobError] = useState<string | null>(null)
   const [currentRun, setCurrentRun] = useState<DataJobRun | null>(null)
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null)
-  const syncTimer = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  // —— 分钟同步 ——
-  const [syncCode, setSyncCode] = useState('000001.SZ')
-  const [syncPeriod, setSyncPeriod] = useState('5min')
-  const [syncSource, setSyncSource] = useState<'tdx' | 'baostock'>('tdx')
-  const [syncStart, setSyncStart] = useState(addDays(new Date(), -7))
-  const [syncEnd, setSyncEnd] = useState(toLocalDate(new Date()))
-  const [syncBusy, setSyncBusy] = useState(false)
-  const [syncProgress, setSyncProgress] = useState(0)
+  // —— 操作日志（多板块共用） ——
   const [logs, setLogs] = useState<string[]>([])
-  const [batchText, setBatchText] = useState('')
-  const [batchBusy, setBatchBusy] = useState(false)
-  const [batchSize, setBatchSize] = useState(10)
-
-  // —— 聚合 / 质检 ——
-  const [aggFrom, setAggFrom] = useState('5min')
-  const [aggTo, setAggTo] = useState('15min')
-  const [aggBusy, setAggBusy] = useState(false)
-  const [aggMsg, setAggMsg] = useState<string | null>(null)
-  const [qualityHours, setQualityHours] = useState(24)
-  const [quality, setQuality] = useState<Record<string, unknown> | null>(null)
-  const [qualityBusy, setQualityBusy] = useState(false)
 
   const appendLog = (line: string) =>
     setLogs((prev) => [...prev.slice(-200), `[${new Date().toLocaleTimeString('zh-CN')}] ${line}`])
 
   const refreshAll = () => {
     fetchInitStatus().then((r) => setInitStatus(r.status)).catch(() => setInitStatus(null))
-    fetchMinuteStats().then(setStats).catch(() => setStats(null))
     fetchWideTableStatus().then((r) => setWideTable(r.status)).catch(() => setWideTable(null))
     fetchDataJobDefs().then((r) => {
       setJobDefs(r.jobs)
@@ -119,7 +87,6 @@ export default function DataManagementPage() {
 
   useEffect(() => () => {
     if (pollTimer.current) clearInterval(pollTimer.current)
-    if (syncTimer.current) clearInterval(syncTimer.current)
   }, [])
 
   const currentDef = jobDefs.find((j) => j.job_type === jobType)
@@ -176,105 +143,12 @@ export default function DataManagementPage() {
     }
   }
 
-  const runSync = async () => {
-    setSyncBusy(true)
-    setSyncProgress(5)
-    appendLog(`开始同步 ${syncCode} ${syncPeriod} ${syncStart} ~ ${syncEnd}`)
-    // 挂到 ref 上，卸载时一并清理；局部变量在切页后无人清理，
-    // 会持续对已卸载组件 setState
-    if (syncTimer.current) clearInterval(syncTimer.current)
-    syncTimer.current = setInterval(() => setSyncProgress((p) => Math.min(92, p + Math.random() * 8)), 600)
-    try {
-      const r = await syncMinuteData({
-        ts_code: syncCode,
-        period_type: syncPeriod,
-        start_date: syncStart,
-        end_date: syncEnd,
-        use_baostock: syncSource === 'baostock',
-      })
-      setSyncProgress(100)
-      appendLog(`同步完成：${r.message}`)
-      fetchMinuteStats().then(setStats).catch(() => undefined)
-    } catch (e) {
-      setSyncProgress(0)
-      appendLog(`同步失败：${e instanceof Error ? e.message : '未知错误'}`)
-    } finally {
-      if (syncTimer.current) {
-        clearInterval(syncTimer.current)
-        syncTimer.current = null
-      }
-      setSyncBusy(false)
-    }
-  }
-
-  const runBatchSync = async () => {
-    const list = batchText.split(/[\n,，\s]+/).map((s) => s.trim().toUpperCase()).filter(Boolean)
-    if (list.length === 0) {
-      appendLog('批量同步：股票列表为空')
-      return
-    }
-    setBatchBusy(true)
-    appendLog(`批量同步 ${list.length} 只 · ${syncPeriod} · 批大小 ${batchSize}`)
-    try {
-      const r = await syncMinuteMultiple({
-        stock_list: list,
-        period_type: syncPeriod,
-        start_date: syncStart,
-        end_date: syncEnd,
-        batch_size: batchSize,
-        use_baostock: syncSource === 'baostock',
-      })
-      appendLog(`批量同步完成：成功 ${r.success_stocks} · 失败 ${r.failed_stocks} · 数据 ${r.total_data_count} 条`)
-    } catch (e) {
-      appendLog(`批量同步失败：${e instanceof Error ? e.message : '未知错误'}`)
-    } finally {
-      setBatchBusy(false)
-    }
-  }
-
-  const runAggregate = async () => {
-    setAggBusy(true)
-    setAggMsg(null)
-    try {
-      const r = await aggregateMinuteData({ ts_code: syncCode, source_period: aggFrom, target_period: aggTo })
-      setAggMsg(r.message)
-    } catch (e) {
-      setAggMsg(e instanceof Error ? e.message : '聚合失败')
-    } finally {
-      setAggBusy(false)
-    }
-  }
-
-  const runQuality = async () => {
-    setQualityBusy(true)
-    setQuality(null)
-    try {
-      const r = await fetchMinuteQuality(syncCode, syncPeriod, qualityHours)
-      setQuality(r as Record<string, unknown>)
-    } catch (e) {
-      setQuality({ status: 'error', message: e instanceof Error ? e.message : '检查失败' })
-    } finally {
-      setQualityBusy(false)
-    }
-  }
-
-  const checkSyncStatus = async () => {
-    try {
-      const r = await fetchMinuteSyncStatus(syncCode, syncPeriod)
-      appendLog(
-        `同步状态 ${syncCode} ${syncPeriod}：${r.status} · ${r.data_count} 条 · 完整性 ${r.completeness}% · 最新 ${r.latest_time ?? '--'}`,
-      )
-    } catch (e) {
-      appendLog(`同步状态查询失败：${e instanceof Error ? e.message : '未知错误'}`)
-    }
-  }
-
   const initOk = initStatus?.database.ok
 
   return (
     <PageShell
       title="数据管理"
-      subtitle="日频任务调度 · 大宽表构建 · 分钟数据同步 / 聚合 / 质检"
+      subtitle="日频任务调度 · 大宽表构建 · 盘后链路"
       actions={<>
         <button type="button" className="qt-btn qt-btn-sm" onClick={refreshAll}>
           ⟳ 刷新
@@ -302,26 +176,6 @@ export default function DataManagementPage() {
               下一步 · {a}
             </span>
           ))}
-        </div>
-      </div>
-
-      {/* 统计 */}
-      <div className="qt-kpistrip wrap">
-        <div className="qt-kpi">
-          <div className="qt-value">{stats ? formatNumber(stats.total_stocks, 0) : '--'}</div>
-          <div className="qt-label">总股票数（分钟库）</div>
-        </div>
-        <div className="qt-kpi">
-          <div className="qt-value">{stats ? formatNumber(stats.total_records, 0) : '--'}</div>
-          <div className="qt-label">总记录数</div>
-        </div>
-        <div className="qt-kpi">
-          <div className="qt-value" style={{ fontSize: 16 }}>{stats?.latest_time ?? '--'}</div>
-          <div className="qt-label">最新时间</div>
-        </div>
-        <div className="qt-kpi">
-          <div className="qt-value" style={{ fontSize: 16 }}>{wideTable ? (wideTable.exists ? '正常' : '缺失') : '…'}</div>
-          <div className="qt-label">大宽表数据状态</div>
         </div>
       </div>
 
@@ -415,6 +269,7 @@ export default function DataManagementPage() {
             <div className="qt-col-12 qt-col-lg-4 qt-col-md-6">
               <label className="qt-label">任务类型</label>
               <select className="qt-select" value={jobType} onChange={(e) => setJobType(e.target.value)}>
+                {jobDefs.length === 0 && <option value="">加载中…</option>}
                 {jobDefs.map((j) => (
                   <option key={j.job_type} value={j.job_type}>
                     {j.recommended_order ? `${j.recommended_order} - ` : ''}
@@ -548,169 +403,37 @@ export default function DataManagementPage() {
         </div>
       </div>
 
-      {/* 分钟数据同步 */}
+      {/* 操作日志（多板块共用） */}
       <div className="qt-panel">
         <div className="qt-panel-head">
           <h6 className="qt-panel-title">
             <span className="kicker" />
-            分钟数据同步
-            <span className="qt-chip">周期 {PERIODS.join(' / ')}</span>
+            操作日志
           </h6>
-          <div className="qt-flex gap-2">
-            <button type="button" className="qt-btn qt-btn-sm" onClick={checkSyncStatus}>
-              同步状态
+          {logs.length > 0 && (
+            <button type="button" className="qt-btn qt-btn-sm" onClick={() => setLogs([])}>
+              清空日志
             </button>
-          </div>
+          )}
         </div>
         <div className="qt-panel-body">
-          <div className="qt-grid qt-gap qt-items-end">
-            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
-              <label className="qt-label">股票代码</label>
-              <input type="text" className="qt-input" value={syncCode} onChange={(e) => setSyncCode(e.target.value.toUpperCase())} />
-            </div>
-            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
-              <label className="qt-label">周期类型</label>
-              <select className="qt-select" value={syncPeriod} onChange={(e) => setSyncPeriod(e.target.value)}>
-                {PERIODS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="qt-col-lg-2 qt-col-md-4 qt-col-6">
-              <label className="qt-label">数据源</label>
-              <select className="qt-select" value={syncSource} onChange={(e) => setSyncSource(e.target.value as 'tdx' | 'baostock')}>
-                <option value="tdx">通达信</option>
-                <option value="baostock">Baostock</option>
-              </select>
-            </div>
-            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
-              <label className="qt-label">开始日期</label>
-              <input type="date" className="qt-input" value={syncStart} onChange={(e) => setSyncStart(e.target.value)} />
-            </div>
-            <div className="qt-col-lg-2 qt-col-md-3 qt-col-6">
-              <label className="qt-label">结束日期</label>
-              <input type="date" className="qt-input" value={syncEnd} onChange={(e) => setSyncEnd(e.target.value)} />
-            </div>
-            <div className="qt-col-12 qt-col-lg-2 qt-col-md-3">
-              <button type="button" className="qt-btn primary qt-w-full" disabled={syncBusy} onClick={runSync}>
-                {syncBusy ? '同步中…' : '同步数据'}
-              </button>
-            </div>
-          </div>
-
-          {syncProgress > 0 && (
-            <div className="qt-progress mt-3" style={{ height: 8 }}>
-              <div className="qt-progress-bar striped animated" style={{ width: `${syncProgress}%` }} />
-            </div>
-          )}
-
-          <div className="qt-flex gap-2 mt-3 flex-wrap qt-items-center">
-            <input
-              type="text"
-              className="qt-input"
-              style={{ maxWidth: 420 }}
-              placeholder="批量同步：逗号或换行分隔多只代码"
-              value={batchText}
-              onChange={(e) => setBatchText(e.target.value)}
-            />
-            <input
-              type="number"
-              className="qt-input"
-              style={{ maxWidth: 110 }}
-              min={1}
-              max={50}
-              value={batchSize}
-              onChange={(e) => setBatchSize(Number(e.target.value))}
-              title="批处理大小"
-            />
-            <button type="button" className="qt-btn accent" disabled={batchBusy || !batchText.trim()} onClick={runBatchSync}>
-              {batchBusy ? '批量同步中…' : '批量同步'}
-            </button>
-          </div>
-
-          <div className="qt-flex gap-2 mt-3 flex-wrap qt-items-end">
-            <div>
-              <label className="qt-label">源周期</label>
-              <select className="qt-select" value={aggFrom} onChange={(e) => setAggFrom(e.target.value)}>
-                {PERIODS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="qt-label">目标周期</label>
-              <select className="qt-select" value={aggTo} onChange={(e) => setAggTo(e.target.value)}>
-                {PERIODS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button type="button" className="qt-btn" disabled={aggBusy} onClick={runAggregate}>
-              {aggBusy ? '聚合中…' : '执行聚合'}
-            </button>
-            <div>
-              <label className="qt-label">质检时长(小时)</label>
-              <input
-                type="number"
-                className="qt-input"
-                style={{ width: 120 }}
-                min={1}
-                max={168}
-                value={qualityHours}
-                onChange={(e) => setQualityHours(Number(e.target.value))}
-              />
-            </div>
-            <button type="button" className="qt-btn" disabled={qualityBusy} onClick={runQuality}>
-              {qualityBusy ? '检查中…' : '数据质量检查'}
-            </button>
-            {aggMsg && <span className="qt-alert-note py-1">聚合：{aggMsg}</span>}
-            {quality && (
-              <span className="qt-alert-note py-1">
-                质检：{String(quality.status)} · {String(quality.data_count ?? '--')} 条 · 完整性 {String(quality.completeness ?? '--')}% ·{' '}
-                {String(quality.message ?? '')}
-              </span>
-            )}
-          </div>
-
-          {/* 周期统计 + 日志 */}
-          <div className="qt-flex gap-2 mt-3 flex-wrap">
-            {stats &&
-              Object.entries(stats.period_stats).map(([p, count]) => (
-                <span className="qt-chip" key={p}>
-                  {p} · {formatNumber(count, 0)} 条
-                </span>
-              ))}
-          </div>
-
-          {logs.length > 0 && (
-            <div className="mt-3">
-              <div className="qt-flex qt-justify-between qt-items-center mb-1">
-                <span className="qt-side-group-label">操作日志</span>
-                <button type="button" className="qt-btn qt-btn-sm" onClick={() => setLogs([])}>
-                  清空日志
-                </button>
-              </div>
-              <pre
-                style={{
-                  maxHeight: 200,
-                  overflow: 'auto',
-                  fontSize: 11.5,
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                  padding: 10,
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {logs.join('\n')}
-              </pre>
-            </div>
+          {logs.length > 0 ? (
+            <pre
+              style={{
+                maxHeight: 200,
+                overflow: 'auto',
+                fontSize: 11.5,
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border)',
+                borderRadius: 8,
+                padding: 10,
+                whiteSpace: 'pre-wrap',
+              }}
+            >
+              {logs.join('\n')}
+            </pre>
+          ) : (
+            <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>暂无操作记录</span>
           )}
         </div>
       </div>
@@ -1015,11 +738,11 @@ function PipelinePanel() {
         </div>
       </div>
       <div className="qt-panel-body tight">
+        {msg && <div className="qt-alert-note py-1 mb-2">{msg}</div>}
         <div className="hint mb-2" style={{ fontSize: 12, color: 'var(--text-faint)' }}>
           每个交易日收盘后（默认 18:30，DAILY_ALERT_TIME 可调）数据链路自动先于预警扫描执行：交易日历 → 日线 → 指标 →
           复权因子 → 指数 → 资金流 → 大宽表 → 股票分区 → 财务三表 → 因子计算 → 基本面 PIT 因子，链路末尾自动全市场分钟线同步
           （非交易日自动跳过；DATA_PIPELINE_ENABLED=0 可关闭；技术因子/筹码已停更，存量数据仅供读取）。
-          {msg && <span className="ms-2">{msg}</span>}
         </div>
         <div className="qt-grid qt-gap">
           <div className="qt-col-12 qt-col-lg-7">
