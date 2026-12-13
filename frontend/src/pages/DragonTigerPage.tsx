@@ -9,9 +9,8 @@ import {
   type DragonTigerForwardSummary,
 } from '../api/market'
 import { StockLink } from '../components/stock/StockLink'
-import { Badge, Card, Delta, EmptyState, KpiCell, SectionTitle, SkeletonRows } from '../components/ui'
+import { Badge, Card, Delta, EmptyState, KpiCell, PageHeader, SectionTitle, SkeletonRows } from '../components/ui'
 import { cn } from '../lib/cn'
-import { PageShell } from '../components/qt/PageShell'
 
 const BOARDS = [
   { key: 'all', label: '全部' },
@@ -88,14 +87,15 @@ export default function DragonTigerPage() {
   const auctionItems = auctionQuery.data?.item ?? []
 
   return (
-    <PageShell
-      title="龙虎榜与竞价风向标"
-      subtitle={
+    <div className="app-root min-h-full">
+      <PageHeader
+        title="龙虎榜与竞价风向标"
+        subtitle={
           tradeDate
             ? `榜单日期 ${tradeDate} · 扶摇特色数据（当日数据缓存）`
             : '扶摇特色数据 · 当日数据缓存'
         }
-      actions={
+        right={
           <input
             type="date"
             value={date}
@@ -104,8 +104,7 @@ export default function DragonTigerPage() {
             className="num rounded-input border border-line bg-elevated/50 px-2 py-1 text-xs outline-none focus:border-accent/60"
           />
         }
-      className="app-root min-h-full"
-    >
+      />
 
       <div className="space-y-1.5 p-1.5">
         {/* 榜单卡 */}
@@ -276,6 +275,6 @@ export default function DragonTigerPage() {
           )}
         </Card>
       </div>
-    </PageShell>
+    </div>
   )
 }

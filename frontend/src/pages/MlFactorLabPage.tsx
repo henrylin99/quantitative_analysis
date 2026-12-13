@@ -15,9 +15,8 @@ import {
   type ScreeningMetrics,
   type ScreeningRecord,
 } from '../api/mlFactor'
-import { ErrorState, Loading } from '../components/qt/States'
+import { ErrorState, Loading } from '../components/StateViews'
 import { addDaysLocal, formatNumber, formatPercent, pctClass, toLocalDate } from '../utils/format'
-import { PageShell } from '../components/qt/PageShell'
 
 type Status = 'idle' | 'running' | 'done' | 'failed'
 type TabKey = 'backtest' | 'ic' | 'screening' | 'quality'
@@ -63,16 +62,20 @@ export default function MlFactorLabPage() {
   }
 
   return (
-    <PageShell
-      title="因子实验室"
-      subtitle="分位组合回测 · IC 衰减 · 因子体检与生命周期 · 数据质量监控"
-    >
-      <div className="qt-seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
+    <div>
+      <div className="page-head">
+        <div>
+          <h2>因子实验室</h2>
+          <p className="desc">分位组合回测 · IC 衰减 · 因子体检与生命周期 · 数据质量监控</p>
+        </div>
+      </div>
+
+      <div className="seg mb-3" role="group" style={{ flexWrap: 'wrap' }}>
         {TABS.map((tab) => (
           <button
             key={tab.key}
             type="button"
-            className={`qt-seg-item ${activeTab === tab.key ? 'active' : ''}`}
+            className={`seg-item ${activeTab === tab.key ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.key)}
           >
             {tab.label}
@@ -112,7 +115,7 @@ export default function MlFactorLabPage() {
         />
       )}
       {activeTab === 'quality' && <QualityTab palette={palette} />}
-    </PageShell>
+    </div>
   )
 }
 
@@ -128,7 +131,7 @@ type TabShared = {
 
 function FactorSelect({ factors, factorId, setFactorId }: Pick<TabShared, 'factors' | 'factorId' | 'setFactorId'>) {
   return (
-    <select className="qt-select" value={factorId} onChange={(e) => setFactorId(e.target.value)}>
+    <select className="form-select" value={factorId} onChange={(e) => setFactorId(e.target.value)}>
       {factors.map((f) => (
         <option key={f.factor_id} value={f.factor_id}>
           {f.factor_id} · {f.factor_name}
@@ -252,62 +255,62 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
 
   return (
     <div>
-      <div className="qt-panel mb-3">
-        <div className="qt-panel-body">
-          <div className="qt-grid qt-gap-sm qt-items-end">
-            <div className="qt-col-12 qt-col-md-3">
-              <label className="qt-label">因子</label>
+      <div className="panel mb-3">
+        <div className="panel-body">
+          <div className="row g-2 align-items-end">
+            <div className="col-md-3">
+              <label className="form-label">因子</label>
               <FactorSelect factors={props.factors} factorId={props.factorId} setFactorId={props.setFactorId} />
             </div>
-            <div className="qt-col-12 qt-col-md-2">
-              <label className="qt-label">开始日期</label>
-              <input type="date" className="qt-input" value={props.startDate} onChange={(e) => props.setStartDate(e.target.value)} />
+            <div className="col-md-2">
+              <label className="form-label">开始日期</label>
+              <input type="date" className="form-control" value={props.startDate} onChange={(e) => props.setStartDate(e.target.value)} />
             </div>
-            <div className="qt-col-12 qt-col-md-2">
-              <label className="qt-label">结束日期</label>
-              <input type="date" className="qt-input" value={props.endDate} onChange={(e) => props.setEndDate(e.target.value)} />
+            <div className="col-md-2">
+              <label className="form-label">结束日期</label>
+              <input type="date" className="form-control" value={props.endDate} onChange={(e) => props.setEndDate(e.target.value)} />
             </div>
-            <div className="qt-col-6 qt-col-md-1">
-              <label className="qt-label">分组</label>
+            <div className="col-6 col-md-1">
+              <label className="form-label">分组</label>
               <input
                 type="number"
-                className="qt-input"
+                className="form-control"
                 min={2}
                 max={10}
                 value={nQuantiles}
                 onChange={(e) => setNQuantiles(Number(e.target.value) || 5)}
               />
             </div>
-            <div className="qt-col-6 qt-col-md-1">
-              <label className="qt-label">持有天数</label>
+            <div className="col-6 col-md-1">
+              <label className="form-label">持有天数</label>
               <input
                 type="number"
-                className="qt-input"
+                className="form-control"
                 min={1}
                 max={120}
                 value={holdingDays}
                 onChange={(e) => setHoldingDays(Number(e.target.value) || 20)}
               />
             </div>
-            <div className="qt-col-6 qt-col-md-1">
-              <label className="qt-label">单边费率(bps)</label>
-              <input type="number" className="qt-input" min={0} step="1" value={costBps} onChange={(e) => setCostBps(e.target.value)} />
+            <div className="col-6 col-md-1">
+              <label className="form-label">单边费率(bps)</label>
+              <input type="number" className="form-control" min={0} step="1" value={costBps} onChange={(e) => setCostBps(e.target.value)} />
             </div>
-            <div className="qt-col-6 qt-col-md-1">
-              <label className="qt-label">行业中性</label>
-              <label className="qt-flex qt-items-center gap-2" style={{ height: 'var(--qt-control-h)', cursor: 'pointer' }}>
+            <div className="col-6 col-md-1 d-flex flex-column justify-content-end">
+              <label className="form-label d-flex align-items-center gap-1 mb-1">
                 <input
                   type="checkbox"
                   checked={industryNeutral}
                   onChange={(e) => setIndustryNeutral(e.target.checked)}
                 />
+                行业中性
               </label>
             </div>
-            <div className="qt-col-6 qt-col-md-1">
-              <label className="qt-label">波动率目标</label>
+            <div className="col-6 col-md-1">
+              <label className="form-label">波动率目标</label>
               <input
                 type="number"
-                className="qt-input"
+                className="form-control"
                 min={0}
                 max={1}
                 step={0.05}
@@ -316,27 +319,23 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
                 onChange={(e) => setVolTarget(e.target.value)}
               />
             </div>
+            <div className="col-6 col-md-2 d-flex gap-2">
+              <button type="button" className="btn btn-primary flex-fill" disabled={status === 'running'} onClick={submit}>
+                {status === 'running' ? '回测中…' : '运行回测'}
+              </button>
+            </div>
           </div>
-          <div className="mt-2 qt-flex qt-items-center gap-2">
+          <div className="mt-2 d-flex gap-2">
             {[
               [90, '近3个月'],
               [180, '近半年'],
               [365, '近1年'],
               [730, '近2年'],
             ].map(([d, label]) => (
-              <button key={d} type="button" className="qt-btn qt-btn-sm" onClick={() => props.quickRange(d as number)}>
+              <button key={d} type="button" className="btn btn-outline-secondary btn-sm" onClick={() => props.quickRange(d as number)}>
                 {label}
               </button>
             ))}
-            <button
-              type="button"
-              className="qt-btn primary"
-              style={{ marginLeft: 'auto' }}
-              disabled={status === 'running'}
-              onClick={submit}
-            >
-              {status === 'running' ? '回测中…' : '运行回测'}
-            </button>
           </div>
         </div>
       </div>
@@ -346,74 +345,74 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
 
       {result && status === 'done' && (
         <>
-          <div className="qt-kpistrip wrap">
-            <div className="qt-kpi">
-              <div className="qt-value">{result.n_periods}</div>
-              <div className="qt-label">完整调仓期数</div>
+          <div className="stat-grid">
+            <div className="stat">
+              <div className="stat-value">{result.n_periods}</div>
+              <div className="stat-label">完整调仓期数</div>
             </div>
-            <div className="qt-kpi">
-              <div className="qt-value">{ls ? fmtPct(ls.annualized_return) : '--'}</div>
-              <div className="qt-label">多空年化收益</div>
+            <div className="stat">
+              <div className="stat-value">{ls ? fmtPct(ls.annualized_return) : '--'}</div>
+              <div className="stat-label">多空年化收益</div>
             </div>
-            <div className="qt-kpi">
-              <div className="qt-value">{ls ? formatNumber(ls.sharpe, 2) : '--'}</div>
-              <div className="qt-label">多空夏普</div>
+            <div className="stat">
+              <div className="stat-value">{ls ? formatNumber(ls.sharpe, 2) : '--'}</div>
+              <div className="stat-label">多空夏普</div>
             </div>
-            <div className="qt-kpi">
-              <div className="qt-value">{ls ? fmtPct(ls.max_drawdown) : '--'}</div>
-              <div className="qt-label">多空最大回撤</div>
+            <div className="stat">
+              <div className="stat-value">{ls ? fmtPct(ls.max_drawdown) : '--'}</div>
+              <div className="stat-label">多空最大回撤</div>
             </div>
-            <div className="qt-kpi">
-              <div className="qt-value">{ls ? fmtPct(ls.win_rate) : '--'}</div>
-              <div className="qt-label">多空胜率</div>
+            <div className="stat">
+              <div className="stat-value">{ls ? fmtPct(ls.win_rate) : '--'}</div>
+              <div className="stat-label">多空胜率</div>
             </div>
           </div>
 
-          <div className="qt-text-faint mb-3" style={{ fontSize: 12 }}>
+          <div className="text-faint mb-3" style={{ fontSize: 12 }}>
             信号日收盘分桶 → T+1 收盘成交，非重叠持有 {result.holding_days} 个交易日；末个信号日无完整持有期已剔除。
             区间 {result.first_signal_date} ~ {result.last_signal_date}，单边费率 {result.cost_bps} bps（按换手扣双边，多空两腿各计）。
             {result.industry_neutral ? '行业中性（截面行业去均值）已开启。' : ''}
             {result.vol_target ? `波动率目标 ${result.vol_target}（事前杠杆，上限 1.5）。` : ''}
           </div>
           {result.ls_caveats ? (
-            <div className="qt-text-faint mb-3" style={{ fontSize: 12 }}>
+            <div className="text-faint mb-3" style={{ fontSize: 12 }}>
               ⚠️ {result.ls_caveats}
             </div>
           ) : null}
 
-          <div className="qt-grid qt-gap">
-            <div className="qt-col-12">
-              <div className="qt-panel">
-                <div className="qt-panel-head">
-                  <h6 className="qt-panel-title">
+          <div className="row g-3">
+            <div className="col-12">
+              <div className="panel">
+                <div className="panel-head">
+                  <h6 className="panel-title">
                     <span className="kicker" />
                     分组净值曲线
                   </h6>
                 </div>
-                <div className="qt-panel-body">{navOption ? <EChart option={navOption} height={340} /> : null}</div>
+                <div className="panel-body">{navOption ? <EChart option={navOption} height={340} /> : null}</div>
               </div>
             </div>
-            <div className="qt-col-12 qt-col-xl-7">
-              <div className="qt-panel qt-h-full">
-                <div className="qt-panel-head">
-                  <h6 className="qt-panel-title">
+            <div className="col-xl-7">
+              <div className="panel h-100">
+                <div className="panel-head">
+                  <h6 className="panel-title">
                     <span className="kicker" />
                     逐期多空收益
                   </h6>
                 </div>
-                <div className="qt-panel-body">{spreadOption ? <EChart option={spreadOption} height={280} /> : null}</div>
+                <div className="panel-body">{spreadOption ? <EChart option={spreadOption} height={280} /> : null}</div>
               </div>
             </div>
-            <div className="qt-col-12 qt-col-xl-5">
-              <div className="qt-panel qt-h-full">
-                <div className="qt-panel-head">
-                  <h6 className="qt-panel-title">
+            <div className="col-xl-5">
+              <div className="panel h-100">
+                <div className="panel-head">
+                  <h6 className="panel-title">
                     <span className="kicker" />
                     分组绩效汇总
                   </h6>
                 </div>
-                <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 312 }}>
-                  <table className="qt-table">
+                <div className="panel-body tight table-container" style={{ maxHeight: 312 }}>
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th>分组</th>
@@ -454,16 +453,16 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
             </div>
 
             {/* 成本敏感性 */}
-            <div className="qt-col-12 qt-col-xl-5">
-              <div className="qt-panel qt-h-full">
-                <div className="qt-panel-head">
-                  <h6 className="qt-panel-title">
+            <div className="col-xl-5">
+              <div className="panel h-100">
+                <div className="panel-head">
+                  <h6 className="panel-title">
                     <span className="kicker" />
                     成本敏感性（多空年化）
                   </h6>
                 </div>
-                <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 260 }}>
-                  <table className="qt-table">
+                <div className="panel-body tight table-container" style={{ maxHeight: 260 }}>
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th>单边费率(bps)</th>
@@ -492,16 +491,16 @@ function BacktestTab(props: TabShared & { setStartDate: (v: string) => void; set
             </div>
 
             {/* 分年拆解 */}
-            <div className="qt-col-12 qt-col-xl-7">
-              <div className="qt-panel qt-h-full">
-                <div className="qt-panel-head">
-                  <h6 className="qt-panel-title">
+            <div className="col-xl-7">
+              <div className="panel h-100">
+                <div className="panel-head">
+                  <h6 className="panel-title">
                     <span className="kicker" />
                     分年拆解（多空）
                   </h6>
                 </div>
-                <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 260 }}>
-                  <table className="qt-table">
+                <div className="panel-body tight table-container" style={{ maxHeight: 260 }}>
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th>年份</th>
@@ -625,36 +624,36 @@ function IcDecayTab(props: TabShared) {
 
   return (
     <div>
-      <div className="qt-panel mb-3">
-        <div className="qt-panel-body">
-          <div className="qt-grid qt-gap-sm qt-items-end">
-            <div className="qt-col-12 qt-col-md-3">
-              <label className="qt-label">因子</label>
+      <div className="panel mb-3">
+        <div className="panel-body">
+          <div className="row g-2 align-items-end">
+            <div className="col-md-3">
+              <label className="form-label">因子</label>
               <FactorSelect factors={props.factors} factorId={props.factorId} setFactorId={props.setFactorId} />
             </div>
-            <div className="qt-col-12 qt-col-md-2">
-              <label className="qt-label">开始日期</label>
-              <input type="date" className="qt-input" value={props.startDate} disabled title="沿用分位回测 Tab 的日期设置" />
+            <div className="col-md-2">
+              <label className="form-label">开始日期</label>
+              <input type="date" className="form-control" value={props.startDate} disabled title="沿用分位回测 Tab 的日期设置" />
             </div>
-            <div className="qt-col-12 qt-col-md-2">
-              <label className="qt-label">结束日期</label>
-              <input type="date" className="qt-input" value={props.endDate} disabled title="沿用分位回测 Tab 的日期设置" />
+            <div className="col-md-2">
+              <label className="form-label">结束日期</label>
+              <input type="date" className="form-control" value={props.endDate} disabled title="沿用分位回测 Tab 的日期设置" />
             </div>
-            <div className="qt-col-6 qt-col-md-2">
-              <label className="qt-label">滚动窗口(日)</label>
+            <div className="col-6 col-md-2">
+              <label className="form-label">滚动窗口(日)</label>
               <input
                 type="number"
-                className="qt-input"
+                className="form-control"
                 min={2}
                 value={rollingWindow}
                 onChange={(e) => setRollingWindow(Number(e.target.value) || 20)}
               />
             </div>
-            <div className="qt-col-6 qt-col-md-3">
-              <button type="button" className="qt-btn primary qt-w-full" disabled={status === 'running'} onClick={submit}>
+            <div className="col-6 col-md-3">
+              <button type="button" className="btn btn-primary w-100" disabled={status === 'running'} onClick={submit}>
                 {status === 'running' ? '分析中…' : '运行 IC 衰减分析'}
               </button>
-              <div className="qt-text-faint mt-1" style={{ fontSize: 11 }}>
+              <div className="text-faint mt-1" style={{ fontSize: 11 }}>
                 区间沿用顶部快捷按钮设置，前向期固定 1/5/10/20d
               </div>
             </div>
@@ -666,61 +665,61 @@ function IcDecayTab(props: TabShared) {
       {status === 'running' && <Loading text="IC 衰减分析运行中..." />}
 
       {result && status === 'done' && (
-        <div className="qt-grid qt-gap">
-          <div className="qt-col-12">
-            <div className="qt-kpistrip wrap">
-              <div className="qt-kpi">
-                <div className="qt-value">
+        <div className="row g-3">
+          <div className="col-12">
+            <div className="stat-grid">
+              <div className="stat">
+                <div className="stat-value">
                   {result.ic_half_life_days != null ? `${formatNumber(result.ic_half_life_days, 1)} 天` : '—'}
                 </div>
-                <div className="qt-label">IC 半衰期</div>
+                <div className="stat-label">IC 半衰期</div>
               </div>
-              <div className="qt-kpi">
-                <div className="qt-value">{Object.keys(result.ic_by_horizon).length}</div>
-                <div className="qt-label">前向期数</div>
+              <div className="stat">
+                <div className="stat-value">{Object.keys(result.ic_by_horizon).length}</div>
+                <div className="stat-label">前向期数</div>
               </div>
-              <div className="qt-kpi">
-                <div className="qt-value">
+              <div className="stat">
+                <div className="stat-value">
                   {result.rolling_ic.length > 0
                     ? formatNumber(result.rolling_ic[result.rolling_ic.length - 1].rolling_ic, 4)
                     : '--'}
                 </div>
-                <div className="qt-label">最新滚动 IC</div>
+                <div className="stat-label">最新滚动 IC</div>
               </div>
             </div>
           </div>
-          <div className="qt-col-12 qt-col-xl-5">
-            <div className="qt-panel qt-h-full">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+          <div className="col-xl-5">
+            <div className="panel h-100">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   IC vs 前向天数
                 </h6>
               </div>
-              <div className="qt-panel-body">{horizonOption ? <EChart option={horizonOption} height={300} /> : null}</div>
+              <div className="panel-body">{horizonOption ? <EChart option={horizonOption} height={300} /> : null}</div>
             </div>
           </div>
-          <div className="qt-col-12 qt-col-xl-7">
-            <div className="qt-panel qt-h-full">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+          <div className="col-xl-7">
+            <div className="panel h-100">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   滚动 IC（{result.rolling_window} 日均值）
                 </h6>
               </div>
-              <div className="qt-panel-body">{rollingOption ? <EChart option={rollingOption} height={300} /> : null}</div>
+              <div className="panel-body">{rollingOption ? <EChart option={rollingOption} height={300} /> : null}</div>
             </div>
           </div>
-          <div className="qt-col-12">
-            <div className="qt-panel">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+          <div className="col-12">
+            <div className="panel">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   分年 IC 稳定性
                 </h6>
               </div>
-              <div className="qt-panel-body tight qt-table-wrap">
-                <table className="qt-table">
+              <div className="panel-body tight table-container">
+                <table className="data-table">
                   <thead>
                     <tr>
                       <th>年份</th>
@@ -818,23 +817,23 @@ function ScreeningTab(props: { startDate: string; endDate: string; quickRange: (
 
   return (
     <div>
-      <div className="qt-panel mb-3">
-        <div className="qt-panel-body">
-          <div className="qt-flex gap-2 qt-items-end flex-wrap">
+      <div className="panel mb-3">
+        <div className="panel-body">
+          <div className="d-flex gap-2 align-items-end flex-wrap">
             <div>
-              <label className="qt-label">体检区间</label>
-              <div className="qt-text-faint" style={{ fontSize: 12 }}>
+              <label className="form-label">体检区间</label>
+              <div className="text-faint" style={{ fontSize: 12 }}>
                 {props.startDate} ~ {props.endDate}（沿用顶部设置，未设日期时后端默认最近两年）
               </div>
             </div>
-            <button type="button" className="qt-btn qt-btn-sm" onClick={() => props.quickRange(365)}>
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => props.quickRange(365)}>
               近1年
             </button>
-            <button type="button" className="qt-btn primary" disabled={status === 'running'} onClick={submit}>
+            <button type="button" className="btn btn-primary" disabled={status === 'running'} onClick={submit}>
               {status === 'running' ? '体检中（分钟级）…' : '一键批量体检全部活跃因子'}
             </button>
           </div>
-          <div className="qt-text-faint mt-2" style={{ fontSize: 12 }}>
+          <div className="text-faint mt-2" style={{ fontSize: 12 }}>
             指标：5 日前向 IC / ICIR / 分层单调性 / 秩自相关（换手代理）/ 覆盖数 / 共线性。结论入库后状态为 evaluated，可手动 accept / reject，
             accepted 白名单可喂 ML 特征选择。
           </div>
@@ -845,15 +844,15 @@ function ScreeningTab(props: { startDate: string; endDate: string; quickRange: (
       {status === 'running' && <Loading text="批量体检运行中（220 因子约数分钟）..." />}
 
       {rows.length > 0 && (
-        <div className="qt-panel">
-          <div className="qt-panel-head">
-            <h6 className="qt-panel-title">
+        <div className="panel">
+          <div className="panel-head">
+            <h6 className="panel-title">
               <span className="kicker" />
               体检报告（{rows.length} 因子，按 |IC| 降序）
             </h6>
           </div>
-          <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 560 }}>
-            <table className="qt-table">
+          <div className="panel-body tight table-container" style={{ maxHeight: 560 }}>
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>因子</th>
@@ -876,7 +875,7 @@ function ScreeningTab(props: { startDate: string; endDate: string; quickRange: (
                     </td>
                     <td>
                       <span
-                        className={`qt-chip ${rec.status === 'accepted' ? 'bg-success' : rec.status === 'rejected' ? 'bg-danger' : 'bg-secondary'}`}
+                        className={`badge ${rec.status === 'accepted' ? 'bg-success' : rec.status === 'rejected' ? 'bg-danger' : 'bg-secondary'}`}
                       >
                         {rec.status}
                       </span>
@@ -889,14 +888,14 @@ function ScreeningTab(props: { startDate: string; endDate: string; quickRange: (
                     <td className="num">{m.monotonicity != null ? formatNumber(m.monotonicity, 2) : '--'}</td>
                     <td className="num">{m.rank_autocorr != null ? formatNumber(m.rank_autocorr, 2) : '--'}</td>
                     <td className="num">{m.avg_coverage != null ? Math.round(m.avg_coverage) : '--'}</td>
-                    <td className="qt-text-faint" style={{ fontSize: 12 }}>
+                    <td className="text-faint" style={{ fontSize: 12 }}>
                       {m.most_correlated ? `${m.most_correlated} (${formatNumber(m.max_abs_corr ?? 0, 2)})` : '--'}
                     </td>
                     <td>
-                      <div className="qt-flex gap-1">
+                      <div className="d-flex gap-1">
                         <button
                           type="button"
-                          className="qt-btn qt-btn-sm"
+                          className="btn btn-outline-success btn-sm"
                           disabled={busyId === rec.factor_id || rec.status === 'accepted'}
                           onClick={() => updateStatus(rec.factor_id, 'accepted')}
                         >
@@ -904,7 +903,7 @@ function ScreeningTab(props: { startDate: string; endDate: string; quickRange: (
                         </button>
                         <button
                           type="button"
-                          className="qt-btn danger qt-btn-sm"
+                          className="btn btn-outline-danger btn-sm"
                           disabled={busyId === rec.factor_id || rec.status === 'rejected'}
                           onClick={() => updateStatus(rec.factor_id, 'rejected')}
                         >
@@ -964,16 +963,16 @@ function QualityTab({ palette }: { palette: ReturnType<typeof useTheme>['palette
 
   return (
     <div>
-      <div className="qt-panel mb-3">
-        <div className="qt-panel-body qt-flex gap-2 qt-items-center">
-          <div className="qt-flex-1">
-            <div className="qt-text-faint" style={{ fontSize: 12 }}>
+      <div className="panel mb-3">
+        <div className="panel-body d-flex gap-2 align-items-center">
+          <div className="flex-fill">
+            <div className="text-faint" style={{ fontSize: 12 }}>
               {report
                 ? `扫描最近 ${report.scanned_partitions} 个分区（${report.first_partition} ~ ${report.last_partition}），报警 ${report.n_alerts} 条`
                 : '按分区扫描覆盖数/均值/方差，检测覆盖骤降、因子缺席、均值漂移与分区缺口'}
             </div>
           </div>
-          <button type="button" className="qt-btn primary" onClick={load} disabled={loading}>
+          <button type="button" className="btn btn-primary" onClick={load} disabled={loading}>
             {loading ? '扫描中…' : '重新扫描'}
           </button>
         </div>
@@ -983,21 +982,21 @@ function QualityTab({ palette }: { palette: ReturnType<typeof useTheme>['palette
       {loading && !report && <Loading text="质量扫描运行中..." />}
 
       {report && (
-        <div className="qt-grid qt-gap">
+        <div className="row g-3">
           {report.partition_gaps.length > 0 && (
-            <div className="qt-col-12">
-              <div className="qt-panel">
-                <div className="qt-panel-head">
-                  <h6 className="qt-panel-title">
+            <div className="col-12">
+              <div className="panel">
+                <div className="panel-head">
+                  <h6 className="panel-title">
                     <span className="kicker" />
                     分区完整性
                   </h6>
                 </div>
-                <div className="qt-panel-body">
+                <div className="panel-body">
                   {report.partition_gaps.map((g) => (
                     <div key={g.type} className="mb-2">
-                      <span className="qt-chip warn">{g.type}</span>{' '}
-                      <span className="qt-text-faint" style={{ fontSize: 12 }}>
+                      <span className="badge bg-warning text-dark">{g.type}</span>{' '}
+                      <span className="text-faint" style={{ fontSize: 12 }}>
                         {g.detail}
                         {g.dates && g.dates.length > 0 ? `（如 ${g.dates.slice(0, 5).join(', ')}）` : ''}
                       </span>
@@ -1007,30 +1006,30 @@ function QualityTab({ palette }: { palette: ReturnType<typeof useTheme>['palette
               </div>
             </div>
           )}
-          <div className="qt-col-12 qt-col-xl-6">
-            <div className="qt-panel qt-h-full">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+          <div className="col-xl-6">
+            <div className="panel h-100">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   截面覆盖中位数时序
                 </h6>
               </div>
-              <div className="qt-panel-body">{coverageOption ? <EChart option={coverageOption} height={320} /> : null}</div>
+              <div className="panel-body">{coverageOption ? <EChart option={coverageOption} height={320} /> : null}</div>
             </div>
           </div>
-          <div className="qt-col-12 qt-col-xl-6">
-            <div className="qt-panel qt-h-full">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+          <div className="col-xl-6">
+            <div className="panel h-100">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   报警（{report.n_alerts}）
                 </h6>
               </div>
-              <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 340 }}>
+              <div className="panel-body tight table-container" style={{ maxHeight: 340 }}>
                 {report.alerts.length === 0 ? (
-                  <div className="qt-text-faint p-2">无报警</div>
+                  <div className="text-faint p-2">无报警</div>
                 ) : (
-                  <table className="qt-table">
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th>类型</th>
@@ -1042,12 +1041,12 @@ function QualityTab({ palette }: { palette: ReturnType<typeof useTheme>['palette
                       {report.alerts.map((a, i) => (
                         <tr key={i}>
                           <td>
-                            <span className="qt-chip warn">{a.type}</span>
+                            <span className="badge bg-warning text-dark">{a.type}</span>
                           </td>
                           <td>
                             <code>{a.factor_id ?? '-'}</code>
                           </td>
-                          <td className="qt-text-faint" style={{ fontSize: 12 }}>
+                          <td className="text-faint" style={{ fontSize: 12 }}>
                             {a.detail}
                           </td>
                         </tr>

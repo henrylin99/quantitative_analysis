@@ -2,12 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import EChart from '../charts/EChart'
 import StockPicker from '../components/StockPicker'
-import { EmptyState, ErrorState, Loading } from '../components/qt/States'
+import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import { useTheme } from '../theme/ThemeContext'
 import { fetchPeerCompare, type PeerCompareResult } from '../api/insights'
 import { formatNumber, pctClass } from '../utils/format'
-import { PageShell } from '../components/qt/PageShell'
-import { Building2 } from 'lucide-react'
 
 export default function PeerComparePage() {
   const { palette } = useTheme()
@@ -59,12 +57,16 @@ export default function PeerComparePage() {
   }, [result, palette, tsCode])
 
   return (
-    <PageShell
-      title="财务同业对比"
-      subtitle="同行业最新年报核心指标横向对比 + 近 5 年营收/净利趋势（对比按总市值取前 15 家）"
-    >
-      <div className="qt-panel mb-3">
-        <div className="qt-panel-body" style={{ maxWidth: 360 }}>
+    <div>
+      <div className="page-head">
+        <div>
+          <h2>财务同业对比</h2>
+          <p className="desc">同行业最新年报核心指标横向对比 + 近 5 年营收/净利趋势（对比按总市值取前 15 家）</p>
+        </div>
+      </div>
+
+      <div className="panel mb-3">
+        <div className="panel-body" style={{ maxWidth: 360 }}>
           <StockPicker
             value={picking ? '' : tsCode}
             name={stockName}
@@ -80,20 +82,20 @@ export default function PeerComparePage() {
 
       {error && <ErrorState message={error} onRetry={() => setTsCode(tsCode)} />}
       {loading && <Loading text="同业财报汇总中..." />}
-      {!loading && !error && (!result || result.error) && <EmptyState icon={Building2} title={result?.error ?? '选择股票开始对比'} />}
+      {!loading && !error && (!result || result.error) && <EmptyState icon="🏢" text={result?.error ?? '选择股票开始对比'} />}
 
       {!loading && !error && result && !result.error && (
         <>
-          <div className="qt-panel mb-3">
-            <div className="qt-panel-head">
-              <h6 className="qt-panel-title">
+          <div className="panel mb-3">
+            <div className="panel-head">
+              <h6 className="panel-title">
                 <span className="kicker" />
                 {result.industry} · {result.year} 年报同业对比
-                <span className="qt-chip">{result.peers.length} 家 · 金额单位亿元</span>
+                <span className="chip">{result.peers.length} 家 · 金额单位亿元</span>
               </h6>
             </div>
-            <div className="qt-panel-body tight qt-table-wrap" style={{ maxHeight: 520 }}>
-              <table className="qt-table">
+            <div className="panel-body tight table-container" style={{ maxHeight: 520 }}>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>公司</th>
@@ -129,20 +131,20 @@ export default function PeerComparePage() {
           </div>
 
           {trendOption && (
-            <div className="qt-panel">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+            <div className="panel">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   营收 / 净利趋势 vs 行业中位数
                 </h6>
               </div>
-              <div className="qt-panel-body">
+              <div className="panel-body">
                 <EChart option={trendOption} height={340} />
               </div>
             </div>
           )}
         </>
       )}
-    </PageShell>
+    </div>
   )
 }

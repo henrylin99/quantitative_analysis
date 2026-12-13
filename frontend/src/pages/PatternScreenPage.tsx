@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   fetchPatternGroups,
   runPatternScreen,
@@ -6,10 +6,8 @@ import {
   type PatternScreenResult,
   type PatternSortField,
 } from '../api/patternScreen'
-import { EmptyState, ErrorState, Loading } from '../components/qt/States'
+import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import { formatNumber, formatPercent, formatTradeDate, pctClass } from '../utils/format'
-import { PageShell } from '../components/qt/PageShell'
-import { Crosshair, Puzzle, Search } from 'lucide-react'
 
 const PAGE_SIZE = 50
 const SORTABLE: { key: PatternSortField; label: string }[] = [
@@ -39,8 +37,6 @@ export default function PatternScreenPage() {
   const [sortBy, setSortBy] = useState<PatternSortField>('pct_chg')
   const [order, setOrder] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(0)
-  // 勾选即自动筛选会连发请求，只让最后一次响应落地，防止慢响应回写旧结果
-  const reqSeq = useRef(0)
 
   useEffect(() => {
     fetchPatternGroups()
@@ -57,37 +53,24 @@ export default function PatternScreenPage() {
   }, [groups, search])
 
   const doScreen = (patterns: string[], sortByVal: PatternSortField, orderVal: 'asc' | 'desc', offset: number) => {
-    const seq = ++reqSeq.current
     setLoading(true)
     setError(null)
     runPatternScreen({ patterns, sort_by: sortByVal, order: orderVal, limit: PAGE_SIZE, offset })
       .then((data) => {
-        if (seq !== reqSeq.current) return
         setResult(data)
         setPage(Math.floor(offset / PAGE_SIZE))
       })
-      .catch((e) => {
-        if (seq !== reqSeq.current) return
-        setError(e instanceof Error ? e.message : '筛选请求失败')
-      })
-      .finally(() => {
-        if (seq === reqSeq.current) setLoading(false)
-      })
+      .catch((e) => setError(e instanceof Error ? e.message : '筛选请求失败'))
+      .finally(() => setLoading(false))
   }
 
   const togglePattern = (key: string) => {
-    const next = new Set(selected)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    setSelected(next)
-    // 勾选即筛选；全部取消勾选时回到空态
-    if (next.size > 0) doScreen([...next], sortBy, order, 0)
-    else {
-      reqSeq.current += 1
-      setLoading(false)
-      setError(null)
-      setResult(null)
-    }
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   }
 
   const handleSort = (key: PatternSortField) => {
@@ -114,63 +97,72 @@ export default function PatternScreenPage() {
   const sortIcon = (key: PatternSortField) => (key === sortBy ? (order === 'desc' ? ' ↓' : ' ↑') : '')
 
   return (
-    <PageShell
-      title="形态选股"
-      subtitle={
-        <>
-          K 线形态 / 量价关系 / 动量突破标签组合 · 交易日{' '}
-          <code>{result?.trade_date ? formatTradeDate(result.trade_date) : '--'}</code>
-        </>
-      }
-    >
+    <div>
+      <div className="page-head">
+        <div>
+          <h2>形态选股</h2>
+          <p className="desc">
+            K 线形态 / 量价关系 / 动量突破标签组合 · 交易日{' '}
+            <code>{result?.trade_date ? formatTradeDate(result.trade_date) : '--'}</code>
+          </p>
+        </div>
+      </div>
+
       <div className="screen-layout">
         {/* 左侧形态面板 */}
-        <div className="qt-panel qt-side-panel">
-          <div className="qt-panel-head">
-            <h6 className="qt-panel-title">
+        <div className="panel side-panel">
+          <div className="panel-head">
+            <h6 className="panel-title">
               <span className="kicker" />
               形态条件
             </h6>
           </div>
-          <div className="qt-panel-body" style={{ maxHeight: 640, overflowY: 'auto' }}>
-            <div className="qt-flex qt-items-center gap-2 mb-3">
-              <input
-                type="text"
-                className="qt-input qt-input-sm"
-                placeholder="搜索形态名称…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={{ minWidth: 0 }}
-              />
-              <button type="button" className="qt-btn qt-btn-sm" style={{ flexShrink: 0 }} onClick={reset}>
-                重置
-              </button>
-            </div>
+          <div className="panel-body" style={{ maxHeight: 640, overflowY: 'auto' }}>
+            <input
+              type="text"
+              className="form-control form-control-sm mb-3"
+              placeholder="搜索形态名称…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
             {groupsError && <ErrorState message={groupsError} />}
             {filteredGroups.map((group) => (
               <div key={group.id} className="mb-3">
-                <div className="qt-side-group-label" style={{ padding: '2px 0 6px' }}>
+                <div className="side-group-label" style={{ padding: '2px 0 6px' }}>
                   {group.label} · {group.fields.length}
                 </div>
                 {group.fields.map((field) => (
                   <label
                     key={field.key}
-                    className="qt-flex qt-items-center gap-2 py-1"
+                    className="d-flex align-items-center gap-2 py-1"
                     style={{ fontSize: 13, cursor: 'pointer' }}
                   >
                     <input
                       type="checkbox"
-                      className="qt-check mt-0"
+                      className="form-check-input mt-0"
                       checked={selected.has(field.key)}
                       onChange={() => togglePattern(field.key)}
                     />
                     <span style={{ flex: 1 }}>{field.label}</span>
-                    <span className="qt-chip">{field.count}</span>
+                    <span className="chip">{field.count}</span>
                   </label>
                 ))}
               </div>
             ))}
-            {!groupsError && groups.length === 0 && <EmptyState icon={Puzzle} title="形态定义加载中" />}
+            {!groupsError && groups.length === 0 && <EmptyState icon="🧩" text="形态定义加载中" />}
+          </div>
+          <div className="panel-body d-flex gap-2" style={{ borderTop: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              className="btn btn-primary flex-grow-1"
+              disabled={loading || selected.size === 0}
+              onClick={() => doScreen([...selected], sortBy, order, 0)}
+            >
+              {loading ? '筛选中…' : `开始筛选 (${selected.size})`}
+            </button>
+            <button type="button" className="btn btn-outline-secondary" onClick={reset}>
+              重置
+            </button>
           </div>
         </div>
 
@@ -180,16 +172,16 @@ export default function PatternScreenPage() {
           {error && <ErrorState message={error} onRetry={() => doScreen([...selected], sortBy, order, 0)} />}
 
           {result && !loading && !error && (
-            <div className="qt-panel">
-              <div className="qt-panel-head">
-                <h6 className="qt-panel-title">
+            <div className="panel">
+              <div className="panel-head">
+                <h6 className="panel-title">
                   <span className="kicker" />
                   匹配结果
-                  <span className="qt-chip">共 {result.total} 只 · 已选 {selected.size} 个形态</span>
+                  <span className="chip">共 {result.total} 只 · 已选 {selected.size} 个形态</span>
                 </h6>
               </div>
-              <div className="qt-panel-body tight qt-table-wrap">
-                <table className="qt-table">
+              <div className="panel-body tight table-container">
+                <table className="data-table">
                   <thead>
                     <tr>
                       <th>代码</th>
@@ -222,7 +214,7 @@ export default function PatternScreenPage() {
                     {result.rows.length === 0 && (
                       <tr>
                         <td colSpan={9}>
-                          <EmptyState icon={Search} title="没有匹配的股票，试试减少形态条件" />
+                          <EmptyState icon="🔍" text="没有匹配的股票，试试减少形态条件" />
                         </td>
                       </tr>
                     )}
@@ -230,21 +222,21 @@ export default function PatternScreenPage() {
                 </table>
               </div>
               {totalPages > 1 && (
-                <div className="qt-panel-body qt-flex qt-items-center gap-2" style={{ borderTop: '1px solid var(--border)' }}>
+                <div className="panel-body d-flex align-items-center gap-2" style={{ borderTop: '1px solid var(--border)' }}>
                   <button
                     type="button"
-                    className="qt-btn qt-btn-sm"
+                    className="btn btn-outline-secondary btn-sm"
                     disabled={page <= 0}
                     onClick={() => doScreen([...selected], sortBy, order, (page - 1) * PAGE_SIZE)}
                   >
                     上一页
                   </button>
-                  <span className="qt-chip">
+                  <span className="chip">
                     第 {page + 1} / {totalPages} 页
                   </span>
                   <button
                     type="button"
-                    className="qt-btn qt-btn-sm"
+                    className="btn btn-outline-secondary btn-sm"
                     disabled={page >= totalPages - 1}
                     onClick={() => doScreen([...selected], sortBy, order, (page + 1) * PAGE_SIZE)}
                   >
@@ -253,7 +245,7 @@ export default function PatternScreenPage() {
                 </div>
               )}
               {result.rows.length > 0 && (
-                <div className="qt-panel-body" style={{ borderTop: '1px solid var(--border)' }}>
+                <div className="panel-body" style={{ borderTop: '1px solid var(--border)' }}>
                   <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>点击列头可切换排序与方向</span>
                 </div>
               )}
@@ -261,10 +253,10 @@ export default function PatternScreenPage() {
           )}
 
           {!result && !loading && !error && (
-            <EmptyState icon={Crosshair} title="在左侧勾选形态条件（多条件为 AND 组合），勾选后自动筛选" />
+            <EmptyState icon="🎯" text="在左侧勾选形态条件（多条件为 AND 组合），点击「开始筛选」" />
           )}
         </div>
       </div>
-    </PageShell>
+    </div>
   )
 }

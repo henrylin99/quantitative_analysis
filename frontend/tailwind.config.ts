@@ -32,10 +32,10 @@ const config: Config = {
         danger: 'hsl(var(--ts-danger) / <alpha-value>)',
       },
       borderRadius: {
-        card: '6px',
-        btn: '4px',
+        card: '8px',
+        btn: '6px',
         input: '4px',
-        dialog: '8px',
+        dialog: '12px',
       },
       fontFamily: {
         sans: [
@@ -61,7 +61,6 @@ const config: Config = {
         sm: ['12px', '18px'],
         base: ['13px', '20px'],
         lg: ['15px', '22px'],
-        xl: ['18px', '26px'],
       },
       transitionTimingFunction: {
         smooth: 'cubic-bezier(0.16, 1, 0.3, 1)',

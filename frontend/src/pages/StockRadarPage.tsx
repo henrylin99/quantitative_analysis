@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 import EChart from '../charts/EChart'
 import { fetchStockRadar } from '../api/trial'
-import { EmptyState, ErrorState, Loading } from '../components/qt/States'
+import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import { formatNumber } from '../utils/format'
-import { PageShell } from '../components/qt/PageShell'
-import { Satellite } from 'lucide-react'
 
 export default function StockRadarPage() {
   const [input, setInput] = useState('000001.SZ,600000.SH')
@@ -48,7 +46,7 @@ export default function StockRadarPage() {
         '--'
       ) : (
         <span
-          className="qt-chip"
+          className="badge"
           style={{
             background: 'var(--surface-2)',
             color: 'var(--text)',
@@ -63,19 +61,26 @@ export default function StockRadarPage() {
   )
 
   return (
-    <PageShell
-      title="个股对比雷达图"
-    >
-      <div className="qt-grid qt-gap">
-        <div className="qt-col-12 qt-col-lg-4">
-          <div className="qt-panel qt-h-full">
-            <div className="qt-panel-head">
-              <h6 className="qt-panel-title">
+    <div>
+      <div className="page-head">
+        <div>
+          <h2>个股对比雷达图</h2>
+          <p className="desc">
+            2-4 只股票 · 估值/成长/技术/资金四维标准化对比 · 交易日 <code>{data?.summary.trade_date ?? '--'}</code>
+          </p>
+        </div>
+      </div>
+
+      <div className="row g-3">
+        <div className="col-lg-4">
+          <div className="panel h-100">
+            <div className="panel-head">
+              <h6 className="panel-title">
                 <span className="kicker" />
                 输入股票
               </h6>
             </div>
-            <div className="qt-panel-body">
+            <div className="panel-body">
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -84,50 +89,50 @@ export default function StockRadarPage() {
               >
                 <input
                   type="text"
-                  className="qt-input"
+                  className="form-control"
                   placeholder="000001.SZ,000002.SZ,300750.SZ"
                   value={input}
                   onChange={(e) => setInput(e.target.value.toUpperCase())}
                 />
-                <div className="qt-hint" style={{ color: 'var(--text-faint)' }}>
+                <div className="form-text" style={{ color: 'var(--text-faint)' }}>
                   英文逗号分隔，2-4 只；PE/PB 越低得分越高，MACD 按 z-score 标准化。
                 </div>
-                <button type="submit" className="qt-btn primary qt-w-full mt-3" disabled={loading}>
+                <button type="submit" className="btn btn-primary w-100 mt-3" disabled={loading}>
                   {loading ? '计算中…' : '生成对比'}
                 </button>
               </form>
             </div>
           </div>
         </div>
-        <div className="qt-col-12 qt-col-lg-8">
-          <div className="qt-panel qt-h-full">
-            <div className="qt-panel-head">
-              <h6 className="qt-panel-title">
+        <div className="col-lg-8">
+          <div className="panel h-100">
+            <div className="panel-head">
+              <h6 className="panel-title">
                 <span className="kicker" />
                 四维对比雷达
-                {data && <span className="qt-chip">{data.summary.stock_count} 只 · {data.summary.trade_date}</span>}
+                {data && <span className="chip">{data.summary.stock_count} 只 · {data.summary.trade_date}</span>}
               </h6>
             </div>
-            <div className="qt-panel-body">
+            <div className="panel-body">
               {loading && <Loading text="标准化计算中..." />}
               {!loading && error && <ErrorState message={error} />}
               {!loading && !error && option && data && data.radar_series.length > 0 && <EChart option={option} height={460} />}
-              {!loading && !error && (!data || data.radar_series.length === 0) && <EmptyState icon={Satellite} title="暂无对比数据" />}
+              {!loading && !error && (!data || data.radar_series.length === 0) && <EmptyState icon="🛰️" text="暂无对比数据" />}
             </div>
           </div>
         </div>
       </div>
 
       {data && data.stock_rows.length > 0 && (
-        <div className="qt-panel">
-          <div className="qt-panel-head">
-            <h6 className="qt-panel-title">
+        <div className="panel">
+          <div className="panel-head">
+            <h6 className="panel-title">
               <span className="kicker" />
               维度明细
             </h6>
           </div>
-          <div className="qt-panel-body tight qt-table-wrap">
-            <table className="qt-table">
+          <div className="panel-body tight table-container">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>代码</th>
@@ -176,6 +181,6 @@ export default function StockRadarPage() {
           </div>
         </div>
       )}
-    </PageShell>
+    </div>
   )
 }
