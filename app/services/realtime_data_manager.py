@@ -13,6 +13,7 @@ from app.services.tongdaxin_minute_sync_service import TongdaxinMinuteSyncServic
 from app.services.data_reader import ParquetDataReader
 from app.services.minute_parquet_reader import MinuteParquetReader
 from app.services.minute_parquet_store import MinuteParquetStore
+from app.services.status_cache import TtlStatusCache, compute_off_hub
 
 # 可选导入tushare
 try:
@@ -28,6 +29,22 @@ logger = logging.getLogger(__name__)
 
 
 REALTIME_SYNC_DISABLED_MESSAGE = '分钟数据同步已禁用，请使用真实数据源'
+
+# 分钟库统计缓存：统计口径要全量加载 5 个周期的全市场分钟线再拼接排序，
+# 内存放大严重——实测在 1.6GB 内存的部署机上 RSS 冲到 1.2GB+ 触发换页风暴，
+# 唯一 eventlet worker 冻结、全站请求挂起。策略与存储治理一致：请求端只读
+# 缓存或 placeholder，真实扫描固定在后台原生线程。
+_minute_stats_cache = TtlStatusCache(
+    600,
+    lambda: {
+        'period_stats': {},
+        'total_stocks': 0,
+        'latest_time': None,
+        'earliest_time': None,
+        'total_records': 0,
+        'computing': True,
+    },
+)
 
 
 class RealtimeDataManager:
@@ -539,12 +556,26 @@ class RealtimeDataManager:
         return ['1min', '5min', '15min', '30min', '60min']
 
     def get_available_minute_stocks(self) -> List[str]:
-        df = self.get_minute_reader().get_data(period_type=None)
-        if df.empty or "ts_code" not in df.columns:
-            return []
-        return sorted(df["ts_code"].dropna().astype(str).unique().tolist())
+        # 全库扫描下放原生线程（tpool）：本请求自身仍慢，但不再冻结 eventlet hub
+        def _scan() -> List[str]:
+            df = self.get_minute_reader().get_data(period_type=None)
+            if df.empty or "ts_code" not in df.columns:
+                return []
+            return sorted(df["ts_code"].dropna().astype(str).unique().tolist())
 
-    def get_minute_stats(self) -> Dict:
+        return compute_off_hub(_scan)
+
+    def get_minute_stats(self, sync: bool = False) -> Dict:
+        """分钟库统计。
+
+        全量扫描内存放大严重（见 _minute_stats_cache 注释），绝不内联在请求
+        路径里跑——经 _minute_stats_cache 直读缓存/后台重算；sync=True 仅测试用。
+        """
+        if sync:
+            return self._compute_minute_stats()
+        return _minute_stats_cache.get(self._compute_minute_stats)
+
+    def _compute_minute_stats(self) -> Dict:
         periods = self.get_minute_periods()
         stats: Dict[str, int] = {}
         all_frames: list[pd.DataFrame] = []

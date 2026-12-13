@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 from typing import Any, Dict, Optional, Tuple
 
 
@@ -78,8 +79,11 @@ class ScriptRunner:
                 timeout = 3600
 
         try:
+            # 用当前解释器而非裸名 python：裸名在 systemd/裸机部署的 PATH 里
+            # 常不存在（如 Ubuntu 仅 python3、venv 不在默认 PATH），链路任务会
+            # 全部 FileNotFoundError（生产部署机 18:30 链路连续失败的根因）
             return subprocess.run(
-                ["python", str(full_path)],
+                [sys.executable, str(full_path)],
                 cwd=str(self.project_root),
                 env=merged_env,
                 capture_output=True,
@@ -92,7 +96,7 @@ class ScriptRunner:
             # 走正常的失败落盘流程，而不是把异常抛给 worker 日志后无人知晓
             timed_out_text = f"script timed out after {timeout}s and was killed"
             return subprocess.CompletedProcess(
-                args=["python", str(full_path)],
+                args=[sys.executable, str(full_path)],
                 returncode=124,
                 stdout=(exc.stdout or "") if isinstance(exc.stdout, str) else "",
                 stderr=f"{(exc.stderr or '') if isinstance(exc.stderr, str) else ''}\n{timed_out_text}".strip(),

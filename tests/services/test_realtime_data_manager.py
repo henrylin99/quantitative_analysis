@@ -68,7 +68,7 @@ def test_realtime_data_manager_summary_and_stats_delegate_to_minute_reader():
         ]
 
         summary = manager.get_minute_summary("000001.SZ", "1min", 24)
-        stats = manager.get_minute_stats()
+        stats = manager.get_minute_stats(sync=True)
 
     assert summary["status"] == "ok"
     assert summary["data_count"] == 2

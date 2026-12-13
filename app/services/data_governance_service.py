@@ -30,6 +30,20 @@ from loguru import logger
 _PARTITION_RE = re.compile(r"^trade_date=(\d{4}-\d{2}-\d{2})$")
 _MAX_OP_LOG = 50
 
+# 存储看板/审计缓存：全盘 os.walk 在生产 data/（GB 级、百万文件）上要跑数分钟，
+# 且 os.walk 是纯文件系统调用不向 eventlet hub 让出——曾把唯一 worker 堵死、
+# 全站请求挂起。策略：TTL 内直读缓存；过期后台重算（原生线程），请求端先回旧值。
+from app.services.status_cache import TtlStatusCache
+
+_storage_status_cache = TtlStatusCache(
+    300,
+    lambda: {"data_dir": "", "total_bytes": 0, "dirs": [], "factor_values": {"partitions": 0}, "computing": True},
+)
+_audit_status_cache = TtlStatusCache(
+    300,
+    lambda: {"partitions_total": 0, "factor_rows": [], "degenerate": [], "computing": True},
+)
+
 
 class DataGovernanceService:
     def __init__(self, data_dir: Optional[str] = None):
@@ -56,8 +70,18 @@ class DataGovernanceService:
                     continue
         return total, files
 
-    def get_storage_overview(self) -> Dict[str, Any]:
-        """data/ 各子目录体积排行 + factor_values 分区统计与增长估算。"""
+    def get_storage_overview(self, sync: bool = False) -> Dict[str, Any]:
+        """data/ 各子目录体积排行 + factor_values 分区统计与增长估算。
+
+        真实扫描分钟级且不让出 eventlet hub，默认绝不内联在请求路径里跑——
+        经 _TtlStatusCache 直读缓存/后台重算；sync=True 仅测试用。
+        """
+        if sync:
+            return self._compute_storage_overview()
+        return _storage_status_cache.get(self._compute_storage_overview)
+
+    def _compute_storage_overview(self) -> Dict[str, Any]:
+        """真实扫描（耗时分钟级，仅在后台原生线程调用）。"""
         dirs: List[Dict[str, Any]] = []
         for entry in sorted(self.data_dir.iterdir(), key=lambda p: p.name):
             if not entry.is_dir():
@@ -107,8 +131,18 @@ class DataGovernanceService:
         out.sort(key=lambda x: x[0])
         return out
 
-    def audit_factor_values(self, min_coverage: int = 2000) -> Dict[str, Any]:
-        """分区清单概览 + 最新分区的逐因子行数（识别退化/低覆盖因子）。"""
+    def audit_factor_values(self, min_coverage: int = 2000, sync: bool = False) -> Dict[str, Any]:
+        """分区清单概览 + 最新分区的逐因子行数（识别退化/低覆盖因子）。
+
+        读取最新分区 parquet（百万行级）同样不该占请求路径，走同一套缓存；
+        sync=True 仅测试用。
+        """
+        if sync:
+            return self._compute_factor_values_audit(min_coverage)
+        return _audit_status_cache.get(lambda: self._compute_factor_values_audit(min_coverage))
+
+    def _compute_factor_values_audit(self, min_coverage: int = 2000) -> Dict[str, Any]:
+        """真实审计（仅在后台原生线程调用）。"""
         values_dir = self.data_dir / "ml_factor_state" / "factor_values"
         partitions = self._list_partitions(values_dir)
         if not partitions:

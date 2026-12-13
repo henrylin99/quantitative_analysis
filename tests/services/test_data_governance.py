@@ -42,7 +42,7 @@ def _write_partitions(tmp_path, dates, factors=("momentum_20", "alpha_019"), sto
 def test_storage_overview_lists_dirs_and_factor_values(gov, tmp_path):
     _write_partitions(tmp_path, ["2026-09-29", "2026-09-30"])
 
-    overview = gov.get_storage_overview()
+    overview = gov.get_storage_overview(sync=True)
     names = {d["name"] for d in overview["dirs"]}
     assert "ml_factor_state" in names
     assert overview["factor_values"]["partitions"] == 2
@@ -52,7 +52,7 @@ def test_storage_overview_lists_dirs_and_factor_values(gov, tmp_path):
 
 
 def test_storage_overview_empty_state(gov):
-    overview = gov.get_storage_overview()
+    overview = gov.get_storage_overview(sync=True)
     assert overview["dirs"] == []
     assert overview["factor_values"] == {"partitions": 0}
 
@@ -70,7 +70,7 @@ def test_audit_flags_degenerate_factors(gov, tmp_path):
                  "factor_id": "alpha_138", "factor_value": 2.0})
     pd.DataFrame(rows).to_parquet(values_dir / "data.parquet", index=False)
 
-    audit = gov.audit_factor_values(min_coverage=2)
+    audit = gov.audit_factor_values(min_coverage=2, sync=True)
     rows_by_factor = {r["factor_id"]: r["rows"] for r in audit["factor_rows"]}
     assert rows_by_factor["momentum_20"] == 3
     assert rows_by_factor["alpha_138"] == 1
@@ -167,3 +167,34 @@ def test_minute_cleanup_anchor_is_latest_partition(gov, tmp_path):
 def test_minute_cleanup_missing_dir_fails_gracefully(gov):
     result = gov.cleanup_minute_partitions(timeframe="15min")
     assert result["success"] is False
+
+
+def test_ttl_status_cache_placeholder_then_fill():
+    """存储看板缓存：冷启动回占位并后台重算，填充后 TTL 内不再重算。"""
+    import time as _time
+
+    from app.services.status_cache import TtlStatusCache
+
+    calls = {"n": 0}
+
+    def compute():
+        calls["n"] += 1
+        return {"v": calls["n"]}
+
+    cache = TtlStatusCache(300, lambda: {"computing": True})
+
+    # 冷启动：立即返回占位，不阻塞
+    assert cache.get(compute) == {"computing": True}
+
+    # 后台线程完成填充
+    deadline = _time.monotonic() + 5
+    while _time.monotonic() < deadline:
+        with cache._lock:
+            if cache._value is not None:
+                break
+        _time.sleep(0.05)
+    assert cache._value is not None
+
+    # TTL 内直读缓存，不再触发计算
+    assert cache.get(compute) == {"v": 1}
+    assert calls["n"] == 1
